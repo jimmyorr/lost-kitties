@@ -56,6 +56,12 @@ export function renderApp(state, ui) {
       ? bottomPlayer.hand.find((c) => c.id === ui.selectedCardId) || null
       : null;
 
+  const hideHand = Boolean(state.awaitingPass || !ui.hasStartedGame);
+  const showSummary =
+    (state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER) &&
+    !ui.modal &&
+    !ui.peekingBoard;
+
   return `
     <div class="app-shell">
       ${renderTopHud(state, ui)}
@@ -68,11 +74,13 @@ export function renderApp(state, ui) {
           ${SUIT_IDS.map((suitId) =>
             renderExpeditionColumn({
               suitId,
+              playerIdx: topIdx,
               cards: topPlayer.expeditions[suitId],
               score: topRoundScore.bySuit[suitId],
               isOpponent: true,
               selectedCard: null,
               isPlayPhase: false,
+              lastBoardMove: state.lastBoardMove,
             })
           ).join('')}
           ${renderSidePanel(topPlayer, topRoundScore.total, true, ui)}
@@ -94,25 +102,27 @@ export function renderApp(state, ui) {
           ${SUIT_IDS.map((suitId) =>
             renderExpeditionColumn({
               suitId,
+              playerIdx: bottomIdx,
               cards: bottomPlayer.expeditions[suitId],
               score: bottomRoundScore.bySuit[suitId],
               isOpponent: false,
               selectedCard,
               isPlayPhase: isHumanTurn && state.phase === PHASES.PLAY,
+              lastBoardMove: state.lastBoardMove,
             })
           ).join('')}
           ${renderSidePanel(bottomPlayer, bottomRoundScore.total, false, ui)}
         </section>
 
         ${renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundScore.total, isHumanTurn, ui)}
-        ${renderPlayerHand(bottomPlayer, state, ui, isHumanTurn, selectedCard)}
+        ${renderPlayerHand(bottomPlayer, state, ui, isHumanTurn, selectedCard, hideHand)}
       </main>
     </div>
 
     ${ui.modal === 'setup' ? renderSetupModal(ui, state) : ''}
     ${ui.modal === 'rules' ? renderRulesModal() : ''}
     ${state.awaitingPass && !ui.modal ? renderPassCurtain(state) : ''}
-    ${(state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER) && !ui.modal ? renderRoundSummaryModal(state) : ''}
+    ${showSummary ? renderRoundSummaryModal(state) : ''}
   `;
 }
 
@@ -127,12 +137,12 @@ function renderTopHud(state, ui) {
         <span class="brand-title">Lost Kitties</span>
         <span class="round-badge" id="round-indicator">${roundLabel}</span>
         <div class="scoreboard" aria-label="Match score">
-          <span class="score-entry ${state.activePlayer === 0 ? 'score-entry--active' : ''}">
+          <span class="score-entry ${state.activePlayer === 0 ? 'score-entry--active' : ''}" title="${escapeHtml(p0.name)}">
             <span class="score-name">${escapeHtml(p0.name)}</span>
             <span class="score-num" id="score-p0">${p0.matchScore}</span>
           </span>
-          <span class="score-sep">:</span>
-          <span class="score-entry ${state.activePlayer === 1 ? 'score-entry--active' : ''}">
+          <span class="score-sep">·</span>
+          <span class="score-entry ${state.activePlayer === 1 ? 'score-entry--active' : ''}" title="${escapeHtml(p1.name)}">
             <span class="score-num" id="score-p1">${p1.matchScore}</span>
             <span class="score-name">${escapeHtml(p1.name)}</span>
           </span>
@@ -164,7 +174,16 @@ function renderMobileOppBar(player, roundTotal, ui) {
   `;
 }
 
-function renderExpeditionColumn({ suitId, cards, score, isOpponent, selectedCard, isPlayPhase }) {
+function renderExpeditionColumn({
+  suitId,
+  playerIdx,
+  cards,
+  score,
+  isOpponent,
+  selectedCard,
+  isPlayPhase,
+  lastBoardMove,
+}) {
   const suit = SUITS[suitId];
   const isMatchingSelected = !isOpponent && isPlayPhase && selectedCard && selectedCard.suit === suitId;
   const canPlayHere = isMatchingSelected && canPlayToExpedition(selectedCard, cards);
@@ -176,9 +195,9 @@ function renderExpeditionColumn({ suitId, cards, score, isOpponent, selectedCard
       ? `lane-score lane-score--pos ${score.bonus > 0 ? 'lane-score--bonus' : ''}`
       : 'lane-score lane-score--neg';
 
-  const scoreText = !score.started
+  const scoreHtml = !score.started
     ? '·'
-    : `${formatSigned(score.total)}${score.wagers > 0 ? ` ×${score.multiplier}` : ''}`;
+    : `${formatSigned(score.total)}${score.wagers > 0 ? `<span class="lane-mult"> ×${score.multiplier}</span>` : ''}`;
 
   const classes = [
     'expedition-col',
@@ -194,6 +213,14 @@ function renderExpeditionColumn({ suitId, cards, score, isOpponent, selectedCard
     ? `data-action="play-expedition" data-suit="${suitId}" role="button" tabindex="0" aria-label="Play selected card to ${suit.name}"`
     : '';
 
+  const recentCardId =
+    lastBoardMove &&
+    lastBoardMove.destination === 'expedition' &&
+    lastBoardMove.player === playerIdx &&
+    lastBoardMove.suit === suitId
+      ? lastBoardMove.cardId
+      : null;
+
   return `
     <div class="${classes}" id="${isOpponent ? 'opp' : 'player'}-exp-${suitId}" ${interactiveAttrs}>
       <div class="lane-header" title="${escapeHtml(suit.name)}">
@@ -201,24 +228,24 @@ function renderExpeditionColumn({ suitId, cards, score, isOpponent, selectedCard
           ${getSuitIconSvg(suitId)}
           <span class="lane-name">${suit.shortName}</span>
         </span>
-        <span class="${scoreClass}" title="${score.started ? `${score.count} cards, sum ${score.cardSum}, ×${score.multiplier}${score.bonus ? ', +20 bonus' : ''}` : 'Not started'}">${scoreText}</span>
+        <span class="${scoreClass}" title="${score.started ? `${score.count} cards, sum ${score.cardSum}, ×${score.multiplier}${score.bonus ? ', +20 bonus' : ''}` : 'Not started'}">${scoreHtml}</span>
       </div>
 
       <div class="lane-stack">
         ${
           cards.length === 0
             ? `<div class="lane-empty">${canPlayHere ? 'Play' : ''}</div>`
-            : cards.map((card) => renderExpeditionChip(card)).join('')
+            : cards.map((card) => renderExpeditionChip(card, card.id === recentCardId)).join('')
         }
       </div>
     </div>
   `;
 }
 
-function renderExpeditionChip(card) {
+function renderExpeditionChip(card, isRecent) {
   const rankText = card.type === 'wager' ? '×' : String(card.value);
   return `
-    <div class="exp-chip ${card.type === 'wager' ? 'exp-chip--wager' : ''}">
+    <div class="exp-chip ${card.type === 'wager' ? 'exp-chip--wager' : ''} ${isRecent ? 'exp-chip--recent' : ''}">
       <span>${rankText}</span>
     </div>
   `;
@@ -231,6 +258,11 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
   const isDrawable = isHumanTurn && state.phase === PHASES.DRAW && canDrawFromDiscard(state, suitId);
   const isLocked =
     isHumanTurn && state.phase === PHASES.DRAW && pile.length > 0 && state.justDiscardedSuit === suitId;
+  const isRecentDiscard =
+    Boolean(topCard) &&
+    state.lastBoardMove?.destination === 'discard' &&
+    state.lastBoardMove?.suit === suitId &&
+    state.lastBoardMove?.cardId === topCard.id;
 
   const classes = [
     'discard-slot',
@@ -272,7 +304,7 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
 
       ${
         topCard
-          ? `<div class="discard-card">
+          ? `<div class="discard-card ${isRecentDiscard ? 'discard-card--recent' : ''}">
               <span class="discard-card__val">${topCard.type === 'wager' ? '×' : topCard.value}</span>
               ${getSuitIconSvg(suitId)}
             </div>`
@@ -338,63 +370,77 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
     ? previewPlayDelta(selectedCard, bottomPlayer.expeditions[selectedCard.suit])
     : null;
   const canDraw = isHumanTurn && state.phase === PHASES.DRAW && state.deck.length > 0;
+  const hasDrawableDiscard = canDraw && SUIT_IDS.some((s) => canDrawFromDiscard(state, s));
   const lowDeck = state.deck.length <= 8;
+  const isFinished = state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER;
 
   let prompt = '';
-  if (activeIsAI) {
+  if (isFinished) {
+    prompt = state.phase === PHASES.MATCH_OVER ? 'Match complete.' : `Round ${state.round} complete.`;
+  } else if (activeIsAI) {
     prompt = `${state.players[state.activePlayer].name} thinking…`;
   } else if (state.phase === PHASES.PLAY) {
     if (selectedCard) {
       const suit = SUITS[selectedCard.suit];
       const rank = selectedCard.type === 'wager' ? '×' : selectedCard.value;
-      prompt = canPlaySelected ? `${suit.shortName} ${rank}` : `${suit.shortName} ${rank} · discard only`;
+      const blockedReason = selectedCard.type === 'wager' ? 'wagers go first' : 'must ascend';
+      prompt = canPlaySelected
+        ? `${suit.shortName} ${rank} · play to column or discard`
+        : `${suit.shortName} ${rank} · discard only (${blockedReason})`;
     } else {
       prompt = state.lastAction?.text || 'Select a card to play or discard.';
     }
   } else if (state.phase === PHASES.DRAW) {
-    prompt = 'Draw from deck or discard.';
-  } else {
-    prompt = 'Round complete.';
+    prompt = hasDrawableDiscard ? 'Draw from deck or take a discard.' : 'Draw from deck.';
   }
 
   return `
     <div class="turn-bar" role="status" aria-live="polite">
       <div class="turn-bar__left">
         ${
-          selectedCard && isHumanTurn && state.phase === PHASES.PLAY
-            ? `
-              <button
-                class="btn btn--sm btn--primary"
-                id="btn-quick-play"
-                type="button"
-                data-action="play-expedition"
-                data-suit="${selectedCard.suit}"
-                ${canPlaySelected ? '' : 'disabled'}
-              >
-                Play${delta ? ` ${formatSigned(delta.delta)}` : ''}
-              </button>
-              <button
-                class="btn btn--sm"
-                id="btn-quick-discard"
-                type="button"
-                data-action="discard-selected"
-                data-suit="${selectedCard.suit}"
-              >
-                Discard
-              </button>
-            `
-            : canDraw
-              ? `<button class="btn btn--sm btn--primary" id="btn-quick-draw" type="button" data-action="draw-deck">Draw deck (${state.deck.length})</button>`
-              : `<span class="turn-prompt" id="turn-prompt">${escapeHtml(prompt)}</span>`
+          isFinished && ui.peekingBoard
+            ? `<button class="btn btn--sm btn--primary" id="btn-show-summary" type="button" data-action="show-summary">Summary</button>`
+            : selectedCard && isHumanTurn && state.phase === PHASES.PLAY
+              ? `
+                <button
+                  class="btn btn--sm btn--primary"
+                  id="btn-quick-play"
+                  type="button"
+                  data-action="play-expedition"
+                  data-suit="${selectedCard.suit}"
+                  ${canPlaySelected ? '' : 'disabled'}
+                >
+                  Play${delta ? ` ${formatSigned(delta.delta)}` : ''}
+                </button>
+                <button
+                  class="btn btn--sm"
+                  id="btn-quick-discard"
+                  type="button"
+                  data-action="discard-selected"
+                  data-suit="${selectedCard.suit}"
+                >
+                  Discard
+                </button>
+                <span class="turn-prompt turn-prompt--desktop" id="turn-prompt">${escapeHtml(prompt)}</span>
+              `
+              : canDraw
+                ? `
+                  <button class="btn btn--sm btn--primary btn-mobile-draw" id="btn-quick-draw" type="button" data-action="draw-deck">Draw deck (${state.deck.length})</button>
+                  <span class="turn-prompt turn-prompt--desktop" id="turn-prompt">${escapeHtml(prompt)}</span>
+                `
+                : `<span class="turn-prompt" id="turn-prompt">${escapeHtml(prompt)}</span>`
         }
       </div>
 
       <div class="turn-bar__right">
-        <span class="round-chip ${bottomRoundTotal > 0 ? 'val--pos' : bottomRoundTotal < 0 ? 'val--neg' : ''}" title="Your current round score">${formatSigned(bottomRoundTotal)}</span>
+        <span class="round-chip" title="Your current round score">
+          <span class="round-chip__label">${escapeHtml(bottomPlayer.name === 'You' ? 'You' : bottomPlayer.name)}</span>
+          <span class="round-chip__val ${bottomRoundTotal > 0 ? 'val--pos' : bottomRoundTotal < 0 ? 'val--neg' : ''}">${formatSigned(bottomRoundTotal)}</span>
+        </span>
         ${
-          canDraw
+          canDraw || isFinished
             ? ''
-            : `<button class="deck-pill ${lowDeck ? 'deck-pill--low' : ''}" type="button" data-action="draw-deck" disabled aria-label="${state.deck.length} cards left in deck">Deck ${state.deck.length}</button>`
+            : `<span class="deck-pill ${lowDeck ? 'deck-pill--low' : ''}" aria-label="${state.deck.length} cards left in deck">Deck ${state.deck.length}</span>`
         }
         <button class="btn btn--xs btn--ghost sort-mobile" type="button" data-action="toggle-sort" aria-label="Toggle hand sort">
           ${ui.sortBy === 'suit' ? 'Suit' : 'Rank'}
@@ -404,8 +450,22 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
   `;
 }
 
-function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard) {
-  const canSelect = isHumanTurn && state.phase === PHASES.PLAY;
+function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand) {
+  const canSelect = isHumanTurn && state.phase === PHASES.PLAY && !hideHand;
+
+  if (hideHand) {
+    return `
+      <section class="hand-dock" aria-label="Hidden hand">
+        <div class="hand-cards" id="player-hand">
+          ${player.hand
+            .map(
+              () => `<div class="hand-card hand-card--hidden" aria-hidden="true"></div>`
+            )
+            .join('')}
+        </div>
+      </section>
+    `;
+  }
 
   return `
     <section class="hand-dock" aria-label="Your hand">
@@ -455,14 +515,15 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard) {
 
 function renderSetupModal(ui, state) {
   const draft = ui.setupDraft;
+  const dismissible = ui.hasStartedGame;
 
   return `
-    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="setup-title" ${dismissible ? 'data-backdrop-dismiss="true"' : ''}>
       <div class="modal-card">
         <div class="modal-header">
           <h2 class="modal-title" id="setup-title">New game</h2>
           ${
-            ui.hasStartedGame
+            dismissible
               ? `<button class="btn btn--sm btn--ghost" type="button" data-action="close-modal">Close</button>`
               : ''
           }
@@ -552,7 +613,7 @@ function renderSetupModal(ui, state) {
 
         <div class="modal-footer">
           ${
-            ui.hasStartedGame && state.phase !== PHASES.MATCH_OVER
+            dismissible && state.phase !== PHASES.MATCH_OVER
               ? `<button class="btn" type="button" data-action="close-modal">Resume</button>`
               : ''
           }
@@ -568,7 +629,7 @@ function renderSetupModal(ui, state) {
 function renderPassCurtain(state) {
   const activePlayer = state.players[state.activePlayer];
   return `
-    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pass-title">
+    <div class="modal-backdrop modal-backdrop--opaque" role="dialog" aria-modal="true" aria-labelledby="pass-title">
       <div class="modal-card pass-curtain">
         <h2 class="modal-title" id="pass-title">Pass to ${escapeHtml(activePlayer.name)}</h2>
         <p class="modal-subtitle">
@@ -610,6 +671,19 @@ function renderRoundSummaryModal(state) {
             <p class="modal-subtitle">${escapeHtml(headline)} · ${escapeHtml(p0.name)} ${p0.matchScore} — ${p1.matchScore} ${escapeHtml(p1.name)}</p>
           </div>
         </div>
+
+        ${
+          state.roundHistory.length > 1
+            ? `<div class="round-strip">
+                ${state.roundHistory
+                  .map(
+                    (r) =>
+                      `<span class="round-strip__item">R${r.round}: ${formatSigned(r.scores[0])} / ${formatSigned(r.scores[1])}</span>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
 
         <table class="score-table">
           <thead>
@@ -659,6 +733,7 @@ function renderRoundSummaryModal(state) {
         </table>
 
         <div class="modal-footer">
+          <button class="btn" id="btn-peek-board" type="button" data-action="peek-board">View board</button>
           ${
             isMatchOver
               ? `<button class="btn btn--primary" id="btn-play-again" type="button" data-action="open-setup">New game</button>`
@@ -680,7 +755,7 @@ function formatBreakdownCell(b) {
 
 function renderRulesModal() {
   return `
-    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rules-title" data-backdrop-dismiss="true">
       <div class="modal-card">
         <div class="modal-header">
           <h2 class="modal-title" id="rules-title">Rules</h2>

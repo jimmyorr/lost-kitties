@@ -2,13 +2,55 @@ import {
   SUIT_IDS,
   AI_DIFFICULTIES,
   EXPEDITION_BONUS_THRESHOLD,
+  MIN_CARD_VALUE,
+  MAX_CARD_VALUE,
 } from './constants.js';
 import {
   canPlayToExpedition,
   canDrawFromDiscard,
   getExpeditionTopValue,
   scoreExpedition,
+  scorePlayerExpeditions,
 } from './engine.js';
+
+/**
+ * Estimate expected future points the AI might still draw in `suit`,
+ * accounting for cards already visible in expeditions, discards, and AI's hand.
+ */
+function estimateUnseenSuitPoints(state, aiIdx, suit) {
+  const ai = state.players[aiIdx];
+  const opp = state.players[1 - aiIdx];
+  const myExp = ai.expeditions[suit];
+  const minPlayable = Math.max(MIN_CARD_VALUE, getExpeditionTopValue(myExp) + 1);
+
+  const visibleValues = new Set();
+  for (const c of ai.hand) {
+    if (c.suit === suit && c.type === 'number') visibleValues.add(c.value);
+  }
+  for (const c of myExp) {
+    if (c.type === 'number') visibleValues.add(c.value);
+  }
+  for (const c of opp.expeditions[suit]) {
+    if (c.type === 'number') visibleValues.add(c.value);
+  }
+  for (const c of state.discards[suit]) {
+    if (c.type === 'number') visibleValues.add(c.value);
+  }
+
+  let unseenSum = 0;
+  for (let v = minPlayable; v <= MAX_CARD_VALUE; v++) {
+    if (!visibleValues.has(v)) unseenSum += v;
+  }
+
+  const deckLeft = state.deck.length;
+  const oppHandLen = opp.hand.length;
+  const unknownPool = deckLeft + oppHandLen;
+  if (unknownPool === 0 || deckLeft === 0) return 0;
+
+  // Approximate share of unseen cards that sit in the deck and will be drawn by AI (~half of deck)
+  const expectedShare = (deckLeft / unknownPool) * 0.45 * Math.min(1, deckLeft / 28);
+  return unseenSum * expectedShare;
+}
 
 /**
  * Choose the AI's play or discard action during the PLAY phase.
@@ -37,12 +79,16 @@ export function chooseAIPlay(state, rng = Math.random) {
 
     // 1. Evaluate playing to expedition (if legal)
     if (canPlayToExpedition(card, myExp)) {
+      const expectedFuture = isClever
+        ? estimateUnseenSuitPoints(state, aiIdx, suit)
+        : (deckLeft / 44) * 14;
       const score = evaluatePlayCard(
         card,
         myExp,
         handBySuit[suit],
         topDiscard,
         deckLeft,
+        expectedFuture,
         isClever
       );
       candidates.push({ action: 'play', cardId: card.id, score });
@@ -74,7 +120,15 @@ export function chooseAIPlay(state, rng = Math.random) {
   return { action: candidates[0].action, cardId: candidates[0].cardId };
 }
 
-function evaluatePlayCard(card, myExp, suitCardsInHand, topDiscard, deckLeft, isClever) {
+function evaluatePlayCard(
+  card,
+  myExp,
+  suitCardsInHand,
+  topDiscard,
+  deckLeft,
+  expectedFuture,
+  isClever
+) {
   const started = myExp.length > 0;
   const currentTop = getExpeditionTopValue(myExp);
   const currentScore = scoreExpedition(myExp);
@@ -94,11 +148,10 @@ function evaluatePlayCard(card, myExp, suitCardsInHand, topDiscard, deckLeft, is
 
   if (!started) {
     // Deciding whether to open a brand new expedition (-20 cost)
-    const expectedFuture = (deckLeft / 44) * 14;
     const expectedTotalSum = projectedSum + discardHelp * 0.6 + expectedFuture;
 
     if (card.type === 'wager') {
-      // Only open with a wager if we have strong numbers or lots of deck left + decent cards
+      // Only open with a wager if we have strong numbers or lots of unseen value left
       const threshold = isClever ? 24 : 20;
       let score = (expectedTotalSum - threshold) * 1.4;
       if (handNumberSum >= 18) score += 10;
@@ -108,7 +161,7 @@ function evaluatePlayCard(card, myExp, suitCardsInHand, topDiscard, deckLeft, is
     }
 
     // Opening with a numbered card
-    // If we also hold a wager in this suit, strongly prefer playing the wager first!
+    // If we also hold a wager in this suit, strongly prefer playing the wager first
     if (handWagers > 0 && expectedTotalSum >= 25) {
       return -18;
     }
@@ -131,10 +184,9 @@ function evaluatePlayCard(card, myExp, suitCardsInHand, topDiscard, deckLeft, is
     return score;
   }
 
-  // Already started expedition!
+  // Already started expedition
   if (card.type === 'wager') {
-    // Adding another wager before numbers: great if we expect positive expedition
-    const expectedSum = projectedSum + (deckLeft / 44) * 13;
+    const expectedSum = projectedSum + expectedFuture;
     return expectedSum >= 23 ? 18 + (expectedSum - 23) : -14;
   }
 
@@ -145,10 +197,13 @@ function evaluatePlayCard(card, myExp, suitCardsInHand, topDiscard, deckLeft, is
   // Base reward scales with card value and active multiplier
   let score = 14 + card.value * (0.9 + 0.35 * currentScore.wagers);
 
-  // Bonus if this card pushes us toward or over 8 cards
-  if (myExp.length + 1 >= EXPEDITION_BONUS_THRESHOLD) {
+  // Bonus specifically when reaching the 8-card threshold (not repeatedly after 8)
+  if (myExp.length + 1 === EXPEDITION_BONUS_THRESHOLD) {
     score += 22;
-  } else if (projectedCards >= EXPEDITION_BONUS_THRESHOLD) {
+  } else if (
+    myExp.length < EXPEDITION_BONUS_THRESHOLD &&
+    projectedCards >= EXPEDITION_BONUS_THRESHOLD
+  ) {
     score += 6;
   }
 
@@ -182,7 +237,6 @@ function evaluateDiscardCard(card, myExp, oppExp, suitCardsInHand, deckLeft, isC
   // Dead card for me (already passed its value in my expedition)
   if (!canIPlay) {
     let score = 20;
-    // Check if opponent can use this card!
     if (oppStarted && canOppPlay) {
       const oppMult = 1 + oppExp.filter((c) => c.type === 'wager').length;
       const danger = card.type === 'wager' ? 14 : card.value * (1.1 + 0.4 * (oppMult - 1));
@@ -197,7 +251,6 @@ function evaluateDiscardCard(card, myExp, oppExp, suitCardsInHand, deckLeft, isC
   const myStarted = myExp.length > 0;
   let score = myStarted ? -8 : 4;
 
-  // If we haven't started this suit and only hold 1 weak card, discarding is reasonable
   const suitSum = suitCardsInHand.reduce((s, c) => s + (c.type === 'number' ? c.value : 0), 0);
   if (!myStarted && suitSum < 14) {
     score += 7;
@@ -227,11 +280,31 @@ function evaluateDiscardCard(card, myExp, oppExp, suitCardsInHand, deckLeft, isC
 export function chooseAIDraw(state, rng = Math.random) {
   const aiIdx = state.activePlayer;
   const ai = state.players[aiIdx];
+  const opp = state.players[1 - aiIdx];
   const deckLeft = state.deck.length;
   const isClever = state.difficulty === AI_DIFFICULTIES.CLEVER;
 
+  // Endgame: on the final deck card, lock in a win by ending the round immediately
+  if (isClever && deckLeft === 1) {
+    const aiScore = scorePlayerExpeditions(ai.expeditions).total;
+    const oppScore = scorePlayerExpeditions(opp.expeditions).total;
+    if (aiScore > oppScore) {
+      return { source: 'deck' };
+    }
+  }
+
   let bestDiscard = null;
   let bestScore = isClever ? 9 : 12; // Threshold to prefer discard over unknown deck draw
+
+  // If behind on the last card and still holding playable cards, extending the round is valuable
+  if (isClever && deckLeft === 1) {
+    const hasPlayable = ai.hand.some(
+      (c) => ai.expeditions[c.suit].length > 0 && canPlayToExpedition(c, ai.expeditions[c.suit])
+    );
+    if (hasPlayable) {
+      bestScore = 3;
+    }
+  }
 
   for (const suit of SUIT_IDS) {
     if (!canDrawFromDiscard(state, suit)) continue;
@@ -248,7 +321,6 @@ export function chooseAIDraw(state, rng = Math.random) {
       const expScore = scoreExpedition(myExp);
       const topVal = getExpeditionTopValue(myExp);
       if (topCard.type === 'wager') {
-        // Great if we already have strong cards in hand for this suit
         const handSum = ai.hand
           .filter((c) => c.suit === suit && c.type === 'number')
           .reduce((s, c) => s + c.value, 0);
@@ -256,10 +328,9 @@ export function chooseAIDraw(state, rng = Math.random) {
       } else {
         const gap = topVal === 0 ? topCard.value - 2 : topCard.value - topVal - 1;
         value = topCard.value * (1 + 0.45 * expScore.wagers) + 5 - gap * 1.1;
-        if (myExp.length >= 6) value += 8; // Pushing for 8-card bonus
+        if (myExp.length === 6 || myExp.length === 7) value += 8; // Pushing for 8-card bonus
       }
     } else if (deckLeft > 12) {
-      // Unstarted suit: only rescue if it completes a very strong hand in that suit
       const handSuitSum = ai.hand
         .filter((c) => c.suit === suit && c.type === 'number')
         .reduce((s, c) => s + c.value, 0);

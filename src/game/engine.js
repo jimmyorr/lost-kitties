@@ -183,6 +183,7 @@ export function createMatch(options = {}, rng = Math.random) {
   const mode = options.mode || GAME_MODES.AI;
   const difficulty = options.difficulty || AI_DIFFICULTIES.CLEVER;
   const totalRounds = options.totalRounds || 3;
+  const sortBy = options.sortBy || 'suit';
   const playerNames = options.playerNames || (
     mode === GAME_MODES.AI
       ? ['You', difficulty === AI_DIFFICULTIES.CASUAL ? 'AI (Easy)' : 'AI (Hard)']
@@ -222,16 +223,17 @@ export function createMatch(options = {}, rng = Math.random) {
     justDiscardedSuit: null,
     justDiscardedCardId: null,
     lastAction: null,
+    lastBoardMove: null,
     awaitingPass: false,
   };
 
-  return dealRound(match, rng);
+  return dealRound(match, rng, sortBy);
 }
 
 /**
  * Deal a fresh round (mutates a shallow-cloned match cleanly and returns it).
  */
-export function dealRound(state, rng = Math.random) {
+export function dealRound(state, rng = Math.random, sortBy = 'suit') {
   const shuffled = shuffle(createDeck(), rng);
   const hand0 = shuffled.splice(0, HAND_SIZE);
   const hand1 = shuffled.splice(0, HAND_SIZE);
@@ -242,7 +244,7 @@ export function dealRound(state, rng = Math.random) {
     discards: createEmptyPiles(),
     players: state.players.map((p, idx) => ({
       ...p,
-      hand: sortHand(idx === 0 ? hand0 : hand1),
+      hand: sortHand(idx === 0 ? hand0 : hand1, sortBy),
       expeditions: createEmptyPiles(),
     })),
     activePlayer: state.startingPlayer,
@@ -250,6 +252,7 @@ export function dealRound(state, rng = Math.random) {
     turnNumber: 1,
     justDiscardedSuit: null,
     justDiscardedCardId: null,
+    lastBoardMove: null,
     lastAction: {
       type: 'deal',
       round: state.round,
@@ -296,6 +299,12 @@ export function playCardToExpedition(state, cardId) {
     phase: PHASES.DRAW,
     justDiscardedSuit: null,
     justDiscardedCardId: null,
+    lastBoardMove: {
+      destination: 'expedition',
+      player: playerIdx,
+      suit: card.suit,
+      cardId: card.id,
+    },
     lastAction: {
       type: 'play',
       player: playerIdx,
@@ -339,6 +348,12 @@ export function discardCard(state, cardId) {
     phase: PHASES.DRAW,
     justDiscardedSuit: card.suit,
     justDiscardedCardId: card.id,
+    lastBoardMove: {
+      destination: 'discard',
+      player: playerIdx,
+      suit: card.suit,
+      cardId: card.id,
+    },
     lastAction: {
       type: 'discard',
       player: playerIdx,
@@ -482,7 +497,7 @@ export function finalizeRound(state) {
 /**
  * Advance from ROUND_OVER to the next round.
  */
-export function startNextRound(state, rng = Math.random) {
+export function startNextRound(state, rng = Math.random, sortBy = 'suit') {
   if (state.phase !== PHASES.ROUND_OVER) {
     throw new Error(`Cannot start next round during phase "${state.phase}"`);
   }
@@ -491,7 +506,8 @@ export function startNextRound(state, rng = Math.random) {
       ...state,
       round: state.round + 1,
     },
-    rng
+    rng,
+    sortBy
   );
 }
 

@@ -13,6 +13,7 @@ import {
   drawFromDeck,
   drawFromDiscard,
   startNextRound,
+  finalizeRound,
 } from '../src/game/engine.js';
 import { chooseAIPlay, chooseAIDraw } from '../src/game/ai.js';
 
@@ -25,7 +26,7 @@ function seededRng(seed = 42) {
 }
 
 describe('Lost Kitties deck & initial deal', () => {
-  it('creates an authentic 60-card deck (5 breeds × 12 cards)', () => {
+  it('creates an authentic 60-card deck (5 suits × 12 cards)', () => {
     const deck = createDeck();
     assert.equal(deck.length, 60);
     for (const suit of SUIT_IDS) {
@@ -47,6 +48,18 @@ describe('Lost Kitties deck & initial deal', () => {
     assert.equal(match.players[1].hand.length, 8);
     assert.equal(match.deck.length, 44);
     assert.equal(match.phase, PHASES.PLAY);
+  });
+
+  it('respects sortBy preference on initial deal and next round', () => {
+    const rng = seededRng(11);
+    const match = createMatch({ mode: GAME_MODES.AI, sortBy: 'value' }, rng);
+    const values0 = match.players[0].hand.map((c) => c.value);
+    assert.deepEqual(values0, [...values0].sort((a, b) => a - b));
+
+    const ended = finalizeRound({ ...match, deck: [] });
+    const next = startNextRound(ended, rng, 'value');
+    const nextValues = next.players[0].hand.map((c) => c.value);
+    assert.deepEqual(nextValues, [...nextValues].sort((a, b) => a - b));
   });
 });
 
@@ -88,7 +101,7 @@ describe('Lost Kitties official scoring rules', () => {
   });
 });
 
-describe('Ascending order & same-turn discard lock', () => {
+describe('Ascending order, lastBoardMove & same-turn discard lock', () => {
   it('enforces wagers before numbers and strictly ascending numbers', () => {
     const w1 = { id: 'orange-w1', suit: 'orange', type: 'wager', value: 0 };
     const w2 = { id: 'orange-w2', suit: 'orange', type: 'wager', value: 0 };
@@ -105,12 +118,18 @@ describe('Ascending order & same-turn discard lock', () => {
     assert.equal(canPlayToExpedition(c4, [c4]), false);
   });
 
-  it('forbids immediately drawing back the card you just discarded', () => {
+  it('forbids immediately drawing back the card you just discarded and tracks lastBoardMove', () => {
     let state = createMatch({ mode: GAME_MODES.AI }, seededRng(7));
     const card = state.players[0].hand[0];
 
     state = discardCard(state, card.id);
     assert.equal(state.phase, PHASES.DRAW);
+    assert.deepEqual(state.lastBoardMove, {
+      destination: 'discard',
+      player: 0,
+      suit: card.suit,
+      cardId: card.id,
+    });
     assert.equal(canDrawFromDiscard(state, card.suit), false);
     assert.throws(() => drawFromDiscard(state, card.suit));
 
@@ -122,54 +141,96 @@ describe('Ascending order & same-turn discard lock', () => {
     // Next player CAN draw that discarded card after playing something else
     const p1Card = state.players[1].hand.find((c) => c.suit !== card.suit) || state.players[1].hand[0];
     state = playCardToExpedition(state, p1Card.id);
+    assert.deepEqual(state.lastBoardMove, {
+      destination: 'expedition',
+      player: 1,
+      suit: p1Card.suit,
+      cardId: p1Card.id,
+    });
     assert.equal(canDrawFromDiscard(state, card.suit), true);
     state = drawFromDiscard(state, card.suit);
     assert.equal(state.players[1].hand.some((c) => c.id === card.id), true);
   });
 });
 
-describe('Full simulated AI vs AI 3-round match', () => {
-  it('plays an entire 3-round match cleanly to MATCH_OVER with zero illegal moves', () => {
-    const rng = seededRng(12345);
-    let state = createMatch(
-      {
-        mode: GAME_MODES.AI,
-        difficulty: AI_DIFFICULTIES.CLEVER,
-        totalRounds: 3,
+describe('AI decision quality & endgame rules', () => {
+  it('draws the final deck card immediately when ahead to lock in the round win', () => {
+    const base = createMatch({ mode: GAME_MODES.AI, difficulty: AI_DIFFICULTIES.CLEVER }, seededRng(9));
+    const endgame = {
+      ...base,
+      activePlayer: 1,
+      phase: PHASES.DRAW,
+      deck: [{ id: 'calico-2', suit: 'calico', type: 'number', value: 2 }],
+      discards: {
+        ...base.discards,
+        orange: [{ id: 'orange-10', suit: 'orange', type: 'number', value: 10 }],
       },
-      rng
-    );
+      players: [
+        { ...base.players[0], expeditions: { ...base.players[0].expeditions } },
+        {
+          ...base.players[1],
+          expeditions: {
+            ...base.players[1].expeditions,
+            orange: [
+              { id: 'orange-6', suit: 'orange', type: 'number', value: 6 },
+              { id: 'orange-7', suit: 'orange', type: 'number', value: 7 },
+              { id: 'orange-8', suit: 'orange', type: 'number', value: 8 },
+              { id: 'orange-9', suit: 'orange', type: 'number', value: 9 },
+            ],
+          },
+        },
+      ],
+    };
 
-    let safety = 0;
-    while (state.phase !== PHASES.MATCH_OVER && safety < 500) {
-      safety += 1;
-      if (state.phase === PHASES.ROUND_OVER) {
-        state = startNextRound(state, rng);
-        continue;
+    const draw = chooseAIDraw(endgame, seededRng(9));
+    assert.deepEqual(draw, { source: 'deck' });
+  });
+});
+
+describe('Full simulated AI vs AI 3-round match', () => {
+  for (const difficulty of [AI_DIFFICULTIES.CASUAL, AI_DIFFICULTIES.CLEVER]) {
+    it(`plays an entire 3-round match (${difficulty}) cleanly to MATCH_OVER with zero illegal moves`, () => {
+      const rng = seededRng(difficulty === AI_DIFFICULTIES.CLEVER ? 12345 : 54321);
+      let state = createMatch(
+        {
+          mode: GAME_MODES.AI,
+          difficulty,
+          totalRounds: 3,
+        },
+        rng
+      );
+
+      let safety = 0;
+      while (state.phase !== PHASES.MATCH_OVER && safety < 500) {
+        safety += 1;
+        if (state.phase === PHASES.ROUND_OVER) {
+          state = startNextRound(state, rng);
+          continue;
+        }
+
+        const playMove = chooseAIPlay(state, rng);
+        state =
+          playMove.action === 'play'
+            ? playCardToExpedition(state, playMove.cardId)
+            : discardCard(state, playMove.cardId);
+
+        const drawMove = chooseAIDraw(state, rng);
+        state =
+          drawMove.source === 'discard'
+            ? drawFromDiscard(state, drawMove.suit)
+            : drawFromDeck(state);
       }
 
-      const playMove = chooseAIPlay(state, rng);
-      state =
-        playMove.action === 'play'
-          ? playCardToExpedition(state, playMove.cardId)
-          : discardCard(state, playMove.cardId);
-
-      const drawMove = chooseAIDraw(state, rng);
-      state =
-        drawMove.source === 'discard'
-          ? drawFromDiscard(state, drawMove.suit)
-          : drawFromDeck(state);
-    }
-
-    assert.equal(state.phase, PHASES.MATCH_OVER);
-    assert.equal(state.roundHistory.length, 3);
-    assert.equal(
-      state.players[0].matchScore,
-      state.roundHistory.reduce((s, r) => s + r.scores[0], 0)
-    );
-    assert.equal(
-      state.players[1].matchScore,
-      state.roundHistory.reduce((s, r) => s + r.scores[1], 0)
-    );
-  });
+      assert.equal(state.phase, PHASES.MATCH_OVER);
+      assert.equal(state.roundHistory.length, 3);
+      assert.equal(
+        state.players[0].matchScore,
+        state.roundHistory.reduce((s, r) => s + r.scores[0], 0)
+      );
+      assert.equal(
+        state.players[1].matchScore,
+        state.roundHistory.reduce((s, r) => s + r.scores[1], 0)
+      );
+    });
+  }
 });

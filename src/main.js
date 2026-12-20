@@ -27,10 +27,30 @@ import {
 } from './utils/sound.js';
 
 const STORAGE_KEY = 'lost-kitties-save-v2';
+const PREFS_KEY = 'lost-kitties-prefs-v1';
 
 const appEl = document.querySelector('#app');
 
 let aiTimerIds = [];
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function savePrefs(prefs) {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    /* ignore storage quota */
+  }
+}
 
 function loadSavedState() {
   try {
@@ -54,29 +74,36 @@ function saveState(state) {
   }
 }
 
+const savedPrefs = loadPrefs();
 const saved = loadSavedState();
+
+const initialSortBy = savedPrefs.sortBy === 'value' ? 'value' : 'suit';
+const initialSoundEnabled = savedPrefs.soundEnabled !== false;
+setSoundEnabled(initialSoundEnabled);
 
 let gameState = saved || createMatch({
   mode: GAME_MODES.AI,
   difficulty: AI_DIFFICULTIES.CLEVER,
   totalRounds: 3,
+  sortBy: initialSortBy,
 });
 
 const uiState = {
   selectedCardId: null,
   justDrawnCardId: null,
   peekSuit: null,
-  sortBy: 'suit',
-  soundEnabled: true,
+  sortBy: initialSortBy,
+  soundEnabled: initialSoundEnabled,
   aiThinking: false,
+  peekingBoard: false,
   hasStartedGame: Boolean(saved),
   modal: saved ? null : 'setup',
   setupDraft: {
     mode: gameState.mode || GAME_MODES.AI,
     difficulty: gameState.difficulty || AI_DIFFICULTIES.CLEVER,
     totalRounds: gameState.totalRounds || 3,
-    p1Name: 'Player 1',
-    p2Name: 'Player 2',
+    p1Name: gameState.mode === GAME_MODES.PASS_AND_PLAY ? gameState.players[0].name : 'Player 1',
+    p2Name: gameState.mode === GAME_MODES.PASS_AND_PLAY ? gameState.players[1].name : 'Player 2',
   },
 };
 
@@ -93,6 +120,37 @@ function render() {
   saveState(gameState);
 }
 
+function scheduleAIDraw(delay = 620) {
+  const t2 = setTimeout(() => {
+    if (
+      uiState.modal ||
+      gameState.phase !== PHASES.DRAW ||
+      !gameState.players[gameState.activePlayer].isAI
+    ) {
+      uiState.aiThinking = false;
+      render();
+      return;
+    }
+
+    const drawDecision = chooseAIDraw(gameState);
+    if (drawDecision.source === 'discard') {
+      gameState = drawFromDiscard(gameState, drawDecision.suit, uiState.sortBy);
+    } else {
+      gameState = drawFromDeck(gameState, uiState.sortBy);
+    }
+    playDrawSound();
+    uiState.aiThinking = false;
+
+    if (gameState.phase === PHASES.ROUND_OVER || gameState.phase === PHASES.MATCH_OVER) {
+      uiState.peekingBoard = false;
+      playRoundEndSound();
+    }
+    render();
+  }, delay);
+
+  aiTimerIds.push(t2);
+}
+
 function maybeScheduleAITurn() {
   if (uiState.modal) return;
   if (gameState.phase !== PHASES.PLAY && gameState.phase !== PHASES.DRAW) return;
@@ -103,11 +161,21 @@ function maybeScheduleAITurn() {
   uiState.aiThinking = true;
   render();
 
+  // Resume cleanly if reloaded or unpaused mid-turn during AI's DRAW phase
+  if (gameState.phase === PHASES.DRAW) {
+    scheduleAIDraw(450);
+    return;
+  }
+
   const playDelay = 580;
   const drawDelay = 620;
 
   const t1 = setTimeout(() => {
-    if (gameState.phase !== PHASES.PLAY || !gameState.players[gameState.activePlayer].isAI) {
+    if (
+      uiState.modal ||
+      gameState.phase !== PHASES.PLAY ||
+      !gameState.players[gameState.activePlayer].isAI
+    ) {
       uiState.aiThinking = false;
       render();
       return;
@@ -123,33 +191,18 @@ function maybeScheduleAITurn() {
       playDiscardSound();
     }
     render();
-
-    const t2 = setTimeout(() => {
-      if (gameState.phase !== PHASES.DRAW || !gameState.players[gameState.activePlayer].isAI) {
-        uiState.aiThinking = false;
-        render();
-        return;
-      }
-
-      const drawDecision = chooseAIDraw(gameState);
-      if (drawDecision.source === 'discard') {
-        gameState = drawFromDiscard(gameState, drawDecision.suit, uiState.sortBy);
-      } else {
-        gameState = drawFromDeck(gameState, uiState.sortBy);
-      }
-      playDrawSound();
-      uiState.aiThinking = false;
-
-      if (gameState.phase === PHASES.ROUND_OVER || gameState.phase === PHASES.MATCH_OVER) {
-        playRoundEndSound();
-      }
-      render();
-    }, drawDelay);
-
-    aiTimerIds.push(t2);
+    scheduleAIDraw(drawDelay);
   }, playDelay);
 
   aiTimerIds.push(t1);
+}
+
+function closeDismissibleModal() {
+  if (uiState.modal === 'rules' || (uiState.modal === 'setup' && uiState.hasStartedGame)) {
+    uiState.modal = null;
+    render();
+    maybeScheduleAITurn();
+  }
 }
 
 function handleAction(action, target) {
@@ -206,6 +259,7 @@ function handleAction(action, target) {
       uiState.justDrawnCardId = gameState.lastAction?.drawnCardId || null;
       playDrawSound();
       if (gameState.phase === PHASES.ROUND_OVER || gameState.phase === PHASES.MATCH_OVER) {
+        uiState.peekingBoard = false;
         playRoundEndSound();
       }
       render();
@@ -219,6 +273,7 @@ function handleAction(action, target) {
       uiState.justDrawnCardId = gameState.lastAction?.drawnCardId || null;
       playDrawSound();
       if (gameState.phase === PHASES.ROUND_OVER || gameState.phase === PHASES.MATCH_OVER) {
+        uiState.peekingBoard = false;
         playRoundEndSound();
       }
       render();
@@ -234,6 +289,7 @@ function handleAction(action, target) {
 
     case 'toggle-sort': {
       uiState.sortBy = uiState.sortBy === 'suit' ? 'value' : 'suit';
+      savePrefs({ sortBy: uiState.sortBy, soundEnabled: uiState.soundEnabled });
       gameState = {
         ...gameState,
         players: gameState.players.map((p) => ({
@@ -249,12 +305,14 @@ function handleAction(action, target) {
     case 'toggle-sound': {
       uiState.soundEnabled = !uiState.soundEnabled;
       setSoundEnabled(uiState.soundEnabled);
+      savePrefs({ sortBy: uiState.sortBy, soundEnabled: uiState.soundEnabled });
       if (uiState.soundEnabled) playSelectSound();
       render();
       break;
     }
 
     case 'open-rules': {
+      clearAITimers();
       uiState.modal = 'rules';
       render();
       break;
@@ -262,15 +320,32 @@ function handleAction(action, target) {
 
     case 'open-setup': {
       clearAITimers();
+      uiState.setupDraft.mode = gameState.mode || GAME_MODES.AI;
+      uiState.setupDraft.difficulty = gameState.difficulty || AI_DIFFICULTIES.CLEVER;
+      uiState.setupDraft.totalRounds = gameState.totalRounds || 3;
+      if (gameState.mode === GAME_MODES.PASS_AND_PLAY) {
+        uiState.setupDraft.p1Name = gameState.players[0].name;
+        uiState.setupDraft.p2Name = gameState.players[1].name;
+      }
       uiState.modal = 'setup';
       render();
       break;
     }
 
     case 'close-modal': {
-      uiState.modal = null;
+      closeDismissibleModal();
+      break;
+    }
+
+    case 'peek-board': {
+      uiState.peekingBoard = true;
       render();
-      maybeScheduleAITurn();
+      break;
+    }
+
+    case 'show-summary': {
+      uiState.peekingBoard = false;
+      render();
       break;
     }
 
@@ -310,11 +385,13 @@ function handleAction(action, target) {
         difficulty: draft.difficulty,
         totalRounds: draft.totalRounds,
         playerNames,
+        sortBy: uiState.sortBy,
       });
 
       uiState.selectedCardId = null;
       uiState.justDrawnCardId = null;
       uiState.peekSuit = null;
+      uiState.peekingBoard = false;
       uiState.hasStartedGame = true;
       uiState.modal = null;
       playDrawSound();
@@ -334,10 +411,11 @@ function handleAction(action, target) {
 
     case 'next-round': {
       clearAITimers();
-      gameState = startNextRound(gameState);
+      gameState = startNextRound(gameState, Math.random, uiState.sortBy);
       uiState.selectedCardId = null;
       uiState.justDrawnCardId = null;
       uiState.peekSuit = null;
+      uiState.peekingBoard = false;
       playDrawSound();
       render();
       maybeScheduleAITurn();
@@ -349,8 +427,23 @@ function handleAction(action, target) {
   }
 }
 
+// Keep typed player names in setupDraft across modal re-renders
+appEl.addEventListener('input', (event) => {
+  if (event.target.id === 'input-p1-name') {
+    uiState.setupDraft.p1Name = event.target.value;
+  } else if (event.target.id === 'input-p2-name') {
+    uiState.setupDraft.p2Name = event.target.value;
+  }
+});
+
 // Unified click handler
 appEl.addEventListener('click', (event) => {
+  // Click directly on dismissible modal backdrop
+  if (event.target.matches('[data-backdrop-dismiss="true"]')) {
+    closeDismissibleModal();
+    return;
+  }
+
   const actionTarget = event.target.closest('[data-action]');
   if (!actionTarget) {
     if (uiState.peekSuit) {
@@ -363,9 +456,10 @@ appEl.addEventListener('click', (event) => {
   handleAction(actionTarget.dataset.action, actionTarget);
 });
 
-// Keyboard accessibility for interactive board lanes + card shortcuts
+// Keyboard accessibility for non-button interactive board lanes
 appEl.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' || event.key === ' ') {
+    if (event.target.closest('button')) return;
     const actionTarget = event.target.closest('[role="button"][data-action]');
     if (actionTarget) {
       event.preventDefault();
@@ -377,11 +471,14 @@ appEl.addEventListener('keydown', (event) => {
 document.addEventListener('keydown', (event) => {
   if (event.target.matches('input, textarea')) return;
   if (uiState.modal) {
-    if (event.key === 'Escape' && uiState.hasStartedGame) {
-      uiState.modal = null;
-      render();
-      maybeScheduleAITurn();
+    if (event.key === 'Escape') {
+      closeDismissibleModal();
     }
+    return;
+  }
+  if (event.key === 'Escape' && uiState.peekSuit) {
+    uiState.peekSuit = null;
+    render();
     return;
   }
   if (gameState.awaitingPass || gameState.players[gameState.activePlayer].isAI) return;
