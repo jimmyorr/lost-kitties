@@ -522,3 +522,11 @@ document.addEventListener('keydown', (event) => {
 // Initial render
 render();
 maybeScheduleAITurn();
+
+if (import.meta.env?.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      /* ignore SW registration errors */
+    });
+  });
+}

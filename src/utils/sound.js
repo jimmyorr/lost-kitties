@@ -13,7 +13,7 @@ function getCtx() {
     if (!AudioContextClass) return null;
     audioCtx = new AudioContextClass();
   }
-  if (audioCtx.state === 'suspended') {
+  if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;

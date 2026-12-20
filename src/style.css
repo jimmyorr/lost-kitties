@@ -69,6 +69,8 @@ body {
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
   overscroll-behavior: none;
   font-variant-numeric: tabular-nums;
 }
@@ -86,14 +88,20 @@ body {
   pointer-events: none;
 }
 
+button,
+[role='button'] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
 button {
   font-family: inherit;
   color: inherit;
   cursor: pointer;
-  touch-action: manipulation;
 }
 
 button:focus-visible,
+[role='button']:focus-visible,
 input:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -120,7 +128,7 @@ input:focus-visible {
   max-width: 1120px;
   margin: 0 auto;
   padding:
-    max(8px, env(safe-area-inset-top))
+    calc(env(safe-area-inset-top) + 8px)
     max(10px, env(safe-area-inset-right))
     max(10px, env(safe-area-inset-bottom))
     max(10px, env(safe-area-inset-left));
@@ -129,6 +137,9 @@ input:focus-visible {
   grid-template-rows: auto minmax(0, 1fr);
   gap: 8px;
   overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* ==========================================================================
@@ -974,8 +985,10 @@ input:focus-visible {
   border: 1px solid var(--border-strong);
   background: var(--surface);
   font-family: inherit;
-  font-size: 0.84rem;
+  font-size: 16px;
   color: var(--ink);
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .modal-footer {
@@ -1041,6 +1054,8 @@ input:focus-visible {
   font-size: 0.84rem;
   line-height: 1.5;
   color: var(--ink-secondary);
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .rules-list p {
