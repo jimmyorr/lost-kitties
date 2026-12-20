@@ -1,0 +1,504 @@
+import {
+  SUIT_IDS,
+  HAND_SIZE,
+  WAGER_COUNT_PER_SUIT,
+  MIN_CARD_VALUE,
+  MAX_CARD_VALUE,
+  EXPEDITION_COST,
+  EXPEDITION_BONUS_THRESHOLD,
+  EXPEDITION_BONUS_POINTS,
+  GAME_MODES,
+  AI_DIFFICULTIES,
+  PHASES,
+} from './constants.js';
+
+/**
+ * Create an ordered 60-card Lost Kitties deck (5 suits × 12 cards).
+ */
+export function createDeck() {
+  const deck = [];
+  for (const suit of SUIT_IDS) {
+    for (let w = 1; w <= WAGER_COUNT_PER_SUIT; w++) {
+      deck.push({
+        id: `${suit}-w${w}`,
+        suit,
+        type: 'wager',
+        value: 0,
+        wagerIndex: w,
+      });
+    }
+    for (let v = MIN_CARD_VALUE; v <= MAX_CARD_VALUE; v++) {
+      deck.push({
+        id: `${suit}-${v}`,
+        suit,
+        type: 'number',
+        value: v,
+      });
+    }
+  }
+  return deck;
+}
+
+/**
+ * Fisher-Yates shuffle returning a new array. Accepts injectable rng for deterministic tests.
+ */
+export function shuffle(items, rng = Math.random) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/**
+ * Create empty suit-keyed piles object.
+ */
+export function createEmptyPiles() {
+  const piles = {};
+  for (const suit of SUIT_IDS) {
+    piles[suit] = [];
+  }
+  return piles;
+}
+
+/**
+ * Sort a hand by suit order (default) or ascending numeric value.
+ */
+export function sortHand(hand, sortBy = 'suit') {
+  return [...hand].sort((a, b) => {
+    if (sortBy === 'value') {
+      if (a.value !== b.value) return a.value - b.value;
+      return SUIT_IDS.indexOf(a.suit) - SUIT_IDS.indexOf(b.suit);
+    }
+    const suitDiff = SUIT_IDS.indexOf(a.suit) - SUIT_IDS.indexOf(b.suit);
+    if (suitDiff !== 0) return suitDiff;
+    if (a.value !== b.value) return a.value - b.value;
+    return (a.wagerIndex || 0) - (b.wagerIndex || 0);
+  });
+}
+
+/**
+ * Calculate official Lost Cities score breakdown for a single expedition column.
+ */
+export function scoreExpedition(cards) {
+  if (!cards || cards.length === 0) {
+    return {
+      started: false,
+      count: 0,
+      wagers: 0,
+      multiplier: 1,
+      cardSum: 0,
+      base: 0,
+      subtotal: 0,
+      bonus: 0,
+      total: 0,
+    };
+  }
+
+  let wagers = 0;
+  let cardSum = 0;
+  for (const card of cards) {
+    if (card.type === 'wager') {
+      wagers += 1;
+    } else {
+      cardSum += card.value;
+    }
+  }
+
+  const multiplier = 1 + wagers;
+  const base = cardSum - EXPEDITION_COST;
+  const subtotal = base * multiplier;
+  const bonus = cards.length >= EXPEDITION_BONUS_THRESHOLD ? EXPEDITION_BONUS_POINTS : 0;
+  const total = subtotal + bonus;
+
+  return {
+    started: true,
+    count: cards.length,
+    wagers,
+    multiplier,
+    cardSum,
+    base,
+    subtotal,
+    bonus,
+    total,
+  };
+}
+
+/**
+ * Calculate total score across all 5 expeditions for a player.
+ */
+export function scorePlayerExpeditions(expeditions) {
+  const bySuit = {};
+  let total = 0;
+  for (const suit of SUIT_IDS) {
+    const breakdown = scoreExpedition(expeditions[suit]);
+    bySuit[suit] = breakdown;
+    total += breakdown.total;
+  }
+  return { bySuit, total };
+}
+
+/**
+ * Check if playing `card` onto `expeditionCards` is legal under Lost Cities ascending rules.
+ */
+export function canPlayToExpedition(card, expeditionCards) {
+  if (!expeditionCards || expeditionCards.length === 0) {
+    return true;
+  }
+  const topCard = expeditionCards[expeditionCards.length - 1];
+  if (card.type === 'wager') {
+    // Wagers can only be played before any numbered cards are placed.
+    return topCard.type === 'wager';
+  }
+  // Numbered cards must be strictly higher than the previous numbered card (wagers have value 0).
+  return card.value > topCard.value;
+}
+
+/**
+ * Get the highest value currently in an expedition (0 if empty or only wagers).
+ */
+export function getExpeditionTopValue(expeditionCards) {
+  if (!expeditionCards || expeditionCards.length === 0) return 0;
+  return expeditionCards[expeditionCards.length - 1].value;
+}
+
+/**
+ * Preview score delta if `card` is played onto `expeditionCards`.
+ */
+export function previewPlayDelta(card, expeditionCards) {
+  const before = scoreExpedition(expeditionCards).total;
+  const after = scoreExpedition([...expeditionCards, card]).total;
+  return {
+    before,
+    after,
+    delta: after - before,
+  };
+}
+
+/**
+ * Create initial match state and deal Round 1.
+ */
+export function createMatch(options = {}, rng = Math.random) {
+  const mode = options.mode || GAME_MODES.AI;
+  const difficulty = options.difficulty || AI_DIFFICULTIES.CLEVER;
+  const totalRounds = options.totalRounds || 3;
+  const playerNames = options.playerNames || (
+    mode === GAME_MODES.AI
+      ? ['You', difficulty === AI_DIFFICULTIES.CASUAL ? 'Sleepy Kitten' : 'Professor Whiskers']
+      : ['Player 1', 'Player 2']
+  );
+
+  const match = {
+    mode,
+    difficulty,
+    totalRounds,
+    round: 1,
+    startingPlayer: 0,
+    roundHistory: [],
+    players: [
+      {
+        id: 0,
+        name: playerNames[0],
+        isAI: false,
+        matchScore: 0,
+        hand: [],
+        expeditions: createEmptyPiles(),
+      },
+      {
+        id: 1,
+        name: playerNames[1],
+        isAI: mode === GAME_MODES.AI,
+        matchScore: 0,
+        hand: [],
+        expeditions: createEmptyPiles(),
+      },
+    ],
+    deck: [],
+    discards: createEmptyPiles(),
+    activePlayer: 0,
+    phase: PHASES.PLAY,
+    turnNumber: 1,
+    justDiscardedSuit: null,
+    justDiscardedCardId: null,
+    lastAction: null,
+    awaitingPass: false,
+  };
+
+  return dealRound(match, rng);
+}
+
+/**
+ * Deal a fresh round (mutates a shallow-cloned match cleanly and returns it).
+ */
+export function dealRound(state, rng = Math.random) {
+  const shuffled = shuffle(createDeck(), rng);
+  const hand0 = shuffled.splice(0, HAND_SIZE);
+  const hand1 = shuffled.splice(0, HAND_SIZE);
+
+  return {
+    ...state,
+    deck: shuffled,
+    discards: createEmptyPiles(),
+    players: state.players.map((p, idx) => ({
+      ...p,
+      hand: sortHand(idx === 0 ? hand0 : hand1),
+      expeditions: createEmptyPiles(),
+    })),
+    activePlayer: state.startingPlayer,
+    phase: PHASES.PLAY,
+    turnNumber: 1,
+    justDiscardedSuit: null,
+    justDiscardedCardId: null,
+    lastAction: {
+      type: 'deal',
+      round: state.round,
+      text: `Round ${state.round} dealt — ${state.players[state.startingPlayer].name} ${state.players[state.startingPlayer].name === 'You' ? 'go' : 'goes'} first.`,
+    },
+    awaitingPass: state.mode === GAME_MODES.PASS_AND_PLAY,
+  };
+}
+
+/**
+ * Play a card from the active player's hand onto their expedition column.
+ */
+export function playCardToExpedition(state, cardId) {
+  if (state.phase !== PHASES.PLAY) {
+    throw new Error(`Cannot play card during phase "${state.phase}"`);
+  }
+
+  const playerIdx = state.activePlayer;
+  const player = state.players[playerIdx];
+  const cardIdx = player.hand.findIndex((c) => c.id === cardId);
+  if (cardIdx === -1) {
+    throw new Error(`Card "${cardId}" is not in active player's hand`);
+  }
+
+  const card = player.hand[cardIdx];
+  const currentExp = player.expeditions[card.suit];
+  if (!canPlayToExpedition(card, currentExp)) {
+    throw new Error(`Card "${cardId}" cannot be played onto ${card.suit} expedition`);
+  }
+
+  const nextHand = player.hand.filter((c) => c.id !== cardId);
+  const nextExpeditions = {
+    ...player.expeditions,
+    [card.suit]: [...currentExp, card],
+  };
+
+  const nextPlayers = state.players.map((p, i) =>
+    i === playerIdx ? { ...p, hand: nextHand, expeditions: nextExpeditions } : p
+  );
+
+  return {
+    ...state,
+    players: nextPlayers,
+    phase: PHASES.DRAW,
+    justDiscardedSuit: null,
+    justDiscardedCardId: null,
+    lastAction: {
+      type: 'play',
+      player: playerIdx,
+      card,
+      suit: card.suit,
+      destination: 'expedition',
+      reachedBonus: nextExpeditions[card.suit].length === EXPEDITION_BONUS_THRESHOLD,
+      text: `${player.name} played ${formatCardLabel(card)}.`,
+    },
+  };
+}
+
+/**
+ * Discard a card from the active player's hand onto the matching center discard pile.
+ */
+export function discardCard(state, cardId) {
+  if (state.phase !== PHASES.PLAY) {
+    throw new Error(`Cannot discard card during phase "${state.phase}"`);
+  }
+
+  const playerIdx = state.activePlayer;
+  const player = state.players[playerIdx];
+  const card = player.hand.find((c) => c.id === cardId);
+  if (!card) {
+    throw new Error(`Card "${cardId}" is not in active player's hand`);
+  }
+
+  const nextHand = player.hand.filter((c) => c.id !== cardId);
+  const nextPlayers = state.players.map((p, i) =>
+    i === playerIdx ? { ...p, hand: nextHand } : p
+  );
+  const nextDiscards = {
+    ...state.discards,
+    [card.suit]: [...state.discards[card.suit], card],
+  };
+
+  return {
+    ...state,
+    players: nextPlayers,
+    discards: nextDiscards,
+    phase: PHASES.DRAW,
+    justDiscardedSuit: card.suit,
+    justDiscardedCardId: card.id,
+    lastAction: {
+      type: 'discard',
+      player: playerIdx,
+      card,
+      suit: card.suit,
+      destination: 'discard',
+      text: `${player.name} discarded ${formatCardLabel(card)}.`,
+    },
+  };
+}
+
+/**
+ * Check whether the active player is allowed to draw from a given discard suit.
+ */
+export function canDrawFromDiscard(state, suit) {
+  if (state.phase !== PHASES.DRAW) return false;
+  if (!state.discards[suit] || state.discards[suit].length === 0) return false;
+  // Rule: You cannot pick up the exact card you just discarded on this turn.
+  if (state.justDiscardedSuit === suit) return false;
+  return true;
+}
+
+/**
+ * Draw the top card from the draw deck.
+ */
+export function drawFromDeck(state, sortBy = 'suit') {
+  if (state.phase !== PHASES.DRAW) {
+    throw new Error(`Cannot draw from deck during phase "${state.phase}"`);
+  }
+  if (state.deck.length === 0) {
+    throw new Error('Draw deck is empty');
+  }
+
+  const nextDeck = state.deck.slice(0, -1);
+  const drawnCard = state.deck[state.deck.length - 1];
+  return finishDraw(state, drawnCard, nextDeck, state.discards, 'deck', null, sortBy);
+}
+
+/**
+ * Draw the top card from a color's center discard pile.
+ */
+export function drawFromDiscard(state, suit, sortBy = 'suit') {
+  if (!canDrawFromDiscard(state, suit)) {
+    throw new Error(`Cannot draw from ${suit} discard pile`);
+  }
+
+  const pile = state.discards[suit];
+  const drawnCard = pile[pile.length - 1];
+  const nextDiscards = {
+    ...state.discards,
+    [suit]: pile.slice(0, -1),
+  };
+
+  return finishDraw(state, drawnCard, state.deck, nextDiscards, 'discard', suit, sortBy);
+}
+
+function finishDraw(state, drawnCard, nextDeck, nextDiscards, source, suit, sortBy) {
+  const playerIdx = state.activePlayer;
+  const player = state.players[playerIdx];
+  const nextHand = sortHand([...player.hand, drawnCard], sortBy);
+
+  const nextPlayers = state.players.map((p, i) =>
+    i === playerIdx ? { ...p, hand: nextHand } : p
+  );
+
+  const drawText =
+    source === 'deck'
+      ? `${player.name} drew from the deck.`
+      : `${player.name} rescued ${formatCardLabel(drawnCard)} from discard.`;
+
+  const combinedText = state.lastAction && state.lastAction.player === playerIdx
+    ? `${state.lastAction.text.replace(/\.$/, '')} and ${source === 'deck' ? 'drew from the deck.' : `rescued ${formatCardLabel(drawnCard)}.`}`
+    : drawText;
+
+  let nextState = {
+    ...state,
+    deck: nextDeck,
+    discards: nextDiscards,
+    players: nextPlayers,
+    justDiscardedSuit: null,
+    justDiscardedCardId: null,
+    lastAction: {
+      type: 'draw',
+      player: playerIdx,
+      source,
+      suit,
+      card: source === 'discard' ? drawnCard : null,
+      drawnCardId: drawnCard.id,
+      text: combinedText,
+    },
+  };
+
+  // Round ends immediately when the last card of the draw deck is drawn.
+  if (nextDeck.length === 0) {
+    return finalizeRound(nextState);
+  }
+
+  const nextPlayer = 1 - playerIdx;
+  return {
+    ...nextState,
+    activePlayer: nextPlayer,
+    phase: PHASES.PLAY,
+    turnNumber: state.turnNumber + 1,
+    awaitingPass: state.mode === GAME_MODES.PASS_AND_PLAY,
+  };
+}
+
+/**
+ * Score the completed round, record history, and determine round-over vs match-over.
+ */
+export function finalizeRound(state) {
+  const scores = state.players.map((p) => scorePlayerExpeditions(p.expeditions));
+  const roundEntry = {
+    round: state.round,
+    scores: [scores[0].total, scores[1].total],
+    breakdowns: [scores[0].bySuit, scores[1].bySuit],
+  };
+
+  const nextPlayers = state.players.map((p, idx) => ({
+    ...p,
+    matchScore: p.matchScore + scores[idx].total,
+  }));
+
+  const isMatchOver = state.round >= state.totalRounds;
+  // Next round starter: player who won this round (or alternate on tie).
+  let nextStarter = state.startingPlayer;
+  if (scores[0].total > scores[1].total) nextStarter = 0;
+  else if (scores[1].total > scores[0].total) nextStarter = 1;
+  else nextStarter = 1 - state.startingPlayer;
+
+  return {
+    ...state,
+    players: nextPlayers,
+    roundHistory: [...state.roundHistory, roundEntry],
+    startingPlayer: nextStarter,
+    phase: isMatchOver ? PHASES.MATCH_OVER : PHASES.ROUND_OVER,
+    awaitingPass: false,
+  };
+}
+
+/**
+ * Advance from ROUND_OVER to the next round.
+ */
+export function startNextRound(state, rng = Math.random) {
+  if (state.phase !== PHASES.ROUND_OVER) {
+    throw new Error(`Cannot start next round during phase "${state.phase}"`);
+  }
+  return dealRound(
+    {
+      ...state,
+      round: state.round + 1,
+    },
+    rng
+  );
+}
+
+/**
+ * Format human-readable short card label like "Orange ×" or "Ragdoll 7".
+ */
+export function formatCardLabel(card) {
+  const suitName = card.suit.charAt(0).toUpperCase() + card.suit.slice(1);
+  return card.type === 'wager' ? `${suitName} Treat (×)` : `${suitName} ${card.value}`;
+}
