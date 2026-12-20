@@ -65,13 +65,25 @@ body {
   margin: 0;
   padding: 0;
   height: 100dvh;
-  overflow: hidden;
   font-family: var(--font);
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
   font-variant-numeric: tabular-nums;
+}
+
+/* Solid fixed strip at y=0 (at least 6px tall) so iOS 26/27 treats the top
+   edge as opaque and does not draw a progressive blur over the header. */
+.top-bar-bg {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: max(6px, env(safe-area-inset-top));
+  background: var(--bg);
+  z-index: 40;
+  pointer-events: none;
 }
 
 button {
@@ -1019,7 +1031,7 @@ input:focus-visible {
   .app-shell {
     gap: 5px;
     padding:
-      max(5px, env(safe-area-inset-top))
+      calc(env(safe-area-inset-top) + 6px)
       max(6px, env(safe-area-inset-right))
       max(6px, env(safe-area-inset-bottom))
       max(6px, env(safe-area-inset-left));
