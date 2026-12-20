@@ -64,7 +64,7 @@ export function chooseAIPlay(state, rng = Math.random) {
   candidates.sort((a, b) => b.score - a.score);
 
   if (!isClever && candidates.length > 1) {
-    // Casual ("Sleepy Kitten") adds gentle jitter among top 3 reasonable choices
+    // Casual ("AI (Easy)") adds gentle jitter among top 3 reasonable choices
     const pool = candidates.slice(0, Math.min(3, candidates.length));
     const jittered = pool.map((c) => ({ ...c, j: c.score + (rng() - 0.5) * 14 }));
     jittered.sort((a, b) => b.j - a.j);

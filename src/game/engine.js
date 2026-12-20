@@ -185,7 +185,7 @@ export function createMatch(options = {}, rng = Math.random) {
   const totalRounds = options.totalRounds || 3;
   const playerNames = options.playerNames || (
     mode === GAME_MODES.AI
-      ? ['You', difficulty === AI_DIFFICULTIES.CASUAL ? 'Sleepy Kitten' : 'Professor Whiskers']
+      ? ['You', difficulty === AI_DIFFICULTIES.CASUAL ? 'AI (Easy)' : 'AI (Hard)']
       : ['Player 1', 'Player 2']
   );
 
@@ -406,11 +406,11 @@ function finishDraw(state, drawnCard, nextDeck, nextDiscards, source, suit, sort
 
   const drawText =
     source === 'deck'
-      ? `${player.name} drew from the deck.`
-      : `${player.name} rescued ${formatCardLabel(drawnCard)} from discard.`;
+      ? `${player.name} drew from deck.`
+      : `${player.name} took ${formatCardLabel(drawnCard)} from discard.`;
 
   const combinedText = state.lastAction && state.lastAction.player === playerIdx
-    ? `${state.lastAction.text.replace(/\.$/, '')} and ${source === 'deck' ? 'drew from the deck.' : `rescued ${formatCardLabel(drawnCard)}.`}`
+    ? `${state.lastAction.text.replace(/\.$/, '')}, ${source === 'deck' ? 'drew from deck.' : `took ${formatCardLabel(drawnCard)}.`}`
     : drawText;
 
   let nextState = {
@@ -496,9 +496,16 @@ export function startNextRound(state, rng = Math.random) {
 }
 
 /**
- * Format human-readable short card label like "Orange ×" or "Ragdoll 7".
+ * Format human-readable short card label like "Amber ×" or "Cobalt 7".
  */
 export function formatCardLabel(card) {
-  const suitName = card.suit.charAt(0).toUpperCase() + card.suit.slice(1);
-  return card.type === 'wager' ? `${suitName} Treat (×)` : `${suitName} ${card.value}`;
+  const names = {
+    orange: 'Amber',
+    void: 'Slate',
+    tuxedo: 'Crimson',
+    calico: 'Emerald',
+    ragdoll: 'Cobalt',
+  };
+  const suitName = names[card.suit] || card.suit;
+  return card.type === 'wager' ? `${suitName} ×` : `${suitName} ${card.value}`;
 }

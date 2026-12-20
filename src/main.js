@@ -26,7 +26,7 @@ import {
   playRoundEndSound,
 } from './utils/sound.js';
 
-const STORAGE_KEY = 'lost-kitties-save-v1';
+const STORAGE_KEY = 'lost-kitties-save-v2';
 
 const appEl = document.querySelector('#app');
 
@@ -303,7 +303,7 @@ function handleAction(action, target) {
       const playerNames =
         draft.mode === GAME_MODES.PASS_AND_PLAY
           ? [draft.p1Name, draft.p2Name]
-          : ['You', draft.difficulty === AI_DIFFICULTIES.CASUAL ? 'Sleepy Kitten' : 'Professor Whiskers'];
+          : ['You', draft.difficulty === AI_DIFFICULTIES.CASUAL ? 'AI (Easy)' : 'AI (Hard)'];
 
       gameState = createMatch({
         mode: draft.mode,

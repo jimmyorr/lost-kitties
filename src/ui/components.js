@@ -8,16 +8,10 @@ import {
 import {
   canPlayToExpedition,
   canDrawFromDiscard,
-  scoreExpedition,
   scorePlayerExpeditions,
   previewPlayDelta,
 } from '../game/engine.js';
-import {
-  getSuitIconSvg,
-  getCardIllustrationSvg,
-  getCardBackSvg,
-  getBrandCatSvg,
-} from '../art/catArt.js';
+import { getSuitIconSvg } from '../art/suitIcons.js';
 
 function escapeHtml(str) {
   return String(str)
@@ -34,8 +28,6 @@ function formatSigned(n) {
 
 /**
  * Determine which player sits at the bottom ("viewer") vs top ("opponent").
- * In Solo vs AI, Player 0 (human) is always at the bottom.
- * In Pass-and-Play, the currently active player is at the bottom!
  */
 export function getPerspective(state) {
   const bottomIdx = state.mode === GAME_MODES.PASS_AND_PLAY ? state.activePlayer : 0;
@@ -44,7 +36,7 @@ export function getPerspective(state) {
 }
 
 /**
- * Render the entire Lost Kitties app shell.
+ * Render the minimal Lost Kitties app shell.
  */
 export function renderApp(state, ui) {
   const { bottomIdx, topIdx } = getPerspective(state);
@@ -68,9 +60,11 @@ export function renderApp(state, ui) {
     <div class="app-shell">
       ${renderTopHud(state, ui)}
 
-      <main class="tabletop" aria-label="Lost Kitties game board">
+      <main class="board" aria-label="Game board">
+        ${renderMobileOppBar(topPlayer, topRoundScore.total, ui)}
+
         <section class="board-grid" aria-label="Expeditions and discard piles">
-          <!-- Row 1: Opponent's 5 expedition columns + Opponent panel -->
+          <!-- Opponent expeditions -->
           ${SUIT_IDS.map((suitId) =>
             renderExpeditionColumn({
               suitId,
@@ -81,9 +75,9 @@ export function renderApp(state, ui) {
               isPlayPhase: false,
             })
           ).join('')}
-          ${renderSidePanel(topPlayer, topRoundScore.total, true, state, ui)}
+          ${renderSidePanel(topPlayer, topRoundScore.total, true, ui)}
 
-          <!-- Row 2: 5 Center Discard Piles + Draw Deck -->
+          <!-- Center discard piles -->
           ${SUIT_IDS.map((suitId) =>
             renderDiscardSlot({
               suitId,
@@ -96,7 +90,7 @@ export function renderApp(state, ui) {
           ).join('')}
           ${renderDeckPanel(state, isHumanTurn)}
 
-          <!-- Row 3: Active Player's 5 expedition columns + Player panel -->
+          <!-- Player expeditions -->
           ${SUIT_IDS.map((suitId) =>
             renderExpeditionColumn({
               suitId,
@@ -107,10 +101,10 @@ export function renderApp(state, ui) {
               isPlayPhase: isHumanTurn && state.phase === PHASES.PLAY,
             })
           ).join('')}
-          ${renderSidePanel(bottomPlayer, bottomRoundScore.total, false, state, ui)}
+          ${renderSidePanel(bottomPlayer, bottomRoundScore.total, false, ui)}
         </section>
 
-        ${renderTurnBar(state, selectedCard, bottomPlayer, isHumanTurn)}
+        ${renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundScore.total, isHumanTurn, ui)}
         ${renderPlayerHand(bottomPlayer, state, ui, isHumanTurn, selectedCard)}
       </main>
     </div>
@@ -125,42 +119,48 @@ export function renderApp(state, ui) {
 function renderTopHud(state, ui) {
   const p0 = state.players[0];
   const p1 = state.players[1];
-  const roundLabel =
-    state.totalRounds > 1 ? `Round ${state.round} of ${state.totalRounds}` : 'Single round';
+  const roundLabel = state.totalRounds > 1 ? `R${state.round}/${state.totalRounds}` : '1R';
 
   return `
     <header class="top-hud">
-      <div class="brand-group">
-        ${getBrandCatSvg()}
-        <div>
-          <h1 class="brand-title">Lost Kitties</h1>
-          <div class="brand-subtitle">Cat-breed expedition card game</div>
-        </div>
-      </div>
-
-      <div class="hud-center">
+      <div class="hud-left">
+        <span class="brand-title">Lost Kitties</span>
         <span class="round-badge" id="round-indicator">${roundLabel}</span>
-        <div class="scoreboard-pill" aria-label="Match scoreboard">
+        <div class="scoreboard" aria-label="Match score">
           <span class="score-entry ${state.activePlayer === 0 ? 'score-entry--active' : ''}">
             <span class="score-name">${escapeHtml(p0.name)}</span>
             <span class="score-num" id="score-p0">${p0.matchScore}</span>
           </span>
-          <span class="score-divider">·</span>
+          <span class="score-sep">:</span>
           <span class="score-entry ${state.activePlayer === 1 ? 'score-entry--active' : ''}">
-            <span class="score-name">${escapeHtml(p1.name)}</span>
             <span class="score-num" id="score-p1">${p1.matchScore}</span>
+            <span class="score-name">${escapeHtml(p1.name)}</span>
           </span>
         </div>
       </div>
 
       <div class="hud-actions">
-        <button class="btn btn--sm" id="btn-rules" data-action="open-rules" type="button">How to play</button>
-        <button class="btn btn--sm" id="btn-sound" data-action="toggle-sound" type="button" aria-pressed="${ui.soundEnabled}">
-          ${ui.soundEnabled ? 'Sound on' : 'Sound off'}
+        <button class="btn btn--sm btn--ghost" id="btn-rules" data-action="open-rules" type="button">Rules</button>
+        <button class="btn btn--sm btn--ghost" id="btn-sound" data-action="toggle-sound" type="button" aria-pressed="${ui.soundEnabled}">
+          ${ui.soundEnabled ? 'SFX' : 'Muted'}
         </button>
-        <button class="btn btn--sm btn--primary" id="btn-new-game" data-action="open-setup" type="button">New game</button>
+        <button class="btn btn--sm" id="btn-new-game" data-action="open-setup" type="button">New</button>
       </div>
     </header>
+  `;
+}
+
+function renderMobileOppBar(player, roundTotal, ui) {
+  const scoreClass =
+    roundTotal > 0 ? 'val--pos' : roundTotal < 0 ? 'val--neg' : '';
+  return `
+    <div class="opp-bar" aria-label="Opponent status">
+      <span class="opp-bar__name">${escapeHtml(player.name)}</span>
+      <span class="opp-bar__meta">
+        ${ui.aiThinking ? '<span class="thinking-dot">Thinking…</span>' : `<span>${player.hand.length} cards</span>`}
+        <span class="opp-bar__score ${scoreClass}">${formatSigned(roundTotal)}</span>
+      </span>
+    </div>
   `;
 }
 
@@ -170,8 +170,6 @@ function renderExpeditionColumn({ suitId, cards, score, isOpponent, selectedCard
   const canPlayHere = isMatchingSelected && canPlayToExpedition(selectedCard, cards);
   const isBlockedHere = isMatchingSelected && !canPlayHere;
 
-  const deltaPreview = canPlayHere ? previewPlayDelta(selectedCard, cards) : null;
-
   const scoreClass = !score.started
     ? 'lane-score'
     : score.total >= 0
@@ -179,8 +177,8 @@ function renderExpeditionColumn({ suitId, cards, score, isOpponent, selectedCard
       : 'lane-score lane-score--neg';
 
   const scoreText = !score.started
-    ? '0'
-    : `${formatSigned(score.total)}${score.wagers > 0 ? ` · ×${score.multiplier}` : ''}${score.bonus > 0 ? ' ★' : ''}`;
+    ? '·'
+    : `${formatSigned(score.total)}${score.wagers > 0 ? ` ×${score.multiplier}` : ''}`;
 
   const classes = [
     'expedition-col',
@@ -193,57 +191,35 @@ function renderExpeditionColumn({ suitId, cards, score, isOpponent, selectedCard
     .join(' ');
 
   const interactiveAttrs = canPlayHere
-    ? `data-action="play-expedition" data-suit="${suitId}" role="button" tabindex="0" aria-label="Play selected card to ${suit.name} expedition"`
+    ? `data-action="play-expedition" data-suit="${suitId}" role="button" tabindex="0" aria-label="Play selected card to ${suit.name}"`
     : '';
 
   return `
     <div class="${classes}" id="${isOpponent ? 'opp' : 'player'}-exp-${suitId}" ${interactiveAttrs}>
-      <div class="lane-header">
-        <div class="lane-identity" title="${escapeHtml(suit.name)}: ${escapeHtml(suit.tagline)}">
+      <div class="lane-header" title="${escapeHtml(suit.name)}">
+        <span class="lane-identity">
           ${getSuitIconSvg(suitId)}
           <span class="lane-name">${suit.shortName}</span>
-        </div>
+        </span>
         <span class="${scoreClass}" title="${score.started ? `${score.count} cards, sum ${score.cardSum}, ×${score.multiplier}${score.bonus ? ', +20 bonus' : ''}` : 'Not started'}">${scoreText}</span>
       </div>
 
       <div class="lane-stack">
         ${
           cards.length === 0
-            ? `<div class="lane-empty">
-                ${getSuitIconSvg(suitId)}
-                <span>${isOpponent ? 'No expedition' : 'Start (-20)'}</span>
-              </div>`
-            : cards
-                .map((card, idx) => renderExpeditionCardStrip(card, idx === cards.length - 1, isOpponent))
-                .join('')
-        }
-
-        ${
-          canPlayHere
-            ? `<div class="lane-action-hint">Play here (${formatSigned(deltaPreview.delta)})</div>`
-            : ''
-        }
-        ${
-          isBlockedHere
-            ? `<div class="lane-blocked-hint">${selectedCard.type === 'wager' ? 'Treats go first' : 'Must be higher'}</div>`
-            : ''
+            ? `<div class="lane-empty">${canPlayHere ? 'Play' : ''}</div>`
+            : cards.map((card) => renderExpeditionChip(card)).join('')
         }
       </div>
     </div>
   `;
 }
 
-function renderExpeditionCardStrip(card, isTop, isOpponent) {
-  const rankText = card.type === 'wager' ? '× Treat' : String(card.value);
-  const showMiniArt = isTop && !isOpponent;
-
+function renderExpeditionChip(card) {
+  const rankText = card.type === 'wager' ? '×' : String(card.value);
   return `
-    <div class="exp-card-strip ${card.type === 'wager' ? 'exp-card-strip--wager' : ''} ${showMiniArt ? 'exp-card-strip--top' : ''}">
-      <div class="exp-card-strip__row">
-        <span class="exp-card-strip__val">${rankText}</span>
-        ${getSuitIconSvg(card.suit)}
-      </div>
-      ${showMiniArt ? `<div class="exp-card-strip__mini-art">${getCardIllustrationSvg(card)}</div>` : ''}
+    <div class="exp-chip ${card.type === 'wager' ? 'exp-chip--wager' : ''}">
+      <span>${rankText}</span>
     </div>
   `;
 }
@@ -253,7 +229,7 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
   const topCard = pile.length > 0 ? pile[pile.length - 1] : null;
   const isDiscardTarget = isHumanTurn && state.phase === PHASES.PLAY && selectedCard && selectedCard.suit === suitId;
   const isDrawable = isHumanTurn && state.phase === PHASES.DRAW && canDrawFromDiscard(state, suitId);
-  const isJustDiscardedLock =
+  const isLocked =
     isHumanTurn && state.phase === PHASES.DRAW && pile.length > 0 && state.justDiscardedSuit === suitId;
 
   const classes = [
@@ -261,36 +237,33 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
     `suit--${suitId}`,
     isDiscardTarget ? 'discard-slot--target' : '',
     isDrawable ? 'discard-slot--drawable' : '',
-    isJustDiscardedLock ? 'discard-slot--locked' : '',
+    isLocked ? 'discard-slot--locked' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   let interactiveAttrs = '';
   if (isDiscardTarget) {
-    interactiveAttrs = `data-action="discard-selected" data-suit="${suitId}" role="button" tabindex="0" aria-label="Discard selected card to ${suit.name} pile"`;
+    interactiveAttrs = `data-action="discard-selected" data-suit="${suitId}" role="button" tabindex="0" aria-label="Discard selected card to ${suit.name}"`;
   } else if (isDrawable) {
-    interactiveAttrs = `data-action="draw-discard" data-suit="${suitId}" role="button" tabindex="0" aria-label="Draw top card from ${suit.name} discard pile"`;
+    interactiveAttrs = `data-action="draw-discard" data-suit="${suitId}" role="button" tabindex="0" aria-label="Draw top card from ${suit.name} discard"`;
   }
 
   return `
     <div class="${classes}" id="discard-${suitId}" ${interactiveAttrs}>
       ${
         pile.length > 1
-          ? `<button class="discard-count-btn" type="button" data-action="toggle-peek" data-suit="${suitId}" title="Inspect ${pile.length} discarded ${suit.shortName} cards">${pile.length}</button>`
+          ? `<button class="discard-count" type="button" data-action="toggle-peek" data-suit="${suitId}" aria-label="View ${pile.length} discarded ${suit.shortName} cards">${pile.length}</button>`
           : ''
       }
 
       ${
         peekSuit === suitId && pile.length > 1
           ? `<div class="discard-peek" role="dialog" aria-label="${suit.name} discard history">
-              <div class="discard-peek__title">${suit.shortName} discards (bottom → top)</div>
+              <div class="discard-peek__title">${suit.shortName} (bottom → top)</div>
               <div class="discard-peek__chips">
                 ${pile
-                  .map(
-                    (c) =>
-                      `<span class="discard-peek__chip">${c.type === 'wager' ? '×' : c.value}</span>`
-                  )
+                  .map((c) => `<span class="discard-peek__chip">${c.type === 'wager' ? '×' : c.value}</span>`)
                   .join('')}
               </div>
             </div>`
@@ -300,21 +273,17 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
       ${
         topCard
           ? `<div class="discard-card">
-              <div class="discard-card__top">
-                <span class="discard-card__val">${topCard.type === 'wager' ? '×' : topCard.value}</span>
-                ${getSuitIconSvg(suitId)}
-              </div>
-              <div class="discard-card__art">${getCardIllustrationSvg(topCard)}</div>
+              <span class="discard-card__val">${topCard.type === 'wager' ? '×' : topCard.value}</span>
+              ${getSuitIconSvg(suitId)}
             </div>`
           : `<div class="discard-empty">
               ${getSuitIconSvg(suitId)}
-              <span>${suit.shortName} discard</span>
             </div>`
       }
 
-      ${isDiscardTarget ? `<span class="discard-pill-tag">Discard here</span>` : ''}
-      ${isDrawable ? `<span class="discard-pill-tag discard-pill-tag--draw">Take card</span>` : ''}
-      ${isJustDiscardedLock ? `<span class="discard-pill-tag discard-pill-tag--locked">Just discarded</span>` : ''}
+      ${isDiscardTarget ? `<span class="slot-tag">Discard</span>` : ''}
+      ${isDrawable ? `<span class="slot-tag slot-tag--draw">Take</span>` : ''}
+      ${isLocked ? `<span class="slot-tag slot-tag--locked">Locked</span>` : ''}
     </div>
   `;
 }
@@ -326,102 +295,71 @@ function renderDeckPanel(state, isHumanTurn) {
   return `
     <div class="deck-panel">
       <button
-        class="deck-button ${canDraw ? 'deck-button--active' : ''}"
+        class="deck-card ${canDraw ? 'deck-card--active' : ''}"
         id="btn-draw-deck"
         type="button"
         data-action="draw-deck"
         ${canDraw ? '' : 'disabled'}
-        aria-label="Draw card from deck (${state.deck.length} remaining)"
+        aria-label="Draw from deck (${state.deck.length} left)"
       >
-        ${getCardBackSvg()}
-        <span class="deck-count-badge ${lowDeck ? 'deck-count-badge--low' : ''}" id="deck-count">${state.deck.length}</span>
+        <span class="deck-card__count ${lowDeck ? 'deck-card__count--low' : ''}" id="deck-count">${state.deck.length}</span>
+        <span class="deck-card__label">${canDraw ? 'Draw' : 'Deck'}</span>
       </button>
-      <span class="deck-caption ${canDraw ? 'deck-caption--active' : ''}">
-        ${canDraw ? 'Draw from deck' : lowDeck ? 'Final cards!' : 'Draw deck'}
-      </span>
     </div>
   `;
 }
 
-function renderSidePanel(player, roundTotal, isOpponent, state, ui) {
+function renderSidePanel(player, roundTotal, isOpponent, ui) {
   const scoreClass =
-    roundTotal > 0
-      ? 'side-panel__round-score side-panel__round-score--pos'
-      : roundTotal < 0
-        ? 'side-panel__round-score side-panel__round-score--neg'
-        : 'side-panel__round-score';
+    roundTotal > 0 ? 'val--pos' : roundTotal < 0 ? 'val--neg' : '';
 
   return `
     <aside class="side-panel ${isOpponent ? 'side-panel--opponent' : 'side-panel--player'}">
-      <span class="side-panel__label">${isOpponent ? 'Opponent' : 'Your board'}</span>
+      <span class="side-panel__label">${isOpponent ? 'Opponent' : 'You'}</span>
       <span class="side-panel__name">${escapeHtml(player.name)}</span>
-      <span class="${scoreClass}">Round: ${formatSigned(roundTotal)}</span>
+      <span class="side-panel__score ${scoreClass}">${formatSigned(roundTotal)}</span>
 
       ${
         isOpponent
-          ? `
-            <div class="mini-hand-fan" title="${player.hand.length} cards in hand" aria-label="${player.hand.length} cards in opponent hand">
-              ${Array.from({ length: player.hand.length })
-                .map(() => '<span class="mini-hand-card"></span>')
-                .join('')}
-            </div>
-            ${ui.aiThinking ? '<span class="ai-status-pill">Thinking...</span>' : ''}
-          `
-          : `
-            <button class="btn btn--sm btn--ghost" id="btn-sort-hand" data-action="toggle-sort" type="button">
-              Sort: ${ui.sortBy === 'suit' ? 'Breed' : 'Rank'}
-            </button>
-          `
+          ? `<span class="side-panel__meta">${ui.aiThinking ? 'Thinking…' : `${player.hand.length} cards`}</span>`
+          : `<button class="btn btn--sm btn--ghost" id="btn-sort-hand" data-action="toggle-sort" type="button">
+              Sort: ${ui.sortBy === 'suit' ? 'Suit' : 'Rank'}
+            </button>`
       }
     </aside>
   `;
 }
 
-function renderTurnBar(state, selectedCard, bottomPlayer, isHumanTurn) {
-  let phaseLabel = 'Play';
-  let phaseClass = 'phase-chip';
-  let promptText = '';
-
-  if (state.players[state.activePlayer].isAI) {
-    phaseLabel = 'AI turn';
-    promptText = `${state.players[state.activePlayer].name} is plotting a feline move...`;
-  } else if (state.phase === PHASES.PLAY) {
-    phaseLabel = 'Step 1 · Play';
-    if (selectedCard) {
-      const suit = SUITS[selectedCard.suit];
-      const canPlay = canPlayToExpedition(selectedCard, bottomPlayer.expeditions[selectedCard.suit]);
-      promptText = canPlay
-        ? `${suit.name} ${selectedCard.type === 'wager' ? 'Treat (×)' : selectedCard.value} selected — play to your expedition or discard it.`
-        : `${suit.name} ${selectedCard.type === 'wager' ? 'Treat (×)' : selectedCard.value} can only be discarded (must ascend).`;
-    } else {
-      promptText = 'Pick a kitty card from your hand to play or discard.';
-    }
-  } else if (state.phase === PHASES.DRAW) {
-    phaseLabel = 'Step 2 · Draw';
-    phaseClass = 'phase-chip phase-chip--draw';
-    promptText = 'Draw a replacement card from the deck or any open discard pile.';
-  } else {
-    phaseLabel = 'Round complete';
-    promptText = 'Review the expedition scores!';
-  }
-
+function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHumanTurn, ui) {
+  const activeIsAI = state.players[state.activePlayer].isAI;
   const canPlaySelected =
     selectedCard && canPlayToExpedition(selectedCard, bottomPlayer.expeditions[selectedCard.suit]);
   const delta = canPlaySelected
     ? previewPlayDelta(selectedCard, bottomPlayer.expeditions[selectedCard.suit])
     : null;
+  const canDraw = isHumanTurn && state.phase === PHASES.DRAW && state.deck.length > 0;
+  const lowDeck = state.deck.length <= 8;
+
+  let prompt = '';
+  if (activeIsAI) {
+    prompt = `${state.players[state.activePlayer].name} thinking…`;
+  } else if (state.phase === PHASES.PLAY) {
+    if (selectedCard) {
+      const suit = SUITS[selectedCard.suit];
+      const rank = selectedCard.type === 'wager' ? '×' : selectedCard.value;
+      prompt = canPlaySelected ? `${suit.shortName} ${rank}` : `${suit.shortName} ${rank} · discard only`;
+    } else {
+      prompt = state.lastAction?.text || 'Select a card to play or discard.';
+    }
+  } else if (state.phase === PHASES.DRAW) {
+    prompt = 'Draw from deck or discard.';
+  } else {
+    prompt = 'Round complete.';
+  }
 
   return `
     <div class="turn-bar" role="status" aria-live="polite">
       <div class="turn-bar__left">
-        <span class="${phaseClass}">${phaseLabel}</span>
-        <div>
-          <div class="turn-prompt" id="turn-prompt">${escapeHtml(promptText)}</div>
-          ${state.lastAction ? `<div class="last-action-note" id="last-action">${escapeHtml(state.lastAction.text)}</div>` : ''}
-        </div>
-      </div>
-
-      <div class="turn-bar__actions">
         ${
           selectedCard && isHumanTurn && state.phase === PHASES.PLAY
             ? `
@@ -433,7 +371,7 @@ function renderTurnBar(state, selectedCard, bottomPlayer, isHumanTurn) {
                 data-suit="${selectedCard.suit}"
                 ${canPlaySelected ? '' : 'disabled'}
               >
-                Play to ${SUITS[selectedCard.suit].shortName}${delta ? ` (${formatSigned(delta.delta)})` : ''}
+                Play${delta ? ` ${formatSigned(delta.delta)}` : ''}
               </button>
               <button
                 class="btn btn--sm"
@@ -445,13 +383,22 @@ function renderTurnBar(state, selectedCard, bottomPlayer, isHumanTurn) {
                 Discard
               </button>
             `
-            : ''
+            : canDraw
+              ? `<button class="btn btn--sm btn--primary" id="btn-quick-draw" type="button" data-action="draw-deck">Draw deck (${state.deck.length})</button>`
+              : `<span class="turn-prompt" id="turn-prompt">${escapeHtml(prompt)}</span>`
         }
+      </div>
+
+      <div class="turn-bar__right">
+        <span class="round-chip ${bottomRoundTotal > 0 ? 'val--pos' : bottomRoundTotal < 0 ? 'val--neg' : ''}" title="Your current round score">${formatSigned(bottomRoundTotal)}</span>
         ${
-          isHumanTurn && state.phase === PHASES.DRAW
-            ? `<button class="btn btn--sm btn--primary" id="btn-quick-draw" type="button" data-action="draw-deck">Draw from deck</button>`
-            : ''
+          canDraw
+            ? ''
+            : `<button class="deck-pill ${lowDeck ? 'deck-pill--low' : ''}" type="button" data-action="draw-deck" disabled aria-label="${state.deck.length} cards left in deck">Deck ${state.deck.length}</button>`
         }
+        <button class="btn btn--xs btn--ghost sort-mobile" type="button" data-action="toggle-sort" aria-label="Toggle hand sort">
+          ${ui.sortBy === 'suit' ? 'Suit' : 'Rank'}
+        </button>
       </div>
     </div>
   `;
@@ -469,21 +416,14 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard) {
             const isSelected = selectedCard && selectedCard.id === card.id;
             const playableToExp = canPlayToExpedition(card, player.expeditions[card.suit]);
             const justDrawn = ui.justDrawnCardId === card.id;
-            const tierDots =
-              card.type === 'wager'
-                ? '×2/3/4'
-                : card.value <= 4
-                  ? '●'
-                  : card.value <= 7
-                    ? '●●'
-                    : '●●●';
+            const rankText = card.type === 'wager' ? '×' : String(card.value);
 
             const classes = [
               'hand-card',
               `suit--${card.suit}`,
               card.type === 'wager' ? 'hand-card--wager' : '',
               isSelected ? 'hand-card--selected' : '',
-              !playableToExp && canSelect ? 'hand-card--unplayable-exp' : '',
+              !playableToExp && canSelect ? 'hand-card--blocked' : '',
               justDrawn ? 'hand-card--just-drawn' : '',
             ]
               .filter(Boolean)
@@ -498,22 +438,12 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard) {
                 data-card-id="${card.id}"
                 ${canSelect ? '' : 'disabled'}
                 aria-pressed="${Boolean(isSelected)}"
-                aria-label="${suit.name} ${card.type === 'wager' ? 'Treat multiplier card' : card.value}"
+                aria-label="${suit.name} ${card.type === 'wager' ? 'wager' : card.value}"
               >
                 <span class="hand-card__key">${index + 1}</span>
-                <div class="hand-card__header">
-                  <span class="hand-card__rank ${card.type === 'wager' ? 'hand-card__rank--wager' : ''}">
-                    ${card.type === 'wager' ? '×' : card.value}
-                  </span>
-                  ${getSuitIconSvg(card.suit)}
-                </div>
-                <div class="hand-card__art">
-                  ${getCardIllustrationSvg(card)}
-                </div>
-                <div class="hand-card__footer">
-                  <span>${suit.shortName}</span>
-                  <span class="hand-card__tier-dots">${tierDots}</span>
-                </div>
+                <span class="hand-card__rank">${rankText}</span>
+                ${getSuitIconSvg(card.suit)}
+                <span class="hand-card__suit">${suit.shortName}</span>
               </button>
             `;
           })
@@ -525,44 +455,21 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard) {
 
 function renderSetupModal(ui, state) {
   const draft = ui.setupDraft;
-  const previewCards = [
-    { suit: 'orange', type: 'number', value: 9 },
-    { suit: 'void', type: 'number', value: 6 },
-    { suit: 'tuxedo', type: 'number', value: 10 },
-    { suit: 'calico', type: 'number', value: 5 },
-    { suit: 'ragdoll', type: 'number', value: 8 },
-  ];
 
   return `
     <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="setup-title">
       <div class="modal-card">
         <div class="modal-header">
-          <div>
-            <h2 class="modal-title" id="setup-title">Welcome to Lost Kitties</h2>
-            <p class="modal-subtitle">Lead five chaotic cat breeds on ascending expeditions — gamble treats wisely.</p>
-          </div>
+          <h2 class="modal-title" id="setup-title">New game</h2>
           ${
             ui.hasStartedGame
-              ? `<button class="btn btn--sm btn--ghost" type="button" data-action="close-modal" aria-label="Close">Close</button>`
+              ? `<button class="btn btn--sm btn--ghost" type="button" data-action="close-modal">Close</button>`
               : ''
           }
         </div>
 
-        <div class="setup-showcase">
-          ${previewCards
-            .map(
-              (c) => `
-                <div class="breed-preview suit--${c.suit}">
-                  ${getCardIllustrationSvg(c)}
-                  <span class="breed-preview__name">${SUITS[c.suit].shortName}</span>
-                </div>
-              `
-            )
-            .join('')}
-        </div>
-
         <div class="setup-section">
-          <span class="setup-label">Play mode</span>
+          <span class="setup-label">Mode</span>
           <div class="segmented">
             <button
               class="seg-btn ${draft.mode === GAME_MODES.AI ? 'seg-btn--active' : ''}"
@@ -571,8 +478,7 @@ function renderSetupModal(ui, state) {
               data-value="${GAME_MODES.AI}"
               id="opt-mode-ai"
             >
-              <span class="seg-btn__title">Solo vs. AI</span>
-              <span class="seg-btn__desc">Battle a clever feline opponent</span>
+              Solo vs. AI
             </button>
             <button
               class="seg-btn ${draft.mode === GAME_MODES.PASS_AND_PLAY ? 'seg-btn--active' : ''}"
@@ -581,8 +487,7 @@ function renderSetupModal(ui, state) {
               data-value="${GAME_MODES.PASS_AND_PLAY}"
               id="opt-mode-pnp"
             >
-              <span class="seg-btn__title">Pass &amp; play</span>
-              <span class="seg-btn__desc">Two players on one device</span>
+              Pass &amp; play
             </button>
           </div>
         </div>
@@ -591,7 +496,7 @@ function renderSetupModal(ui, state) {
           draft.mode === GAME_MODES.AI
             ? `
               <div class="setup-section">
-                <span class="setup-label">Feline opponent</span>
+                <span class="setup-label">Difficulty</span>
                 <div class="segmented">
                   <button
                     class="seg-btn ${draft.difficulty === AI_DIFFICULTIES.CASUAL ? 'seg-btn--active' : ''}"
@@ -599,8 +504,7 @@ function renderSetupModal(ui, state) {
                     data-action="setup-difficulty"
                     data-value="${AI_DIFFICULTIES.CASUAL}"
                   >
-                    <span class="seg-btn__title">Sleepy Kitten</span>
-                    <span class="seg-btn__desc">Relaxed &amp; forgiving</span>
+                    Easy
                   </button>
                   <button
                     class="seg-btn ${draft.difficulty === AI_DIFFICULTIES.CLEVER ? 'seg-btn--active' : ''}"
@@ -608,15 +512,14 @@ function renderSetupModal(ui, state) {
                     data-action="setup-difficulty"
                     data-value="${AI_DIFFICULTIES.CLEVER}"
                   >
-                    <span class="seg-btn__title">Professor Whiskers</span>
-                    <span class="seg-btn__desc">Guards discards &amp; times bets</span>
+                    Hard
                   </button>
                 </div>
               </div>
             `
             : `
               <div class="setup-section">
-                <span class="setup-label">Player names</span>
+                <span class="setup-label">Players</span>
                 <div class="name-inputs">
                   <input class="text-input" id="input-p1-name" type="text" maxlength="20" value="${escapeHtml(draft.p1Name)}" placeholder="Player 1" aria-label="Player 1 name" />
                   <input class="text-input" id="input-p2-name" type="text" maxlength="20" value="${escapeHtml(draft.p2Name)}" placeholder="Player 2" aria-label="Player 2 name" />
@@ -626,7 +529,7 @@ function renderSetupModal(ui, state) {
         }
 
         <div class="setup-section">
-          <span class="setup-label">Match length</span>
+          <span class="setup-label">Rounds</span>
           <div class="segmented">
             <button
               class="seg-btn ${draft.totalRounds === 3 ? 'seg-btn--active' : ''}"
@@ -634,8 +537,7 @@ function renderSetupModal(ui, state) {
               data-action="setup-rounds"
               data-value="3"
             >
-              <span class="seg-btn__title">Classic 3 rounds</span>
-              <span class="seg-btn__desc">Cumulative score across 3 deals</span>
+              3 rounds
             </button>
             <button
               class="seg-btn ${draft.totalRounds === 1 ? 'seg-btn--active' : ''}"
@@ -643,8 +545,7 @@ function renderSetupModal(ui, state) {
               data-action="setup-rounds"
               data-value="1"
             >
-              <span class="seg-btn__title">Quick 1 round</span>
-              <span class="seg-btn__desc">Single snappy showdown</span>
+              1 round
             </button>
           </div>
         </div>
@@ -652,11 +553,11 @@ function renderSetupModal(ui, state) {
         <div class="modal-footer">
           ${
             ui.hasStartedGame && state.phase !== PHASES.MATCH_OVER
-              ? `<button class="btn" type="button" data-action="close-modal">Resume current game</button>`
+              ? `<button class="btn" type="button" data-action="close-modal">Resume</button>`
               : ''
           }
-          <button class="btn btn--primary btn--lg" id="btn-start-match" type="button" data-action="start-match">
-            Deal cards
+          <button class="btn btn--primary" id="btn-start-match" type="button" data-action="start-match">
+            Start
           </button>
         </div>
       </div>
@@ -669,18 +570,13 @@ function renderPassCurtain(state) {
   return `
     <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pass-title">
       <div class="modal-card pass-curtain">
-        <div class="pass-curtain__art">
-          ${getCardIllustrationSvg({ suit: 'ragdoll', type: 'number', value: 3 })}
-        </div>
         <h2 class="modal-title" id="pass-title">Pass to ${escapeHtml(activePlayer.name)}</h2>
         <p class="modal-subtitle">
-          ${state.lastAction ? escapeHtml(state.lastAction.text) : `Round ${state.round} is ready.`}
-          <br />
-          No peeking at the other player’s kitties!
+          ${state.lastAction ? escapeHtml(state.lastAction.text) : `Round ${state.round} ready.`}
         </p>
         <div class="modal-footer" style="justify-content: center;">
-          <button class="btn btn--primary btn--lg" id="btn-reveal-hand" type="button" data-action="reveal-hand">
-            I’m ${escapeHtml(activePlayer.name)} — show my hand
+          <button class="btn btn--primary" id="btn-reveal-hand" type="button" data-action="reveal-hand">
+            Show hand
           </button>
         </div>
       </div>
@@ -696,13 +592,13 @@ function renderRoundSummaryModal(state) {
 
   let headline = '';
   if (isMatchOver) {
-    if (p0.matchScore > p1.matchScore) headline = `${p0.name} wins the match!`;
-    else if (p1.matchScore > p0.matchScore) headline = `${p1.name} wins the match!`;
-    else headline = 'A purrfect tie match!';
+    if (p0.matchScore > p1.matchScore) headline = `${p0.name} wins`;
+    else if (p1.matchScore > p0.matchScore) headline = `${p1.name} wins`;
+    else headline = 'Tie match';
   } else {
-    if (latest.scores[0] > latest.scores[1]) headline = `${p0.name} takes Round ${latest.round}!`;
-    else if (latest.scores[1] > latest.scores[0]) headline = `${p1.name} takes Round ${latest.round}!`;
-    else headline = `Round ${latest.round} ends in a tie!`;
+    if (latest.scores[0] > latest.scores[1]) headline = `${p0.name} leads round ${latest.round}`;
+    else if (latest.scores[1] > latest.scores[0]) headline = `${p1.name} leads round ${latest.round}`;
+    else headline = `Round ${latest.round} tied`;
   }
 
   return `
@@ -710,22 +606,15 @@ function renderRoundSummaryModal(state) {
       <div class="modal-card modal-card--wide">
         <div class="modal-header">
           <div>
-            <h2 class="modal-title" id="summary-title">${isMatchOver ? 'Match complete' : `Round ${latest.round} summary`}</h2>
-            <p class="modal-subtitle">Every started expedition begins at -20, multiplies by treats, and adds +20 for 8+ cards.</p>
-          </div>
-        </div>
-
-        <div class="winner-banner">
-          <div class="winner-banner__title">${escapeHtml(headline)}</div>
-          <div class="winner-banner__scores">
-            ${escapeHtml(p0.name)} ${p0.matchScore} — ${p1.matchScore} ${escapeHtml(p1.name)}
+            <h2 class="modal-title" id="summary-title">${isMatchOver ? 'Match over' : `Round ${latest.round}`}</h2>
+            <p class="modal-subtitle">${escapeHtml(headline)} · ${escapeHtml(p0.name)} ${p0.matchScore} — ${p1.matchScore} ${escapeHtml(p1.name)}</p>
           </div>
         </div>
 
         <table class="score-table">
           <thead>
             <tr>
-              <th>Breed expedition</th>
+              <th>Suit</th>
               <th class="num">${escapeHtml(p0.name)}</th>
               <th class="num">${escapeHtml(p1.name)}</th>
             </tr>
@@ -751,7 +640,7 @@ function renderRoundSummaryModal(state) {
           </tbody>
           <tfoot>
             <tr>
-              <td>Round ${latest.round} total</td>
+              <td>Round total</td>
               <td class="num">${formatSigned(latest.scores[0])}</td>
               <td class="num">${formatSigned(latest.scores[1])}</td>
             </tr>
@@ -759,7 +648,7 @@ function renderRoundSummaryModal(state) {
               state.totalRounds > 1
                 ? `
                   <tr>
-                    <td>Cumulative match score</td>
+                    <td>Match total</td>
                     <td class="num">${p0.matchScore}</td>
                     <td class="num">${p1.matchScore}</td>
                   </tr>
@@ -772,8 +661,8 @@ function renderRoundSummaryModal(state) {
         <div class="modal-footer">
           ${
             isMatchOver
-              ? `<button class="btn btn--primary btn--lg" id="btn-play-again" type="button" data-action="open-setup">Play again</button>`
-              : `<button class="btn btn--primary btn--lg" id="btn-next-round" type="button" data-action="next-round">Deal Round ${state.round + 1}</button>`
+              ? `<button class="btn btn--primary" id="btn-play-again" type="button" data-action="open-setup">New game</button>`
+              : `<button class="btn btn--primary" id="btn-next-round" type="button" data-action="next-round">Round ${state.round + 1}</button>`
           }
         </div>
       </div>
@@ -782,63 +671,40 @@ function renderRoundSummaryModal(state) {
 }
 
 function formatBreakdownCell(b) {
-  if (!b.started) {
-    return '<span style="color: var(--ink-muted)">0</span>';
-  }
-  const color = b.total >= 0 ? 'var(--positive)' : 'var(--negative)';
+  if (!b.started) return '<span class="muted">0</span>';
+  const cls = b.total >= 0 ? 'val--pos' : 'val--neg';
   const multStr = b.multiplier > 1 ? ` ×${b.multiplier}` : '';
-  const bonusStr = b.bonus > 0 ? ' +20★' : '';
-  return `
-    <span style="font-weight: 700; color: ${color}">${formatSigned(b.total)}</span>
-    <span class="formula-note">(-20 + ${b.cardSum})${multStr}${bonusStr}</span>
-  `;
+  const bonusStr = b.bonus > 0 ? ' +20' : '';
+  return `<strong class="${cls}">${formatSigned(b.total)}</strong><span class="formula-note">(-20+${b.cardSum})${multStr}${bonusStr}</span>`;
 }
 
 function renderRulesModal() {
   return `
     <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rules-title">
-      <div class="modal-card modal-card--wide">
+      <div class="modal-card">
         <div class="modal-header">
-          <div>
-            <h2 class="modal-title" id="rules-title">How to play Lost Kitties</h2>
-            <p class="modal-subtitle">Faithful rules to Reiner Knizia’s classic 2-player Lost Cities.</p>
-          </div>
+          <h2 class="modal-title" id="rules-title">Rules</h2>
           <button class="btn btn--sm btn--ghost" type="button" data-action="close-modal">Close</button>
         </div>
 
         <div class="rules-list">
-          <div class="rules-block">
-            <h3>The deck</h3>
-            <p>Five cat-breed suits — <strong>Orange Chaos, Void Cats, Tuxedo Royalty, Calico Explorers, and Ragdoll Clouds</strong>. Each breed has <strong>3 Treat Multiplier cards (×)</strong> and numbered cards <strong>2 through 10</strong> (60 cards total).</p>
-          </div>
-
-          <div class="rules-block">
-            <h3>On your turn</h3>
-            <ul>
-              <li><strong>Step 1 — Play or discard one card:</strong> Either place a card onto your matching breed expedition in <strong>strictly ascending order</strong> (Treat × cards must go before any numbers), or discard it face-up onto that breed’s center pile.</li>
-              <li><strong>Step 2 — Draw one card:</strong> Draw the top card from the center deck, or rescue the top card from any discard pile — except the card you just discarded this turn.</li>
-            </ul>
-          </div>
-
-          <div class="rules-block">
-            <h3>Scoring expeditions</h3>
-            <ul>
-              <li><strong>Unstarted breed (0 cards):</strong> Scores <strong>0</strong>.</li>
-              <li><strong>Started breed (1+ cards):</strong> Begins at <strong>-20 points</strong>, plus the sum of its numbered cards.</li>
-              <li><strong>Treat multipliers:</strong> 1 / 2 / 3 Treat cards multiply that breed’s subtotal by <strong>×2 / ×3 / ×4</strong> (including negative scores!).</li>
-              <li><strong>Purrfect bonus:</strong> Reach <strong>8 or more cards</strong> in one breed (Treats count!) for an extra <strong>+20 points</strong> added after multiplication.</li>
-            </ul>
-            <div class="rules-example">Example: 1 Treat (×2) + cards 2, 3, 4, 5, 6, 8, 9 (8 cards) = (-20 + 37) × 2 + 20 = +54 points!</div>
-          </div>
-
-          <div class="rules-block">
-            <h3>Round end &amp; shortcuts</h3>
-            <p>The round ends the instant the final card is drawn from the deck. Keyboard shortcuts: press <strong>1–8</strong> to pick a card, <strong>E</strong> to play to expedition, <strong>D</strong> to discard, <strong>Space</strong> to draw from deck.</p>
-          </div>
+          <p><strong>Deck:</strong> 5 suits (Amber, Slate, Crimson, Emerald, Cobalt). Each has 3 wager cards (<strong>×</strong>) and numbers <strong>2–10</strong> (60 cards).</p>
+          <p><strong>Turn:</strong></p>
+          <ul>
+            <li>Play one card to your matching column in <strong>strictly ascending order</strong> (wagers before numbers), or discard it to the center.</li>
+            <li>Draw one card from the deck or any discard pile (except the one you just discarded to).</li>
+          </ul>
+          <p><strong>Scoring:</strong></p>
+          <ul>
+            <li>Unstarted suit: <strong>0</strong>. Started suit: <strong>-20</strong> + sum of numbers.</li>
+            <li>1 / 2 / 3 wagers multiply subtotal by <strong>×2 / ×3 / ×4</strong>.</li>
+            <li>8+ cards in a suit (wagers count): <strong>+20</strong> after multiplication.</li>
+          </ul>
+          <p class="muted">Round ends when the last deck card is drawn. Keys: 1–8 select, E play, D discard, Space draw.</p>
         </div>
 
         <div class="modal-footer">
-          <button class="btn btn--primary" type="button" data-action="close-modal">Got it!</button>
+          <button class="btn btn--primary" type="button" data-action="close-modal">Done</button>
         </div>
       </div>
     </div>
