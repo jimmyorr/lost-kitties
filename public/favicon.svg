@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Lost Kitties">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="34%" r="74%">
+      <stop offset="0%" stop-color="#27272a" />
+      <stop offset="100%" stop-color="#111114" />
+    </radialGradient>
+    <linearGradient id="catFill" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#e4e4e7" />
+    </linearGradient>
+    <linearGradient id="suit-amber" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="suit-slate" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#cbd5e1" />
+      <stop offset="100%" stop-color="#64748b" />
+    </linearGradient>
+    <linearGradient id="suit-crimson" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f43f5e" />
+      <stop offset="100%" stop-color="#be123c" />
+    </linearGradient>
+    <linearGradient id="suit-emerald" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+    <linearGradient id="suit-cobalt" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa" />
+      <stop offset="100%" stop-color="#1d4ed8" />
+    </linearGradient>
+    <filter id="cardShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.45" />
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+
+  <g id="cat">
+    <path
+      d="M 145 210
+         L 138 116
+         Q 137 98 154 104
+         L 216 146
+         Q 256 138 296 146
+         L 358 104
+         Q 375 98 374 116
+         L 367 210
+         C 365 224 373 242 368 264
+         C 358 304 316 326 256 326
+         C 196 326 154 304 144 264
+         C 139 242 147 224 145 210 Z"
+      fill="url(#catFill)"
+    />
+    <path
+      d="M 157 188 L 154 132 Q 154 123 162 128 L 198 155 Q 202 158 197 162 L 163 190 Q 157 194 157 188 Z"
+      fill="#d4d4d8"
+    />
+    <path
+      d="M 355 188 L 358 132 Q 358 123 350 128 L 314 155 Q 310 158 315 162 L 349 190 Q 355 194 355 188 Z"
+      fill="#d4d4d8"
+    />
+    <ellipse cx="208" cy="226" rx="14.5" ry="18.5" fill="#18181b" />
+    <ellipse cx="304" cy="226" rx="14.5" ry="18.5" fill="#18181b" />
+    <circle cx="213.5" cy="219" r="4.8" fill="#ffffff" />
+    <circle cx="309.5" cy="219" r="4.8" fill="#ffffff" />
+    <path
+      d="M 245 253 Q 256 249 267 253 Q 269 254 267 257 L 258.5 267 Q 256 270 253.5 267 L 245 257 Q 243 254 245 253 Z"
+      fill="#18181b"
+    />
+  </g>
+
+  <g id="cards" filter="url(#cardShadow)">
+    <g transform="translate(128, 353) rotate(-9)">
+      <rect x="-30" y="-55" width="60" height="110" rx="11" fill="url(#suit-amber)" stroke="#18181b" stroke-width="6" />
+      <circle cx="0" cy="-15" r="13" fill="#ffffff" fill-opacity="0.96" />
+    </g>
+    <g transform="translate(192, 342) rotate(-4.5)">
+      <rect x="-30" y="-55" width="60" height="110" rx="11" fill="url(#suit-slate)" stroke="#18181b" stroke-width="6" />
+      <rect x="-12" y="-27" width="24" height="24" rx="5" fill="#ffffff" fill-opacity="0.96" />
+    </g>
+    <g transform="translate(256, 338) rotate(0)">
+      <rect x="-30" y="-55" width="60" height="110" rx="11" fill="url(#suit-crimson)" stroke="#18181b" stroke-width="6" />
+      <polygon points="0,-30 15,-15 0,0 -15,-15" fill="#ffffff" fill-opacity="0.96" />
+    </g>
+    <g transform="translate(320, 342) rotate(4.5)">
+      <rect x="-30" y="-55" width="60" height="110" rx="11" fill="url(#suit-emerald)" stroke="#18181b" stroke-width="6" />
+      <polygon points="0,-29 14.5,-3 -14.5,-3" fill="#ffffff" fill-opacity="0.96" />
+    </g>
+    <g transform="translate(384, 353) rotate(9)">
+      <rect x="-30" y="-55" width="60" height="110" rx="11" fill="url(#suit-cobalt)" stroke="#18181b" stroke-width="6" />
+      <path d="M-4.5,-28 h9 v8.5 h8.5 v9 h-8.5 v8.5 h-9 v-8.5 h-8.5 v-9 h8.5 Z" fill="#ffffff" fill-opacity="0.96" />
+    </g>
+  </g>
+</svg>
