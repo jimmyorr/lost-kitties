@@ -121,6 +121,7 @@ export function renderApp(state, ui) {
     </div>
 
     ${ui.modal === 'setup' ? renderSetupModal(ui, state) : ''}
+    ${ui.modal === 'settings' ? renderSettingsModal(ui) : ''}
     ${ui.modal === 'rules' ? renderRulesModal() : ''}
     ${state.awaitingPass && !ui.modal ? renderPassCurtain(state) : ''}
     ${showSummary ? renderRoundSummaryModal(state) : ''}
@@ -155,8 +156,11 @@ function renderTopHud(state, ui) {
 
       <div class="hud-actions">
         <button class="btn btn--sm btn--ghost" id="btn-rules" data-action="open-rules" type="button">Rules</button>
-        <button class="btn btn--sm btn--ghost" id="btn-sound" data-action="toggle-sound" type="button" aria-pressed="${ui.soundEnabled}">
-          ${ui.soundEnabled ? 'SFX' : 'Muted'}
+        <button class="btn btn--sm btn--ghost btn--icon" id="btn-settings" data-action="open-settings" type="button" aria-label="Settings" title="Settings">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+          </svg>
         </button>
         <button class="btn btn--sm" id="btn-new-game" data-action="open-setup" type="button">New</button>
       </div>
@@ -625,6 +629,77 @@ function renderSetupModal(ui, state) {
           <button class="btn btn--primary" id="btn-start-match" type="button" data-action="start-match">
             Start
           </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSettingsModal(ui) {
+  const themeOptions = [
+    { value: 'system', label: 'System' },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+  ];
+
+  return `
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title" id="settings-title">Settings</h2>
+          <button class="btn btn--sm btn--ghost" type="button" data-action="close-modal">Close</button>
+        </div>
+
+        <div class="setup-section">
+          <span class="setup-label">Theme</span>
+          <div class="segmented segmented--3" role="group" aria-label="Theme">
+            ${themeOptions
+              .map(
+                (opt) => `
+                  <button
+                    class="seg-btn ${ui.theme === opt.value ? 'seg-btn--active' : ''}"
+                    type="button"
+                    data-action="set-theme"
+                    data-value="${opt.value}"
+                    id="opt-theme-${opt.value}"
+                    aria-pressed="${ui.theme === opt.value}"
+                  >
+                    ${opt.label}
+                  </button>
+                `
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div class="setup-section">
+          <span class="setup-label">Sound</span>
+          <div class="segmented" role="group" aria-label="Sound">
+            <button
+              class="seg-btn ${ui.soundEnabled ? 'seg-btn--active' : ''}"
+              type="button"
+              data-action="set-sound"
+              data-value="on"
+              id="opt-sound-on"
+              aria-pressed="${ui.soundEnabled}"
+            >
+              On
+            </button>
+            <button
+              class="seg-btn ${!ui.soundEnabled ? 'seg-btn--active' : ''}"
+              type="button"
+              data-action="set-sound"
+              data-value="off"
+              id="opt-sound-off"
+              aria-pressed="${!ui.soundEnabled}"
+            >
+              Off
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn--primary" type="button" data-action="close-modal">Done</button>
         </div>
       </div>
     </div>

@@ -85,9 +85,27 @@ function saveState(state) {
 const savedPrefs = loadPrefs();
 const saved = loadSavedState();
 
+const VALID_THEMES = new Set(['system', 'light', 'dark']);
+const initialTheme = VALID_THEMES.has(savedPrefs.theme) ? savedPrefs.theme : 'system';
 const initialSortBy = savedPrefs.sortBy === 'value' ? 'value' : 'suit';
 const initialSoundEnabled = savedPrefs.soundEnabled !== false;
 setSoundEnabled(initialSoundEnabled);
+
+const colorSchemeQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
+
+function applyTheme(theme) {
+  const isDark =
+    theme === 'dark' || (theme !== 'light' && Boolean(colorSchemeQuery?.matches));
+  const root = document.documentElement;
+  root.classList.toggle('dark-mode', isDark);
+  root.classList.toggle('light-mode', !isDark);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', isDark ? '#0e0f12' : '#f4f4f5');
+  }
+}
+
+applyTheme(initialTheme);
 
 let gameState = saved || createMatch({
   mode: GAME_MODES.AI,
@@ -100,6 +118,7 @@ const uiState = {
   selectedCardId: null,
   justDrawnCardId: null,
   peekSuit: null,
+  theme: initialTheme,
   sortBy: initialSortBy,
   soundEnabled: initialSoundEnabled,
   aiThinking: false,
@@ -114,6 +133,20 @@ const uiState = {
     p2Name: gameState.mode === GAME_MODES.PASS_AND_PLAY ? gameState.players[1].name : 'Player 2',
   },
 };
+
+function persistPrefs() {
+  savePrefs({
+    theme: uiState.theme,
+    sortBy: uiState.sortBy,
+    soundEnabled: uiState.soundEnabled,
+  });
+}
+
+colorSchemeQuery?.addEventListener?.('change', () => {
+  if (uiState.theme === 'system') {
+    applyTheme('system');
+  }
+});
 
 function clearAITimers() {
   for (const id of aiTimerIds) {
@@ -206,7 +239,11 @@ function maybeScheduleAITurn() {
 }
 
 function closeDismissibleModal() {
-  if (uiState.modal === 'rules' || (uiState.modal === 'setup' && uiState.hasStartedGame)) {
+  if (
+    uiState.modal === 'rules' ||
+    uiState.modal === 'settings' ||
+    (uiState.modal === 'setup' && uiState.hasStartedGame)
+  ) {
     uiState.modal = null;
     render();
     maybeScheduleAITurn();
@@ -297,7 +334,7 @@ function handleAction(action, target) {
 
     case 'toggle-sort': {
       uiState.sortBy = uiState.sortBy === 'suit' ? 'value' : 'suit';
-      savePrefs({ sortBy: uiState.sortBy, soundEnabled: uiState.soundEnabled });
+      persistPrefs();
       gameState = {
         ...gameState,
         players: gameState.players.map((p) => ({
@@ -313,8 +350,38 @@ function handleAction(action, target) {
     case 'toggle-sound': {
       uiState.soundEnabled = !uiState.soundEnabled;
       setSoundEnabled(uiState.soundEnabled);
-      savePrefs({ sortBy: uiState.sortBy, soundEnabled: uiState.soundEnabled });
+      persistPrefs();
       if (uiState.soundEnabled) playSelectSound();
+      render();
+      break;
+    }
+
+    case 'set-sound': {
+      const nextSound = value === 'on';
+      if (uiState.soundEnabled !== nextSound) {
+        uiState.soundEnabled = nextSound;
+        setSoundEnabled(uiState.soundEnabled);
+        persistPrefs();
+        if (uiState.soundEnabled) playSelectSound();
+        render();
+      }
+      break;
+    }
+
+    case 'set-theme': {
+      if (VALID_THEMES.has(value) && uiState.theme !== value) {
+        uiState.theme = value;
+        applyTheme(uiState.theme);
+        persistPrefs();
+        playSelectSound();
+        render();
+      }
+      break;
+    }
+
+    case 'open-settings': {
+      clearAITimers();
+      uiState.modal = 'settings';
       render();
       break;
     }
