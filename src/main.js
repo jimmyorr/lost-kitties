@@ -528,6 +528,19 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+// Prevent browser page-level pinch-zoom (iOS Safari ignores CSS touch-action for multi-touch pinch)
+document.addEventListener(
+  'touchmove',
+  (event) => {
+    if (event.touches.length > 1) {
+      event.preventDefault();
+    }
+  },
+  { passive: false }
+);
+document.addEventListener('gesturestart', (event) => event.preventDefault());
+document.addEventListener('gesturechange', (event) => event.preventDefault());
+
 // Initial render
 render();
 maybeScheduleAITurn();
