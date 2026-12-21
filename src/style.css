@@ -70,7 +70,7 @@ body {
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+  touch-action: none;
   overscroll-behavior: none;
   font-variant-numeric: tabular-nums;
 }
@@ -91,7 +91,7 @@ body {
 button,
 [role='button'] {
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+  touch-action: none;
 }
 
 button {
@@ -137,6 +137,7 @@ input:focus-visible {
   grid-template-rows: auto minmax(0, 1fr);
   gap: 8px;
   overflow: hidden;
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -888,6 +889,7 @@ input:focus-visible {
   max-width: 400px;
   max-height: 90dvh;
   overflow-y: auto;
+  touch-action: pan-y;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
