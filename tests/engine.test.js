@@ -1,7 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SUIT_IDS, GAME_MODES, AI_DIFFICULTIES, PHASES } from '../src/game/constants.js';
+import {
+  SUIT_IDS,
+  GAME_MODES,
+  AI_DIFFICULTIES,
+  AI_DIFFICULTY_ORDER,
+  normalizeDifficulty,
+  PHASES,
+} from '../src/game/constants.js';
 import {
   createDeck,
   createMatch,
@@ -14,13 +21,14 @@ import {
   drawFromDiscard,
   startNextRound,
   finalizeRound,
+  shuffle,
 } from '../src/game/engine.js';
-import { chooseAIPlay, chooseAIDraw } from '../src/game/ai.js';
+import { chooseAIPlay, chooseAIDraw, createAIObservation } from '../src/game/ai.js';
 
 function seededRng(seed = 42) {
-  let s = seed;
+  let s = seed >>> 0;
   return () => {
-    s = (s * 1664525 + 1013904223) % 4294967296;
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
     return s / 4294967296;
   };
 }
@@ -48,6 +56,25 @@ describe('Lost Kitties deck & initial deal', () => {
     assert.equal(match.players[1].hand.length, 8);
     assert.equal(match.deck.length, 44);
     assert.equal(match.phase, PHASES.PLAY);
+    assert.equal(match.difficulty, AI_DIFFICULTIES.MEDIUM);
+  });
+
+  it('normalizes all 3 difficulty levels and legacy saved values', () => {
+    assert.deepEqual(AI_DIFFICULTY_ORDER, ['easy', 'medium', 'hard']);
+    assert.equal(normalizeDifficulty('easy'), AI_DIFFICULTIES.EASY);
+    assert.equal(normalizeDifficulty('medium'), AI_DIFFICULTIES.MEDIUM);
+    assert.equal(normalizeDifficulty('hard'), AI_DIFFICULTIES.HARD);
+    assert.equal(normalizeDifficulty('casual'), AI_DIFFICULTIES.EASY);
+    assert.equal(normalizeDifficulty('clever'), AI_DIFFICULTIES.HARD);
+    assert.equal(normalizeDifficulty('unknown'), AI_DIFFICULTIES.MEDIUM);
+
+    const legacyEasy = createMatch({ mode: GAME_MODES.AI, difficulty: 'casual' }, seededRng(2));
+    assert.equal(legacyEasy.difficulty, AI_DIFFICULTIES.EASY);
+    assert.equal(legacyEasy.players[1].name, 'AI (Easy)');
+
+    const legacyHard = createMatch({ mode: GAME_MODES.AI, difficulty: 'clever' }, seededRng(3));
+    assert.equal(legacyHard.difficulty, AI_DIFFICULTIES.HARD);
+    assert.equal(legacyHard.players[1].name, 'AI (Hard)');
   });
 
   it('respects sortBy preference on initial deal and next round', () => {
@@ -118,7 +145,7 @@ describe('Ascending order, lastBoardMove & same-turn discard lock', () => {
     assert.equal(canPlayToExpedition(c4, [c4]), false);
   });
 
-  it('forbids immediately drawing back the card you just discarded and tracks lastBoardMove', () => {
+  it('forbids immediately drawing back the card you just discarded and tracks public roundEvents', () => {
     let state = createMatch({ mode: GAME_MODES.AI }, seededRng(7));
     const card = state.players[0].hand[0];
 
@@ -133,10 +160,14 @@ describe('Ascending order, lastBoardMove & same-turn discard lock', () => {
     assert.equal(canDrawFromDiscard(state, card.suit), false);
     assert.throws(() => drawFromDiscard(state, card.suit));
 
-    // Drawing from deck succeeds and passes turn to player 1
+    // Drawing from deck succeeds, passes turn to player 1, and records NO hidden card identity
     state = drawFromDeck(state);
     assert.equal(state.activePlayer, 1);
     assert.equal(state.phase, PHASES.PLAY);
+    const deckDrawEvent = state.roundEvents[state.roundEvents.length - 1];
+    assert.equal(deckDrawEvent.type, 'draw-deck');
+    assert.equal(deckDrawEvent.cardId, null);
+    assert.equal(deckDrawEvent.suit, null);
 
     // Next player CAN draw that discarded card after playing something else
     const p1Card = state.players[1].hand.find((c) => c.suit !== card.suit) || state.players[1].hand[0];
@@ -150,47 +181,162 @@ describe('Ascending order, lastBoardMove & same-turn discard lock', () => {
     assert.equal(canDrawFromDiscard(state, card.suit), true);
     state = drawFromDiscard(state, card.suit);
     assert.equal(state.players[1].hand.some((c) => c.id === card.id), true);
+
+    // Player 0's fair observation now publicly knows Player 1 took `card` from discard
+    const obsForP0 = createAIObservation(state, 0);
+    assert.equal(obsForP0.knownOppHand.some((c) => c.id === card.id), true);
   });
 });
 
-describe('AI decision quality & endgame rules', () => {
-  it('draws the final deck card immediately when ahead to lock in the round win', () => {
-    const base = createMatch({ mode: GAME_MODES.AI, difficulty: AI_DIFFICULTIES.CLEVER }, seededRng(9));
-    const endgame = {
-      ...base,
-      activePlayer: 1,
-      phase: PHASES.DRAW,
-      deck: [{ id: 'calico-2', suit: 'calico', type: 'number', value: 2 }],
-      discards: {
-        ...base.discards,
-        orange: [{ id: 'orange-10', suit: 'orange', type: 'number', value: 10 }],
-      },
-      players: [
-        { ...base.players[0], expeditions: { ...base.players[0].expeditions } },
-        {
-          ...base.players[1],
-          expeditions: {
-            ...base.players[1].expeditions,
-            orange: [
-              { id: 'orange-6', suit: 'orange', type: 'number', value: 6 },
-              { id: 'orange-7', suit: 'orange', type: 'number', value: 7 },
-              { id: 'orange-8', suit: 'orange', type: 'number', value: 8 },
-              { id: 'orange-9', suit: 'orange', type: 'number', value: 9 },
-            ],
-          },
+describe('AI fairness (zero cheating) & decision quality', () => {
+  it('strips hidden deck and opponent hand cards in createAIObservation', () => {
+    const state = createMatch({ mode: GAME_MODES.AI, difficulty: AI_DIFFICULTIES.HARD }, seededRng(21));
+    const obs = createAIObservation(state, 1);
+
+    assert.equal('deck' in obs, false);
+    assert.equal('oppHand' in obs, false);
+    assert.equal(obs.deckCount, state.deck.length);
+    assert.equal(obs.oppHandCount, state.players[0].hand.length);
+    assert.equal(obs.knownOppHand.length, 0);
+    // Unseen pool = deck (44) + unknown opponent hand (8) = 52
+    assert.equal(obs.unseenCards.length, 52);
+  });
+
+  for (const difficulty of AI_DIFFICULTY_ORDER) {
+    it(`never cheats on ${difficulty}: decisions are 100% invariant to hidden deck & opponent hand permutations`, () => {
+      const dealRng = seededRng(101);
+      let state = createMatch({ mode: GAME_MODES.AI, difficulty, totalRounds: 1 }, dealRng);
+
+      // Advance 14 half-turns into a realistic midgame with discards and expeditions
+      const simRng = seededRng(202);
+      for (let t = 0; t < 14 && state.phase === PHASES.PLAY; t++) {
+        const play = chooseAIPlay(state, simRng);
+        state =
+          play.action === 'play'
+            ? playCardToExpedition(state, play.cardId)
+            : discardCard(state, play.cardId);
+        const draw = chooseAIDraw(state, simRng);
+        state =
+          draw.source === 'discard'
+            ? drawFromDiscard(state, draw.suit)
+            : drawFromDeck(state);
+      }
+
+      const aiIdx = state.activePlayer;
+      const oppIdx = 1 - aiIdx;
+      const obs = createAIObservation(state, aiIdx);
+      const knownOppIds = new Set(obs.knownOppHand.map((c) => c.id));
+
+      // Separate opponent's truly hidden cards from publicly known discard pickups
+      const oppKnownCards = state.players[oppIdx].hand.filter((c) => knownOppIds.has(c.id));
+      const oppHiddenCards = state.players[oppIdx].hand.filter((c) => !knownOppIds.has(c.id));
+
+      // Pool all hidden cards (deck + unknown opponent hand) and reshuffle them completely differently
+      const hiddenPool = [...state.deck, ...oppHiddenCards];
+      const reshuffled = shuffle(hiddenPool, seededRng(9999));
+      const altOppHand = [...oppKnownCards, ...reshuffled.slice(0, oppHiddenCards.length)];
+      const altDeck = reshuffled.slice(oppHiddenCards.length);
+
+      // Sanity check that hidden state really changed
+      assert.notDeepEqual(
+        altDeck.map((c) => c.id),
+        state.deck.map((c) => c.id)
+      );
+
+      const altState = {
+        ...state,
+        deck: altDeck,
+        players: state.players.map((p, idx) => (idx === oppIdx ? { ...p, hand: altOppHand } : p)),
+      };
+
+      // PLAY phase must produce identical output given the same RNG
+      const playA = chooseAIPlay(state, seededRng(777));
+      const playB = chooseAIPlay(altState, seededRng(777));
+      assert.deepEqual(playA, playB);
+
+      // Advance both identically into DRAW phase and verify DRAW decision is also identical
+      const drawStateA =
+        playA.action === 'play'
+          ? playCardToExpedition(state, playA.cardId)
+          : discardCard(state, playA.cardId);
+      const drawStateB =
+        playB.action === 'play'
+          ? playCardToExpedition(altState, playB.cardId)
+          : discardCard(altState, playB.cardId);
+
+      const drawA = chooseAIDraw(drawStateA, seededRng(888));
+      const drawB = chooseAIDraw(drawStateB, seededRng(888));
+      assert.deepEqual(drawA, drawB);
+    });
+  }
+
+  for (const difficulty of [AI_DIFFICULTIES.MEDIUM, AI_DIFFICULTIES.HARD]) {
+    it(`draws the final deck card immediately when ahead (${difficulty}) to lock in the round win`, () => {
+      const base = createMatch({ mode: GAME_MODES.AI, difficulty }, seededRng(9));
+      const endgame = {
+        ...base,
+        activePlayer: 1,
+        phase: PHASES.DRAW,
+        deck: [{ id: 'calico-2', suit: 'calico', type: 'number', value: 2 }],
+        discards: {
+          ...base.discards,
+          orange: [{ id: 'orange-10', suit: 'orange', type: 'number', value: 10 }],
         },
-      ],
-    };
+        players: [
+          { ...base.players[0], expeditions: { ...base.players[0].expeditions } },
+          {
+            ...base.players[1],
+            expeditions: {
+              ...base.players[1].expeditions,
+              orange: [
+                { id: 'orange-6', suit: 'orange', type: 'number', value: 6 },
+                { id: 'orange-7', suit: 'orange', type: 'number', value: 7 },
+                { id: 'orange-8', suit: 'orange', type: 'number', value: 8 },
+                { id: 'orange-9', suit: 'orange', type: 'number', value: 9 },
+              ],
+            },
+          },
+        ],
+      };
 
-    const draw = chooseAIDraw(endgame, seededRng(9));
-    assert.deepEqual(draw, { source: 'deck' });
+      const draw = chooseAIDraw(endgame, seededRng(9));
+      assert.deepEqual(draw, { source: 'deck' });
+    });
+  }
+
+  it('breaks unproductive discard-swap stall cycles cleanly across all levels', () => {
+    for (const difficulty of AI_DIFFICULTY_ORDER) {
+      const base = createMatch({ mode: GAME_MODES.AI, difficulty }, seededRng(33));
+      const stalled = {
+        ...base,
+        activePlayer: 1,
+        phase: PHASES.DRAW,
+        deck: [
+          { id: 'calico-2', suit: 'calico', type: 'number', value: 2 },
+          { id: 'calico-3', suit: 'calico', type: 'number', value: 3 },
+        ],
+        discards: {
+          ...base.discards,
+          orange: [{ id: 'orange-10', suit: 'orange', type: 'number', value: 10 }],
+        },
+        roundEvents: [
+          { player: 0, type: 'discard', suit: 'orange', cardId: 'orange-10', cardType: 'number', value: 10 },
+          { player: 0, type: 'draw-discard', suit: 'void', cardId: 'void-2', cardType: 'number', value: 2 },
+          { player: 1, type: 'discard', suit: 'void', cardId: 'void-2', cardType: 'number', value: 2 },
+          { player: 1, type: 'draw-discard', suit: 'calico', cardId: 'calico-4', cardType: 'number', value: 4 },
+        ],
+      };
+      const draw = chooseAIDraw(stalled, seededRng(33));
+      assert.deepEqual(draw, { source: 'deck' });
+    }
   });
 });
 
-describe('Full simulated AI vs AI 3-round match', () => {
-  for (const difficulty of [AI_DIFFICULTIES.CASUAL, AI_DIFFICULTIES.CLEVER]) {
+describe('Full simulated AI vs AI 3-round matches across all 3 levels', () => {
+  for (const difficulty of AI_DIFFICULTY_ORDER) {
     it(`plays an entire 3-round match (${difficulty}) cleanly to MATCH_OVER with zero illegal moves`, () => {
-      const rng = seededRng(difficulty === AI_DIFFICULTIES.CLEVER ? 12345 : 54321);
+      const seedMap = { easy: 54321, medium: 24680, hard: 12345 };
+      const rng = seededRng(seedMap[difficulty]);
       let state = createMatch(
         {
           mode: GAME_MODES.AI,

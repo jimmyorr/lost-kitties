@@ -2,6 +2,8 @@ import './style.css';
 import {
   GAME_MODES,
   AI_DIFFICULTIES,
+  normalizeDifficulty,
+  getAIPlayerName,
   PHASES,
 } from './game/constants.js';
 import {
@@ -58,6 +60,12 @@ function loadSavedState() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (parsed && Array.isArray(parsed.players) && parsed.players.length === 2 && parsed.discards) {
+      if (parsed.difficulty) {
+        parsed.difficulty = normalizeDifficulty(parsed.difficulty);
+      }
+      if (!Array.isArray(parsed.roundEvents)) {
+        parsed.roundEvents = [];
+      }
       return parsed;
     }
   } catch {
@@ -83,7 +91,7 @@ setSoundEnabled(initialSoundEnabled);
 
 let gameState = saved || createMatch({
   mode: GAME_MODES.AI,
-  difficulty: AI_DIFFICULTIES.CLEVER,
+  difficulty: AI_DIFFICULTIES.MEDIUM,
   totalRounds: 3,
   sortBy: initialSortBy,
 });
@@ -100,7 +108,7 @@ const uiState = {
   modal: saved ? null : 'setup',
   setupDraft: {
     mode: gameState.mode || GAME_MODES.AI,
-    difficulty: gameState.difficulty || AI_DIFFICULTIES.CLEVER,
+    difficulty: normalizeDifficulty(gameState.difficulty),
     totalRounds: gameState.totalRounds || 3,
     p1Name: gameState.mode === GAME_MODES.PASS_AND_PLAY ? gameState.players[0].name : 'Player 1',
     p2Name: gameState.mode === GAME_MODES.PASS_AND_PLAY ? gameState.players[1].name : 'Player 2',
@@ -321,7 +329,7 @@ function handleAction(action, target) {
     case 'open-setup': {
       clearAITimers();
       uiState.setupDraft.mode = gameState.mode || GAME_MODES.AI;
-      uiState.setupDraft.difficulty = gameState.difficulty || AI_DIFFICULTIES.CLEVER;
+      uiState.setupDraft.difficulty = normalizeDifficulty(gameState.difficulty);
       uiState.setupDraft.totalRounds = gameState.totalRounds || 3;
       if (gameState.mode === GAME_MODES.PASS_AND_PLAY) {
         uiState.setupDraft.p1Name = gameState.players[0].name;
@@ -356,7 +364,7 @@ function handleAction(action, target) {
     }
 
     case 'setup-difficulty': {
-      uiState.setupDraft.difficulty = value;
+      uiState.setupDraft.difficulty = normalizeDifficulty(value);
       render();
       break;
     }
@@ -375,14 +383,15 @@ function handleAction(action, target) {
       if (p1Input) draft.p1Name = p1Input.value.trim() || 'Player 1';
       if (p2Input) draft.p2Name = p2Input.value.trim() || 'Player 2';
 
+      const difficulty = normalizeDifficulty(draft.difficulty);
       const playerNames =
         draft.mode === GAME_MODES.PASS_AND_PLAY
           ? [draft.p1Name, draft.p2Name]
-          : ['You', draft.difficulty === AI_DIFFICULTIES.CASUAL ? 'AI (Easy)' : 'AI (Hard)'];
+          : ['You', getAIPlayerName(difficulty)];
 
       gameState = createMatch({
         mode: draft.mode,
-        difficulty: draft.difficulty,
+        difficulty,
         totalRounds: draft.totalRounds,
         playerNames,
         sortBy: uiState.sortBy,

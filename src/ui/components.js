@@ -3,7 +3,8 @@ import {
   SUITS,
   PHASES,
   GAME_MODES,
-  AI_DIFFICULTIES,
+  AI_DIFFICULTY_ORDER,
+  AI_DIFFICULTY_LABELS,
 } from '../game/constants.js';
 import {
   canPlayToExpedition,
@@ -558,23 +559,20 @@ function renderSetupModal(ui, state) {
             ? `
               <div class="setup-section">
                 <span class="setup-label">Difficulty</span>
-                <div class="segmented">
-                  <button
-                    class="seg-btn ${draft.difficulty === AI_DIFFICULTIES.CASUAL ? 'seg-btn--active' : ''}"
-                    type="button"
-                    data-action="setup-difficulty"
-                    data-value="${AI_DIFFICULTIES.CASUAL}"
-                  >
-                    Easy
-                  </button>
-                  <button
-                    class="seg-btn ${draft.difficulty === AI_DIFFICULTIES.CLEVER ? 'seg-btn--active' : ''}"
-                    type="button"
-                    data-action="setup-difficulty"
-                    data-value="${AI_DIFFICULTIES.CLEVER}"
-                  >
-                    Hard
-                  </button>
+                <div class="segmented segmented--3">
+                  ${AI_DIFFICULTY_ORDER.map(
+                    (level) => `
+                      <button
+                        class="seg-btn ${draft.difficulty === level ? 'seg-btn--active' : ''}"
+                        type="button"
+                        data-action="setup-difficulty"
+                        data-value="${level}"
+                        id="opt-difficulty-${level}"
+                      >
+                        ${AI_DIFFICULTY_LABELS[level]}
+                      </button>
+                    `
+                  ).join('')}
                 </div>
               </div>
             `

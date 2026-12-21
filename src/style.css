@@ -956,6 +956,10 @@ input:focus-visible {
   gap: 6px;
 }
 
+.segmented--3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .seg-btn {
   padding: 9px 10px;
   border-radius: var(--radius-sm);

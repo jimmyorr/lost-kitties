@@ -78,9 +78,43 @@ export const GAME_MODES = {
 };
 
 export const AI_DIFFICULTIES = {
-  CASUAL: 'casual',
-  CLEVER: 'clever',
+  EASY: 'easy',
+  MEDIUM: 'medium',
+  HARD: 'hard',
 };
+
+export const AI_DIFFICULTY_ORDER = [
+  AI_DIFFICULTIES.EASY,
+  AI_DIFFICULTIES.MEDIUM,
+  AI_DIFFICULTIES.HARD,
+];
+
+export const AI_DIFFICULTY_LABELS = {
+  [AI_DIFFICULTIES.EASY]: 'Easy',
+  [AI_DIFFICULTIES.MEDIUM]: 'Medium',
+  [AI_DIFFICULTIES.HARD]: 'Hard',
+};
+
+/**
+ * Normalize difficulty values (supporting legacy 'casual' and 'clever' saves).
+ */
+export function normalizeDifficulty(difficulty) {
+  if (difficulty === AI_DIFFICULTIES.EASY || difficulty === 'casual') {
+    return AI_DIFFICULTIES.EASY;
+  }
+  if (difficulty === AI_DIFFICULTIES.MEDIUM) {
+    return AI_DIFFICULTIES.MEDIUM;
+  }
+  if (difficulty === AI_DIFFICULTIES.HARD || difficulty === 'clever') {
+    return AI_DIFFICULTIES.HARD;
+  }
+  return AI_DIFFICULTIES.MEDIUM;
+}
+
+export function getAIPlayerName(difficulty) {
+  const level = normalizeDifficulty(difficulty);
+  return `AI (${AI_DIFFICULTY_LABELS[level]})`;
+}
 
 export const PHASES = {
   PLAY: 'play',

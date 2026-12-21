@@ -9,6 +9,8 @@ import {
   EXPEDITION_BONUS_POINTS,
   GAME_MODES,
   AI_DIFFICULTIES,
+  normalizeDifficulty,
+  getAIPlayerName,
   PHASES,
 } from './constants.js';
 
@@ -181,12 +183,12 @@ export function previewPlayDelta(card, expeditionCards) {
  */
 export function createMatch(options = {}, rng = Math.random) {
   const mode = options.mode || GAME_MODES.AI;
-  const difficulty = options.difficulty || AI_DIFFICULTIES.CLEVER;
+  const difficulty = normalizeDifficulty(options.difficulty || AI_DIFFICULTIES.MEDIUM);
   const totalRounds = options.totalRounds || 3;
   const sortBy = options.sortBy || 'suit';
   const playerNames = options.playerNames || (
     mode === GAME_MODES.AI
-      ? ['You', difficulty === AI_DIFFICULTIES.CASUAL ? 'AI (Easy)' : 'AI (Hard)']
+      ? ['You', getAIPlayerName(difficulty)]
       : ['Player 1', 'Player 2']
   );
 
@@ -217,6 +219,7 @@ export function createMatch(options = {}, rng = Math.random) {
     ],
     deck: [],
     discards: createEmptyPiles(),
+    roundEvents: [],
     activePlayer: 0,
     phase: PHASES.PLAY,
     turnNumber: 1,
@@ -242,6 +245,7 @@ export function dealRound(state, rng = Math.random, sortBy = 'suit') {
     ...state,
     deck: shuffled,
     discards: createEmptyPiles(),
+    roundEvents: [],
     players: state.players.map((p, idx) => ({
       ...p,
       hand: sortHand(idx === 0 ? hand0 : hand1, sortBy),
@@ -293,9 +297,22 @@ export function playCardToExpedition(state, cardId) {
     i === playerIdx ? { ...p, hand: nextHand, expeditions: nextExpeditions } : p
   );
 
+  const prevEvents = Array.isArray(state.roundEvents) ? state.roundEvents : [];
+
   return {
     ...state,
     players: nextPlayers,
+    roundEvents: [
+      ...prevEvents,
+      {
+        player: playerIdx,
+        type: 'play',
+        suit: card.suit,
+        cardId: card.id,
+        cardType: card.type,
+        value: card.value,
+      },
+    ],
     phase: PHASES.DRAW,
     justDiscardedSuit: null,
     justDiscardedCardId: null,
@@ -340,11 +357,23 @@ export function discardCard(state, cardId) {
     ...state.discards,
     [card.suit]: [...state.discards[card.suit], card],
   };
+  const prevEvents = Array.isArray(state.roundEvents) ? state.roundEvents : [];
 
   return {
     ...state,
     players: nextPlayers,
     discards: nextDiscards,
+    roundEvents: [
+      ...prevEvents,
+      {
+        player: playerIdx,
+        type: 'discard',
+        suit: card.suit,
+        cardId: card.id,
+        cardType: card.type,
+        value: card.value,
+      },
+    ],
     phase: PHASES.DRAW,
     justDiscardedSuit: card.suit,
     justDiscardedCardId: card.id,
@@ -428,10 +457,31 @@ function finishDraw(state, drawnCard, nextDeck, nextDiscards, source, suit, sort
     ? `${state.lastAction.text.replace(/\.$/, '')}, ${source === 'deck' ? 'drew from deck.' : `took ${formatCardLabel(drawnCard)}.`}`
     : drawText;
 
+  const prevEvents = Array.isArray(state.roundEvents) ? state.roundEvents : [];
+  const publicDrawEvent =
+    source === 'discard'
+      ? {
+          player: playerIdx,
+          type: 'draw-discard',
+          suit,
+          cardId: drawnCard.id,
+          cardType: drawnCard.type,
+          value: drawnCard.value,
+        }
+      : {
+          player: playerIdx,
+          type: 'draw-deck',
+          suit: null,
+          cardId: null,
+          cardType: null,
+          value: null,
+        };
+
   let nextState = {
     ...state,
     deck: nextDeck,
     discards: nextDiscards,
+    roundEvents: [...prevEvents, publicDrawEvent],
     players: nextPlayers,
     justDiscardedSuit: null,
     justDiscardedCardId: null,
