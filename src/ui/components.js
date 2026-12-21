@@ -534,11 +534,6 @@ function renderSetupModal(ui, state) {
       <div class="modal-card">
         <div class="modal-header">
           <h2 class="modal-title" id="setup-title">New game</h2>
-          ${
-            dismissible
-              ? `<button class="btn btn--sm btn--ghost" type="button" data-action="close-modal">Close</button>`
-              : ''
-          }
         </div>
 
         <div class="setup-section">
@@ -622,8 +617,8 @@ function renderSetupModal(ui, state) {
 
         <div class="modal-footer">
           ${
-            dismissible && state.phase !== PHASES.MATCH_OVER
-              ? `<button class="btn" type="button" data-action="close-modal">Resume</button>`
+            dismissible
+              ? `<button class="btn" type="button" data-action="close-modal">${state.phase === PHASES.MATCH_OVER ? 'Cancel' : 'Resume'}</button>`
               : ''
           }
           <button class="btn btn--primary" id="btn-start-match" type="button" data-action="start-match">
@@ -643,11 +638,10 @@ function renderSettingsModal(ui) {
   ];
 
   return `
-    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-backdrop-dismiss="true">
       <div class="modal-card">
         <div class="modal-header">
           <h2 class="modal-title" id="settings-title">Settings</h2>
-          <button class="btn btn--sm btn--ghost" type="button" data-action="close-modal">Close</button>
         </div>
 
         <div class="setup-section">
@@ -842,7 +836,6 @@ function renderRulesModal() {
       <div class="modal-card">
         <div class="modal-header">
           <h2 class="modal-title" id="rules-title">Rules</h2>
-          <button class="btn btn--sm btn--ghost" type="button" data-action="close-modal">Close</button>
         </div>
 
         <div class="rules-list">
