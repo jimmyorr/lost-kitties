@@ -649,14 +649,17 @@ function renderRoundSummaryModal(state) {
   const p1 = state.players[1];
   const isMatchOver = state.phase === PHASES.MATCH_OVER;
 
+  const verbFor = (name, secondPerson, thirdPerson) =>
+    name.trim().toLowerCase() === 'you' ? secondPerson : thirdPerson;
+
   let headline = '';
   if (isMatchOver) {
-    if (p0.matchScore > p1.matchScore) headline = `${p0.name} wins`;
-    else if (p1.matchScore > p0.matchScore) headline = `${p1.name} wins`;
+    if (p0.matchScore > p1.matchScore) headline = `${p0.name} ${verbFor(p0.name, 'win', 'wins')}`;
+    else if (p1.matchScore > p0.matchScore) headline = `${p1.name} ${verbFor(p1.name, 'win', 'wins')}`;
     else headline = 'Tie match';
   } else {
-    if (latest.scores[0] > latest.scores[1]) headline = `${p0.name} leads round ${latest.round}`;
-    else if (latest.scores[1] > latest.scores[0]) headline = `${p1.name} leads round ${latest.round}`;
+    if (latest.scores[0] > latest.scores[1]) headline = `${p0.name} ${verbFor(p0.name, 'lead', 'leads')} round ${latest.round}`;
+    else if (latest.scores[1] > latest.scores[0]) headline = `${p1.name} ${verbFor(p1.name, 'lead', 'leads')} round ${latest.round}`;
     else headline = `Round ${latest.round} tied`;
   }
 
