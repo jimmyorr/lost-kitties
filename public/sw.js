@@ -1,12 +1,10 @@
 const CACHE_PREFIX = 'lost-kitties-';
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 
 const SCOPE_URL = new URL('./', self.location.href);
 const INDEX_URL = new URL('./index.html', SCOPE_URL).href;
 
 const STATIC_PRECACHE_URLS = [
-  SCOPE_URL.href,
-  INDEX_URL,
   new URL('./manifest.webmanifest', SCOPE_URL).href,
   new URL('./apple-touch-icon.png', SCOPE_URL).href,
   new URL('./icon-192.png', SCOPE_URL).href,
@@ -31,16 +29,55 @@ function extractAssetUrls(html) {
   return Array.from(urls);
 }
 
+async function syncAssetsFromHtml(cache, html) {
+  const assetUrls = extractAssetUrls(html);
+  if (assetUrls.length === 0) return;
+
+  await Promise.all(
+    assetUrls.map(async (url) => {
+      const existing = await cache.match(url, { ignoreVary: true });
+      if (existing) return;
+      try {
+        const res = await fetch(url);
+        if (res && res.ok && res.type === 'basic') {
+          await cache.put(url, res);
+        }
+      } catch {
+        /* ignore offline asset prefetch errors */
+      }
+    })
+  );
+
+  // Prune superseded hashed /assets/* bundles from earlier deploys
+  const activeSet = new Set(assetUrls);
+  const cachedRequests = await cache.keys();
+  await Promise.all(
+    cachedRequests
+      .filter((req) => {
+        const u = new URL(req.url);
+        return u.pathname.includes('/assets/') && !activeSet.has(u.href);
+      })
+      .map((req) => cache.delete(req))
+  );
+}
+
 async function precacheAppShell() {
   const cache = await caches.open(CACHE_NAME);
-  await cache.addAll(STATIC_PRECACHE_URLS);
-  const indexResponse = await cache.match(INDEX_URL, { ignoreVary: true });
-  if (indexResponse) {
+  await Promise.all(
+    STATIC_PRECACHE_URLS.map(async (url) => {
+      const res = await fetch(url, { cache: 'no-cache' });
+      if (res && res.ok && res.type === 'basic') {
+        await cache.put(url, res);
+      }
+    })
+  );
+
+  const indexResponse = await fetch(INDEX_URL, { cache: 'no-cache' });
+  if (indexResponse && indexResponse.ok && indexResponse.type === 'basic') {
+    await cache.put(INDEX_URL, indexResponse.clone());
+    await cache.put(SCOPE_URL.href, indexResponse.clone());
     const html = await indexResponse.text();
-    const assetUrls = extractAssetUrls(html);
-    if (assetUrls.length > 0) {
-      await cache.addAll(assetUrls);
-    }
+    await syncAssetsFromHtml(cache, html);
   }
 }
 
@@ -66,15 +103,25 @@ self.addEventListener('activate', (event) => {
 async function networkFirstNavigation(request) {
   const cache = await caches.open(CACHE_NAME);
   try {
-    const response = await fetch(request);
+    // Use cache: 'no-cache' so GitHub Pages max-age=600 HTTP cache revalidates ETag immediately
+    const response = await fetch(request.url, { cache: 'no-cache' });
     if (response && response.ok && response.type === 'basic') {
-      cache.put(INDEX_URL, response.clone());
+      const htmlClone = response.clone();
+      await Promise.all([
+        cache.put(INDEX_URL, response.clone()),
+        cache.put(SCOPE_URL.href, response.clone()),
+      ]);
+      htmlClone
+        .text()
+        .then((html) => syncAssetsFromHtml(cache, html))
+        .catch(() => {});
     }
     return response;
   } catch {
     const cached =
-      (await cache.match(request, { ignoreVary: true })) ||
-      (await cache.match(INDEX_URL, { ignoreVary: true }));
+      (await cache.match(INDEX_URL, { ignoreVary: true })) ||
+      (await cache.match(SCOPE_URL.href, { ignoreVary: true })) ||
+      (await cache.match(request, { ignoreVary: true }));
     if (cached) return cached;
     throw new Error('Offline and not cached');
   }
@@ -94,7 +141,7 @@ async function cacheFirst(request) {
 async function staleWhileRevalidate(request) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(request, { ignoreVary: true });
-  const networkPromise = fetch(request)
+  const networkPromise = fetch(request.url, { cache: 'no-cache' })
     .then((response) => {
       if (response && response.ok && response.type === 'basic') {
         cache.put(request, response.clone());
