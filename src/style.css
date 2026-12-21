@@ -204,7 +204,8 @@ input:focus-visible {
   font-weight: 700;
 }
 
-.score-entry--active::before {
+.score-entry--p0.score-entry--active::before,
+.score-entry--p1.score-entry--active::after {
   content: '';
   width: 5px;
   height: 5px;
@@ -353,7 +354,7 @@ input:focus-visible {
 .lane-identity {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -374,6 +375,15 @@ input:focus-visible {
   white-space: nowrap;
 }
 
+.lane-mult {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--lane-rank, var(--lane-color));
+  opacity: 0.85;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .lane-score {
   font-size: 0.72rem;
   font-weight: 700;
@@ -391,6 +401,7 @@ input:focus-visible {
 
 .lane-score--bonus {
   background: var(--positive-bg);
+  border: 1px solid color-mix(in srgb, var(--positive) 28%, transparent);
   padding: 0 4px;
   border-radius: 4px;
 }
@@ -405,7 +416,7 @@ input:focus-visible {
   scrollbar-width: none;
 }
 
-/* Switch desktop columns to a 2-column grid once 7+ cards are played so all 12 fit with zero scroll */
+/* Switch columns to a 2-column grid once 7+ cards are played so all 12 fit with zero scroll */
 .lane-stack:has(.exp-chip:nth-child(7)) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -470,6 +481,12 @@ input:focus-visible {
   position: relative;
 }
 
+.discard-slot--occupied {
+  background: transparent;
+  border-color: transparent;
+  padding: 2px;
+}
+
 .discard-slot--target {
   background: var(--lane-light);
   border-style: solid;
@@ -497,6 +514,7 @@ input:focus-visible {
 }
 
 .discard-card {
+  position: relative;
   width: 100%;
   max-width: 72px;
   height: 100%;
@@ -519,7 +537,7 @@ input:focus-visible {
 .discard-card__val {
   font-size: 1.15rem;
   font-weight: 700;
-  color: var(--lane-dark);
+  color: var(--lane-rank, var(--lane-color));
   line-height: 1;
 }
 
@@ -530,14 +548,15 @@ input:focus-visible {
 
 .discard-count {
   position: absolute;
-  top: 3px;
-  right: 3px;
+  top: -6px;
+  right: -6px;
   font-size: 0.64rem;
   font-weight: 700;
   background: var(--ink);
   color: #ffffff;
   border: none;
   border-radius: 999px;
+  box-shadow: 0 0 0 1.5px var(--surface);
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
@@ -850,7 +869,7 @@ input:focus-visible {
   font-size: 1.4rem;
   font-weight: 700;
   line-height: 1;
-  color: var(--lane-dark);
+  color: var(--lane-rank, var(--lane-color));
 }
 
 .hand-card .suit-icon {
@@ -1076,6 +1095,7 @@ input:focus-visible {
 /* Suit color helpers */
 .suit--orange {
   --lane-color: var(--suit-orange);
+  --lane-rank: #b45309;
   --lane-dark: var(--suit-orange-dark);
   --lane-light: var(--suit-orange-light);
   --lane-tint: var(--suit-orange-tint);
@@ -1143,7 +1163,8 @@ input:focus-visible {
     font-size: 0.84rem;
   }
 
-  .score-name {
+  .score-name,
+  .scoreboard--single-round {
     display: none;
   }
 
@@ -1198,52 +1219,74 @@ input:focus-visible {
   }
 
   .expedition-col {
-    padding: 3px;
+    padding: 4px 3px;
   }
 
   .lane-header {
     padding-bottom: 3px;
-    margin-bottom: 3px;
+    margin-bottom: 4px;
     gap: 2px;
   }
 
-  .lane-name,
-  .lane-mult {
+  .lane-name {
     display: none;
+  }
+
+  .lane-identity {
+    gap: 2px;
+  }
+
+  .lane-header .suit-icon {
+    width: 11px;
+    height: 11px;
+  }
+
+  .lane-mult {
+    font-size: 0.58rem;
   }
 
   .lane-score {
     font-size: 0.66rem;
   }
 
-  /* 2-column compact chip grid so all 12 cards fit without clipping or scroll */
+  /* Single-column vertical stack for 1-6 cards; flips to 2-column grid at 7+ cards */
   .lane-stack {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: start;
+    gap: 3px;
+  }
+
+  .lane-stack:has(.exp-chip:nth-child(7)) {
     gap: 2px;
   }
 
   .lane-empty {
-    grid-column: 1 / -1;
     min-height: 28px;
     font-size: 0.64rem;
   }
 
   .exp-chip {
+    padding: 3px 4px;
+    font-size: 0.76rem;
+    border-radius: 5px;
+    line-height: 1.25;
+  }
+
+  .lane-stack:has(.exp-chip:nth-child(7)) .exp-chip {
     padding: 1px 2px;
     font-size: 0.66rem;
     border-radius: 4px;
-    line-height: 1.25;
   }
 
   .discard-slot {
     padding: 3px;
   }
 
+  .discard-slot--occupied {
+    padding: 4px 2px;
+  }
+
   .discard-card {
     max-width: none;
-    max-height: 54px;
+    max-height: 58px;
     border-width: 1.5px;
     gap: 1px;
   }
@@ -1253,11 +1296,11 @@ input:focus-visible {
   }
 
   .discard-count {
-    top: 2px;
-    right: 2px;
-    min-width: 14px;
-    height: 14px;
-    line-height: 14px;
+    top: -5px;
+    right: -4px;
+    min-width: 15px;
+    height: 15px;
+    line-height: 15px;
     font-size: 0.58rem;
   }
 
@@ -1326,6 +1369,18 @@ input:focus-visible {
 
   .sort-mobile {
     display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 7px;
+    font-size: 0.7rem;
+    border-color: var(--border);
+    background: var(--surface-well);
+    color: var(--ink-secondary);
+  }
+
+  .sort-mobile__icon {
+    font-size: 0.68rem;
+    opacity: 0.8;
   }
 
   /* 2×4 grid of big, thumb-friendly hand cards */
@@ -1369,7 +1424,20 @@ input:focus-visible {
   }
 }
 
-/* Extra-short phones (e.g., iPhone SE landscape or small viewports) */
+/* Compact phones (e.g., iPhone SE 375x667) — keep 6 single-column chips unclipped */
+@media (max-width: 759px) and (max-height: 700px) {
+  .lane-stack {
+    gap: 2px;
+  }
+
+  .exp-chip {
+    padding: 1px 3px;
+    font-size: 0.68rem;
+    line-height: 1.2;
+  }
+}
+
+/* Extra-short phones (e.g., landscape or very small viewports) */
 @media (max-width: 759px) and (max-height: 620px) {
   .board-grid {
     grid-template-rows: minmax(0, 1fr) 58px minmax(0, 1.1fr);

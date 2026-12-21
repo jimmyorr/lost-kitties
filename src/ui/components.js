@@ -131,19 +131,22 @@ function renderTopHud(state, ui) {
   const p0 = state.players[0];
   const p1 = state.players[1];
   const roundLabel = state.totalRounds > 1 ? `R${state.round}/${state.totalRounds}` : '1R';
+  const isFinished = state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER;
+  const scoreboardClass =
+    state.totalRounds === 1 ? 'scoreboard scoreboard--single-round' : 'scoreboard';
 
   return `
     <header class="top-hud">
       <div class="hud-left">
         <span class="brand-title">Lost Kitties</span>
         <span class="round-badge" id="round-indicator">${roundLabel}</span>
-        <div class="scoreboard" aria-label="Match score">
-          <span class="score-entry ${state.activePlayer === 0 ? 'score-entry--active' : ''}" title="${escapeHtml(p0.name)}">
+        <div class="${scoreboardClass}" aria-label="Match score">
+          <span class="score-entry score-entry--p0 ${!isFinished && state.activePlayer === 0 ? 'score-entry--active' : ''}" title="${escapeHtml(p0.name)}">
             <span class="score-name">${escapeHtml(p0.name)}</span>
             <span class="score-num" id="score-p0">${p0.matchScore}</span>
           </span>
-          <span class="score-sep">·</span>
-          <span class="score-entry ${state.activePlayer === 1 ? 'score-entry--active' : ''}" title="${escapeHtml(p1.name)}">
+          <span class="score-sep" aria-hidden="true">–</span>
+          <span class="score-entry score-entry--p1 ${!isFinished && state.activePlayer === 1 ? 'score-entry--active' : ''}" title="${escapeHtml(p1.name)}">
             <span class="score-num" id="score-p1">${p1.matchScore}</span>
             <span class="score-name">${escapeHtml(p1.name)}</span>
           </span>
@@ -196,9 +199,11 @@ function renderExpeditionColumn({
       ? `lane-score lane-score--pos ${score.bonus > 0 ? 'lane-score--bonus' : ''}`
       : 'lane-score lane-score--neg';
 
-  const scoreHtml = !score.started
-    ? '·'
-    : `${formatSigned(score.total)}${score.wagers > 0 ? `<span class="lane-mult"> ×${score.multiplier}</span>` : ''}`;
+  const scoreHtml = !score.started ? '·' : formatSigned(score.total);
+  const multHtml =
+    score.started && score.wagers > 0
+      ? `<span class="lane-mult" aria-label="Multiplier ${score.multiplier}x">×${score.multiplier}</span>`
+      : '';
 
   const classes = [
     'expedition-col',
@@ -228,6 +233,7 @@ function renderExpeditionColumn({
         <span class="lane-identity">
           ${getSuitIconSvg(suitId)}
           <span class="lane-name">${suit.shortName}</span>
+          ${multHtml}
         </span>
         <span class="${scoreClass}" title="${score.started ? `${score.count} cards, sum ${score.cardSum}, ×${score.multiplier}${score.bonus ? ', +20 bonus' : ''}` : 'Not started'}">${scoreHtml}</span>
       </div>
@@ -268,6 +274,7 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
   const classes = [
     'discard-slot',
     `suit--${suitId}`,
+    topCard ? 'discard-slot--occupied' : '',
     isDiscardTarget ? 'discard-slot--target' : '',
     isDrawable ? 'discard-slot--drawable' : '',
     isLocked ? 'discard-slot--locked' : '',
@@ -285,12 +292,6 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
   return `
     <div class="${classes}" id="discard-${suitId}" ${interactiveAttrs}>
       ${
-        pile.length > 1
-          ? `<button class="discard-count" type="button" data-action="toggle-peek" data-suit="${suitId}" aria-label="View ${pile.length} discarded ${suit.shortName} cards">${pile.length}</button>`
-          : ''
-      }
-
-      ${
         peekSuit === suitId && pile.length > 1
           ? `<div class="discard-peek" role="dialog" aria-label="${suit.name} discard history">
               <div class="discard-peek__title">${suit.shortName} (bottom → top)</div>
@@ -306,6 +307,11 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
       ${
         topCard
           ? `<div class="discard-card ${isRecentDiscard ? 'discard-card--recent' : ''}">
+              ${
+                pile.length > 1
+                  ? `<button class="discard-count" type="button" data-action="toggle-peek" data-suit="${suitId}" aria-label="View ${pile.length} discarded ${suit.shortName} cards">${pile.length}</button>`
+                  : ''
+              }
               <span class="discard-card__val">${topCard.type === 'wager' ? '×' : topCard.value}</span>
               ${getSuitIconSvg(suitId)}
             </div>`
@@ -443,8 +449,9 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
             ? ''
             : `<span class="deck-pill ${lowDeck ? 'deck-pill--low' : ''}" aria-label="${state.deck.length} cards left in deck">Deck ${state.deck.length}</span>`
         }
-        <button class="btn btn--xs btn--ghost sort-mobile" type="button" data-action="toggle-sort" aria-label="Toggle hand sort">
-          ${ui.sortBy === 'suit' ? 'Suit' : 'Rank'}
+        <button class="btn btn--xs sort-mobile" type="button" data-action="toggle-sort" aria-label="Sort hand by ${ui.sortBy === 'suit' ? 'rank' : 'suit'}">
+          <span class="sort-mobile__icon" aria-hidden="true">⇅</span>
+          <span>${ui.sortBy === 'suit' ? 'Suit' : 'Rank'}</span>
         </button>
       </div>
     </div>
