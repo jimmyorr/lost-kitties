@@ -579,10 +579,11 @@ input:focus-visible {
 
 .discard-card {
   position: relative;
-  width: 100%;
-  max-width: 72px;
+  width: auto;
   height: 100%;
-  max-height: 62px;
+  max-width: 66px;
+  max-height: 66px;
+  aspect-ratio: 1 / 1;
   background: var(--surface);
   border: 1.5px solid var(--lane-color);
   border-radius: var(--radius-sm);
@@ -872,7 +873,10 @@ input:focus-visible {
 
 .hand-card {
   position: relative;
-  height: 92px;
+  width: min(100%, 118px);
+  justify-self: center;
+  height: auto;
+  aspect-ratio: 1 / 1;
   border-radius: var(--radius-sm);
   background: var(--surface);
   border: 1.5px solid var(--lane-color);
@@ -1350,8 +1354,11 @@ input:focus-visible {
   }
 
   .discard-card {
-    max-width: none;
-    max-height: 58px;
+    width: 60px;
+    height: 60px;
+    max-width: 100%;
+    max-height: 60px;
+    aspect-ratio: 1 / 1;
     border-width: 1.5px;
     gap: 1px;
   }
@@ -1448,21 +1455,23 @@ input:focus-visible {
     opacity: 0.8;
   }
 
-  /* 2×4 grid of big, thumb-friendly hand cards */
+  /* 2×4 grid of uniform 1:1 square hand tiles */
   .hand-dock {
     padding: 5px;
   }
 
   .hand-cards {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
+    gap: 6px;
   }
 
   .hand-card {
-    height: 60px;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
     padding: 4px;
-    flex-direction: row;
-    gap: 4px;
+    flex-direction: column;
+    gap: 3px;
   }
 
   .hand-card:hover:not(:disabled):not(.hand-card--hidden) {
@@ -1474,9 +1483,12 @@ input:focus-visible {
     box-shadow: 0 0 0 2px var(--lane-color);
   }
 
-  .hand-card__key,
-  .hand-card__suit {
+  .hand-card__key {
     display: none;
+  }
+
+  .hand-card__suit {
+    font-size: 0.6rem;
   }
 
   .hand-card__rank {
@@ -1500,6 +1512,11 @@ input:focus-visible {
     font-size: 0.68rem;
     line-height: 1.2;
   }
+
+  .hand-card {
+    width: min(100%, 70px);
+    justify-self: center;
+  }
 }
 
 /* Extra-short phones (e.g., landscape or very small viewports) */
@@ -1509,7 +1526,14 @@ input:focus-visible {
   }
 
   .hand-card {
-    height: 48px;
+    width: 100%;
+    height: 52px;
+    aspect-ratio: auto;
+    flex-direction: row;
+  }
+
+  .hand-card__suit {
+    display: none;
   }
 
   .hand-card__rank {
@@ -1517,6 +1541,8 @@ input:focus-visible {
   }
 
   .discard-card {
+    width: 44px;
+    height: 44px;
     max-height: 44px;
   }
 }
@@ -1575,14 +1601,6 @@ input:focus-visible {
   z-index: 1;
   border-radius: calc(var(--radius-sm) - 1.5px);
   pointer-events: none;
-}
-
-/* Uniform 1:1 square hand cards when any illustrated card theme is active */
-[data-card-theme]:not([data-card-theme='minimal']) .hand-card {
-  width: min(100%, 118px);
-  justify-self: center;
-  height: auto;
-  aspect-ratio: 1 / 1;
 }
 
 /* Illustrated hand cards */
@@ -1646,13 +1664,8 @@ input:focus-visible {
   line-height: 1.2;
 }
 
-/* Illustrated discard pile top card — 1:1 square matching hand tiles (overflow visible so .discard-count never clips) */
+/* Illustrated discard pile top card (overflow visible so .discard-count never clips) */
 .discard-card--illustrated {
-  width: auto;
-  height: 100%;
-  max-width: 66px;
-  max-height: 66px;
-  aspect-ratio: 1 / 1;
   background: var(--card-paper, #fbf6ec);
   padding: 0;
   align-items: flex-start;
@@ -1959,18 +1972,8 @@ input:focus-visible {
   color: var(--card-pip);
 }
 
-/* Mobile responsiveness for illustrated 1:1 square cards & theme preview */
+/* Mobile responsiveness for illustrated card overlays & theme preview */
 @media (max-width: 759px) {
-  [data-card-theme]:not([data-card-theme='minimal']) .hand-cards {
-    gap: 6px;
-  }
-
-  [data-card-theme]:not([data-card-theme='minimal']) .hand-card {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1 / 1;
-  }
-
   .hand-card--illustrated {
     padding: 0;
   }
@@ -1989,14 +1992,6 @@ input:focus-visible {
   .hand-card--illustrated .suit-icon {
     width: 8px;
     height: 8px;
-  }
-
-  .discard-card--illustrated {
-    width: 60px;
-    height: 60px;
-    max-width: 100%;
-    max-height: 60px;
-    aspect-ratio: 1 / 1;
   }
 
   .discard-card--illustrated .discard-card__badge {
@@ -2023,29 +2018,6 @@ input:focus-visible {
 
   .preview-card--illustrated .preview-card__rank {
     font-size: 0.82rem;
-  }
-}
-
-/* Compact phones (e.g., iPhone SE 375x667) — keep 1:1 squares tidy so expeditions never clip */
-@media (max-width: 759px) and (max-height: 700px) {
-  [data-card-theme]:not([data-card-theme='minimal']) .hand-card {
-    width: min(100%, 70px);
-    justify-self: center;
-  }
-}
-
-/* Extra-short mobile viewports */
-@media (max-width: 759px) and (max-height: 620px) {
-  [data-card-theme]:not([data-card-theme='minimal']) .hand-card {
-    width: 100%;
-    height: 52px;
-    aspect-ratio: auto;
-  }
-
-  .discard-card--illustrated {
-    width: 44px;
-    height: 44px;
-    max-height: 44px;
   }
 }
 

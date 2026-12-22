@@ -45,8 +45,6 @@ function renderCardArtLayer(art, { fullFrame = false } = {}) {
         class="card-art__img"
         src="${escapeHtml(art.url)}"
         alt=""
-        loading="lazy"
-        decoding="async"
         style="${posStyle}"
       />
     </span>
@@ -391,7 +389,7 @@ function renderDeckPanel(state, isHumanTurn, cardTheme) {
       >
         ${
           cardBack
-            ? `<span class="card-art" aria-hidden="true"><img class="card-art__img" src="${escapeHtml(cardBack.url)}" alt="" loading="lazy" decoding="async" /></span>`
+            ? `<span class="card-art" aria-hidden="true"><img class="card-art__img" src="${escapeHtml(cardBack.url)}" alt="" /></span>`
             : ''
         }
         <span class="deck-card__count ${lowDeck ? 'deck-card__count--low' : ''}" id="deck-count">${state.deck.length}</span>
@@ -523,7 +521,7 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand
             .map(
               () => `<div class="hand-card hand-card--hidden ${cardBack ? 'hand-card--back-art' : ''}" aria-hidden="true">${
                 cardBack
-                  ? `<span class="card-art"><img class="card-art__img" src="${escapeHtml(cardBack.url)}" alt="" loading="lazy" decoding="async" /></span>`
+                  ? `<span class="card-art"><img class="card-art__img" src="${escapeHtml(cardBack.url)}" alt="" /></span>`
                   : ''
               }</div>`
             )

@@ -125,6 +125,30 @@ export function hasCardArt(theme, card) {
 }
 
 /**
+ * Resolve a relative public asset path (`./themes/...`) against the app's actual
+ * mounted root derived from `import.meta.url` in the browser. This prevents broken
+ * relative URLs when hosted behind subpath proxies or URLs without a trailing slash,
+ * while keeping pure `./themes/...` paths in Node tests.
+ */
+export function resolveRuntimeAssetUrl(relativePath, moduleUrl = import.meta.url) {
+  if (!relativePath || !relativePath.startsWith('./')) {
+    return relativePath;
+  }
+  const clean = relativePath.slice(2);
+  if (typeof moduleUrl === 'string' && /^https?:\/\//i.test(moduleUrl)) {
+    const devIdx = moduleUrl.indexOf('/src/themes/');
+    if (devIdx !== -1) {
+      return `${moduleUrl.slice(0, devIdx + 1)}${clean}`;
+    }
+    const assetsIdx = moduleUrl.indexOf('/assets/');
+    if (assetsIdx !== -1) {
+      return `${moduleUrl.slice(0, assetsIdx + 1)}${clean}`;
+    }
+  }
+  return relativePath;
+}
+
+/**
  * Resolve the layered card art payload for a card in the given theme.
  * Returns null when the card should render with the Minimal fallback layout.
  */
@@ -158,7 +182,7 @@ export function resolveCardArt(theme, card, suitMeta = null) {
 
   return {
     kind: 'image',
-    url: `${theme.assetBase}/${breed}/${resolvedKey}.${theme.assetExt}`,
+    url: resolveRuntimeAssetUrl(`${theme.assetBase}/${breed}/${resolvedKey}.${theme.assetExt}`),
     artKey: resolvedKey,
     breed,
     focalPoint: specificFocal,
@@ -172,7 +196,7 @@ export function resolveCardBack(theme) {
   if (!theme || !theme.cardBack) return null;
   return {
     kind: 'image',
-    url: `${theme.assetBase}/${theme.cardBack}`,
+    url: resolveRuntimeAssetUrl(`${theme.assetBase}/${theme.cardBack}`),
   };
 }
 

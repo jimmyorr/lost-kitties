@@ -390,6 +390,7 @@ function handleAction(action, target) {
 
     case 'set-card-theme': {
       if (hasSelectableCardTheme(value) && uiState.cardTheme !== value) {
+        uiState.justDrawnCardId = null;
         uiState.cardTheme = value;
         applyCardTheme(uiState.cardTheme);
         persistPrefs();
@@ -401,6 +402,7 @@ function handleAction(action, target) {
 
     case 'open-settings': {
       clearAITimers();
+      uiState.justDrawnCardId = null;
       uiState.modal = 'settings';
       render();
       break;

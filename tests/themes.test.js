@@ -12,6 +12,7 @@ import {
   normalizeCardThemeId,
   createThemeRegistry,
   getCardArtKey,
+  resolveRuntimeAssetUrl,
   resolveCardArt,
   resolveCardBack,
   getThemeCoverage,
@@ -171,6 +172,41 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
     assert.throws(
       () => customRegistry.register({ id: 'Bad ID!', name: 'Bad' }),
       /Invalid card theme id/
+    );
+  });
+
+  it('resolves runtime asset URLs reliably across dev servers, subpath proxies, and production bundles', () => {
+    assert.equal(
+      resolveRuntimeAssetUrl('./themes/watercolor/tabby/2.webp', 'file:///workspace/src/themes/registry.js'),
+      './themes/watercolor/tabby/2.webp'
+    );
+    assert.equal(
+      resolveRuntimeAssetUrl(
+        './themes/watercolor/tabby/2.webp',
+        'http://localhost:5173/src/themes/registry.js?t=12345'
+      ),
+      'http://localhost:5173/themes/watercolor/tabby/2.webp'
+    );
+    assert.equal(
+      resolveRuntimeAssetUrl(
+        './themes/watercolor/tabby/2.webp',
+        'https://preview.example.com/proxy/5173/src/themes/registry.js'
+      ),
+      'https://preview.example.com/proxy/5173/themes/watercolor/tabby/2.webp'
+    );
+    assert.equal(
+      resolveRuntimeAssetUrl(
+        './themes/watercolor/back.webp',
+        'https://lost.cowneck.com/assets/index-abc123.js'
+      ),
+      'https://lost.cowneck.com/themes/watercolor/back.webp'
+    );
+    assert.equal(
+      resolveRuntimeAssetUrl(
+        './themes/watercolor/back.webp',
+        'https://jimmyorr.github.io/lost-kitties/assets/index-abc123.js'
+      ),
+      'https://jimmyorr.github.io/lost-kitties/themes/watercolor/back.webp'
     );
   });
 });
