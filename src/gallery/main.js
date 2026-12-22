@@ -169,81 +169,44 @@ function renderCardVisual(item, viewMode) {
   `;
 }
 
-function renderLightbox(model, visibleItems) {
-  if (!state.lightboxId) return '';
-  const idx = visibleItems.findIndex((item) => item.id === state.lightboxId);
-  if (idx === -1) return '';
+const pageRoot = document.createElement('div');
+pageRoot.id = 'gallery-page-root';
+const lightboxRoot = document.createElement('div');
+lightboxRoot.id = 'gallery-lightbox-root';
+rootEl.replaceChildren(pageRoot, lightboxRoot);
 
-  const item = visibleItems[idx];
-  const lbView = state.lightboxView || (state.view === 'raw' ? 'raw' : 'portrait');
-  const isRaw = lbView === 'raw';
-  const isSquare = lbView === 'square';
-  const isBack = item.kind === 'back';
-  const isIllustrated = item.hasArt;
-  const objectPosition = isSquare && !isBack ? item.focalPoint : 'center center';
+const preloadedUrls = new Set();
 
-  const cardClasses = [
-    'lightbox__card',
-    item.suitId ? `suit--${item.suitId}` : '',
-    isIllustrated ? 'lightbox__card--illustrated' : '',
-    isSquare ? 'lightbox__card--square' : '',
-    isRaw ? 'lightbox__card--raw' : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-
-  let cardInner = '';
-  if (isIllustrated && item.art.kind === 'image') {
-    cardInner = `
-      <span class="card-art" aria-hidden="true">
-        <img
-          class="card-art__img"
-          src="${escapeHtml(item.art.url)}"
-          alt="${escapeHtml(item.title)}"
-          draggable="false"
-          style="object-position: ${escapeHtml(objectPosition)};"
-        />
-      </span>
-      ${isRaw || isBack ? '' : '<span class="card-frame" aria-hidden="true"></span>'}
-      ${
-        isRaw || isBack
-          ? ''
-          : `<span class="lightbox__index">
-               <span class="lightbox__rank">${item.rankText}</span>
-               ${getSuitIconSvg(item.suitId)}
-             </span>`
-      }
-    `;
-  } else {
-    cardInner = `
-      <span class="lightbox__rank">${item.rankText}</span>
-      ${item.suitId ? getSuitIconSvg(item.suitId) : ''}
-      ${item.suit ? `<span class="lightbox__suit">${escapeHtml(item.suit.name)} · ${escapeHtml(item.suit.breedName)}</span>` : ''}
-    `;
+function preloadAdjacent(visibleItems, idx) {
+  if (visibleItems.length <= 1) return;
+  for (const offset of [-1, 1]) {
+    const neighbor = visibleItems[(idx + offset + visibleItems.length) % visibleItems.length];
+    const url = neighbor?.art?.kind === 'image' ? neighbor.art.url : null;
+    if (url && !preloadedUrls.has(url)) {
+      preloadedUrls.add(url);
+      const img = new Image();
+      img.src = url;
+    }
   }
+}
 
-  return `
+function createLightboxShell() {
+  lightboxRoot.innerHTML = `
     <div
       class="lightbox"
       id="gallery-lightbox"
       role="dialog"
       aria-modal="true"
-      aria-label="${escapeHtml(item.title)}"
-      data-card-theme="${escapeHtml(model.theme.id)}"
       data-backdrop-close="true"
     >
       <div class="lightbox__topbar">
-        <span class="lightbox__counter">${idx + 1} / ${visibleItems.length}</span>
+        <span class="lightbox__counter" data-lb-counter></span>
         <div class="lightbox__actions">
-          ${
-            isIllustrated && !isBack
-              ? `
-                <button class="lightbox__pill ${lbView === 'portrait' ? 'lightbox__pill--active' : ''}" type="button" data-action="set-lightbox-view" data-value="portrait">2:3 Card</button>
-                <button class="lightbox__pill ${lbView === 'square' ? 'lightbox__pill--active' : ''}" type="button" data-action="set-lightbox-view" data-value="square">1:1 Square</button>
-                <button class="lightbox__pill ${lbView === 'raw' ? 'lightbox__pill--active' : ''}" type="button" data-action="set-lightbox-view" data-value="raw">Raw Art</button>
-              `
-              : ''
-          }
+          <div class="lightbox__actions" data-lb-view-pills>
+            <button class="lightbox__pill" type="button" data-action="set-lightbox-view" data-value="portrait">2:3 Card</button>
+            <button class="lightbox__pill" type="button" data-action="set-lightbox-view" data-value="square">1:1 Square</button>
+            <button class="lightbox__pill" type="button" data-action="set-lightbox-view" data-value="raw">Raw Art</button>
+          </div>
           <button class="lightbox__close" type="button" data-action="close-lightbox" aria-label="Close viewer">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -253,35 +216,129 @@ function renderLightbox(model, visibleItems) {
         </div>
       </div>
 
-      ${
-        visibleItems.length > 1
-          ? `
-            <button class="lightbox__nav lightbox__nav--prev" type="button" data-action="prev-lightbox" aria-label="Previous card">‹</button>
-            <button class="lightbox__nav lightbox__nav--next" type="button" data-action="next-lightbox" aria-label="Next card">›</button>
-          `
-          : ''
-      }
+      <button class="lightbox__nav lightbox__nav--prev" type="button" data-action="prev-lightbox" data-lb-nav aria-label="Previous card">‹</button>
+      <button class="lightbox__nav lightbox__nav--next" type="button" data-action="next-lightbox" data-lb-nav aria-label="Next card">›</button>
 
       <div class="lightbox__stage">
-        <div class="${cardClasses}">
-          ${cardInner}
-        </div>
+        <div class="lightbox__card" data-lb-card></div>
         <div class="lightbox__meta">
-          <div class="lightbox__caption">${escapeHtml(item.title)}</div>
-          <div class="lightbox__debug">
-            ${item.assetPath ? `<code>${escapeHtml(item.assetPath)}</code>` : ''}
-            ${!isBack && isIllustrated ? `<code>focal: ${escapeHtml(item.focalPoint)}</code>` : ''}
-            <code>${item.hasArt ? '400×600 (2:3)' : 'minimal fallback'}</code>
-          </div>
+          <div class="lightbox__caption" data-lb-caption></div>
+          <div class="lightbox__debug" data-lb-debug></div>
         </div>
       </div>
     </div>
   `;
+  return lightboxRoot.querySelector('#gallery-lightbox');
 }
 
-function render() {
-  const model = buildGalleryModel(state.themeId);
+function renderLightbox(model = buildGalleryModel(state.themeId)) {
+  if (!state.lightboxId) {
+    if (lightboxRoot.childElementCount > 0) {
+      lightboxRoot.innerHTML = '';
+    }
+    return;
+  }
+
   const visibleItems = getVisibleItems(model);
+  const idx = visibleItems.findIndex((item) => item.id === state.lightboxId);
+  if (idx === -1) {
+    state.lightboxId = null;
+    lightboxRoot.innerHTML = '';
+    return;
+  }
+
+  const item = visibleItems[idx];
+  const lbView = state.lightboxView || (state.view === 'raw' ? 'raw' : 'portrait');
+  const isRaw = lbView === 'raw';
+  const isSquare = lbView === 'square';
+  const isBack = item.kind === 'back';
+  const isIllustrated = item.hasArt;
+  const objectPosition = isSquare && !isBack ? item.focalPoint : 'center center';
+
+  const lbEl = lightboxRoot.querySelector('#gallery-lightbox') || createLightboxShell();
+  lbEl.setAttribute('aria-label', item.title);
+  lbEl.dataset.cardTheme = model.theme.id;
+
+  const counterEl = lbEl.querySelector('[data-lb-counter]');
+  counterEl.textContent = `${idx + 1} / ${visibleItems.length}`;
+
+  const pillsWrap = lbEl.querySelector('[data-lb-view-pills]');
+  const showViewPills = isIllustrated && !isBack;
+  pillsWrap.style.display = showViewPills ? '' : 'none';
+  if (showViewPills) {
+    for (const btn of pillsWrap.querySelectorAll('[data-action="set-lightbox-view"]')) {
+      btn.classList.toggle('lightbox__pill--active', btn.dataset.value === lbView);
+    }
+  }
+
+  const showNav = visibleItems.length > 1;
+  for (const navBtn of lbEl.querySelectorAll('[data-lb-nav]')) {
+    navBtn.style.display = showNav ? '' : 'none';
+  }
+
+  const cardEl = lbEl.querySelector('[data-lb-card]');
+  cardEl.className = [
+    'lightbox__card',
+    item.suitId ? `suit--${item.suitId}` : '',
+    isIllustrated ? 'lightbox__card--illustrated' : '',
+    isSquare ? 'lightbox__card--square' : '',
+    isRaw ? 'lightbox__card--raw' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  if (isIllustrated && item.art.kind === 'image') {
+    let artWrap = cardEl.querySelector('.card-art');
+    let imgEl = artWrap?.querySelector('.card-art__img');
+    if (!artWrap || !imgEl) {
+      cardEl.innerHTML = `
+        <span class="card-art" aria-hidden="true">
+          <img class="card-art__img" draggable="false" />
+        </span>
+        <span class="card-frame" aria-hidden="true"></span>
+        <span class="lightbox__index"></span>
+      `;
+      artWrap = cardEl.querySelector('.card-art');
+      imgEl = artWrap.querySelector('.card-art__img');
+    }
+
+    if (imgEl.getAttribute('src') !== item.art.url) {
+      imgEl.src = item.art.url;
+    }
+    imgEl.alt = item.title;
+    imgEl.style.objectPosition = objectPosition;
+
+    const frameEl = cardEl.querySelector('.card-frame');
+    const indexEl = cardEl.querySelector('.lightbox__index');
+    const showOverlays = !isRaw && !isBack;
+    frameEl.style.display = showOverlays ? '' : 'none';
+    indexEl.style.display = showOverlays ? '' : 'none';
+    if (showOverlays) {
+      indexEl.innerHTML = `
+        <span class="lightbox__rank">${item.rankText}</span>
+        ${getSuitIconSvg(item.suitId)}
+      `;
+    }
+  } else {
+    cardEl.innerHTML = `
+      <span class="lightbox__rank">${item.rankText}</span>
+      ${item.suitId ? getSuitIconSvg(item.suitId) : ''}
+      ${item.suit ? `<span class="lightbox__suit">${escapeHtml(item.suit.name)} · ${escapeHtml(item.suit.breedName)}</span>` : ''}
+    `;
+  }
+
+  lbEl.querySelector('[data-lb-caption]').textContent = item.title;
+  lbEl.querySelector('[data-lb-debug]').innerHTML = `
+    ${item.assetPath ? `<code>${escapeHtml(item.assetPath)}</code>` : ''}
+    ${!isBack && isIllustrated ? `<code>focal: ${escapeHtml(item.focalPoint)}</code>` : ''}
+    <code>${item.hasArt ? '400×600 (2:3)' : 'minimal fallback'}</code>
+  `;
+
+  preloadAdjacent(visibleItems, idx);
+}
+
+function renderPage() {
+  const model = buildGalleryModel(state.themeId);
   const isPartial = model.theme.artStyle === 'image' && !model.coverage.isComplete;
   const gridModifier = state.view === 'square' ? '' : 'card-grid--portrait';
 
@@ -341,7 +398,7 @@ function render() {
       ? 'Procedural minimal typography'
       : `${model.coverage.illustratedCount}/${model.coverage.totalSlots} card faces${model.cardBack ? ' + card back' : ''}`;
 
-  rootEl.innerHTML = `
+  pageRoot.innerHTML = `
     <div class="gallery-page" data-card-theme="${escapeHtml(model.theme.id)}">
       <header class="gallery-header">
         <div class="gallery-header__left">
@@ -432,9 +489,9 @@ function render() {
         ${sectionsHtml || cardBackHtml ? `${sectionsHtml}${cardBackHtml}` : '<p class="empty-state">No cards match this filter.</p>'}
       </main>
     </div>
-
-    ${renderLightbox(model, visibleItems)}
   `;
+
+  renderLightbox(model);
 }
 
 function stepLightbox(delta) {
@@ -446,7 +503,7 @@ function stepLightbox(delta) {
   if (idx === -1) return;
   const nextIdx = (idx + delta + visibleItems.length) % visibleItems.length;
   state.lightboxId = visibleItems[nextIdx].id;
-  render();
+  renderLightbox(model);
 }
 
 rootEl.addEventListener('click', (event) => {
@@ -456,7 +513,7 @@ rootEl.addEventListener('click', (event) => {
   if (target.matches('[data-backdrop-close="true"]')) {
     state.lightboxId = null;
     state.lightboxView = null;
-    render();
+    renderLightbox();
     return;
   }
 
@@ -474,40 +531,40 @@ rootEl.addEventListener('click', (event) => {
           state.suitFilter = 'all';
         }
         syncUrlState();
-        render();
+        renderPage();
       }
       break;
     case 'set-view':
       if (value && VALID_VIEWS.has(value)) {
         state.view = value;
         syncUrlState();
-        render();
+        renderPage();
       }
       break;
     case 'set-suit':
       state.suitFilter = value || 'all';
       syncUrlState();
-      render();
+      renderPage();
       break;
     case 'toggle-missing':
       state.showMissing = !state.showMissing;
       syncUrlState();
-      render();
+      renderPage();
       break;
     case 'toggle-dark':
       state.isDark = !state.isDark;
       applyDarkMode(state.isDark);
-      render();
+      renderPage();
       break;
     case 'open-lightbox':
       state.lightboxId = itemId || null;
       state.lightboxView = null;
-      render();
+      renderLightbox();
       break;
     case 'close-lightbox':
       state.lightboxId = null;
       state.lightboxView = null;
-      render();
+      renderLightbox();
       break;
     case 'prev-lightbox':
       stepLightbox(-1);
@@ -518,7 +575,7 @@ rootEl.addEventListener('click', (event) => {
     case 'set-lightbox-view':
       if (value && VALID_VIEWS.has(value)) {
         state.lightboxView = value;
-        render();
+        renderLightbox();
       }
       break;
     default:
@@ -531,7 +588,7 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     state.lightboxId = null;
     state.lightboxView = null;
-    render();
+    renderLightbox();
   } else if (event.key === 'ArrowLeft') {
     event.preventDefault();
     stepLightbox(-1);
@@ -542,7 +599,7 @@ document.addEventListener('keydown', (event) => {
     const order = ['portrait', 'square', 'raw'];
     const current = state.lightboxView || (state.view === 'raw' ? 'raw' : 'portrait');
     state.lightboxView = order[(order.indexOf(current) + 1) % order.length];
-    render();
+    renderLightbox();
   }
 });
 
@@ -579,4 +636,4 @@ rootEl.addEventListener(
   { passive: true }
 );
 
-render();
+renderPage();
