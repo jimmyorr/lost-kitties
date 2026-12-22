@@ -1,0 +1,25 @@
+export const ukiyoeTheme = {
+  id: 'ukiyoe',
+  name: 'Ukiyo-e Woodblock',
+  shortName: 'Woodblock',
+  description: 'Sumi-ink on aged washi paper · lucky collar bell wagers',
+  artStyle: 'image',
+  wagerMode: 'single',
+  artFocalPoint: '58% 68%',
+  focalPoints: {
+    'orange:wager': '56% 56%',
+    'orange:6': '60% 48%',
+    'orange:10': '60% 56%',
+    'void:10': '60% 54%',
+    'birman:10': '58% 56%',
+    'tabby:10': '60% 48%',
+    'blue:10': '58% 54%',
+  },
+  availableArt: {
+    orange: ['wager', '2', '6', '10'],
+    void: ['10'],
+    birman: ['10'],
+    tabby: ['10'],
+    blue: ['10'],
+  },
+};

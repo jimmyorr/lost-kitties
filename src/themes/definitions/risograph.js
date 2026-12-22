@@ -1,0 +1,25 @@
+export const risographTheme = {
+  id: 'risograph',
+  name: 'Mid-Century Risograph',
+  shortName: 'Risograph',
+  description: 'Geometric editorial prints · pawprint starburst wagers',
+  artStyle: 'image',
+  wagerMode: 'single',
+  artFocalPoint: '54% 74%',
+  focalPoints: {
+    'orange:wager': '50% 62%',
+    'orange:6': '56% 64%',
+    'orange:10': '58% 58%',
+    'void:10': '58% 48%',
+    'birman:10': '58% 52%',
+    'tabby:10': '54% 48%',
+    'blue:10': '58% 48%',
+  },
+  availableArt: {
+    orange: ['wager', '2', '6', '10'],
+    void: ['10'],
+    birman: ['10'],
+    tabby: ['10'],
+    blue: ['10'],
+  },
+};

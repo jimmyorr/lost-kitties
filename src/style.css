@@ -1520,3 +1520,603 @@ input:focus-visible {
     max-height: 44px;
   }
 }
+
+/* ==========================================================================
+   Extensible Card Themes (Cards-only, Layered Art + Crisp HTML Overlays)
+   ========================================================================== */
+
+/* High-contrast paper ink tokens for illustrated cards (consistent in light & dark modes) */
+.suit--orange {
+  --card-ink: #92400e;
+  --card-pip: #d97706;
+}
+.suit--void {
+  --card-ink: #1e293b;
+  --card-pip: #334155;
+}
+.suit--tuxedo {
+  --card-ink: #881337;
+  --card-pip: #be123c;
+}
+.suit--calico {
+  --card-ink: #065f46;
+  --card-pip: #047857;
+}
+.suit--ragdoll {
+  --card-ink: #1e3a8a;
+  --card-pip: #1d4ed8;
+}
+
+.card-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: calc(var(--radius-sm) - 1.5px);
+  pointer-events: none;
+}
+
+.card-art__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.card-art--svg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.card-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: calc(var(--radius-sm) - 1.5px);
+  pointer-events: none;
+}
+
+/* Uniform 1:1 square hand cards when any illustrated card theme is active */
+[data-card-theme]:not([data-card-theme='minimal']) .hand-card {
+  width: min(100%, 118px);
+  justify-self: center;
+  height: auto;
+  aspect-ratio: 1 / 1;
+}
+
+/* Illustrated hand cards */
+.hand-card--illustrated {
+  padding: 0;
+  background: var(--card-paper, #fbf6ec);
+  align-items: flex-start;
+  justify-content: flex-start;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.hand-card--illustrated.hand-card--wager {
+  background: var(--card-paper, #fbf6ec);
+  border-style: solid;
+}
+
+.hand-card--illustrated.hand-card--selected {
+  background: var(--card-paper, #fbf6ec);
+  box-shadow: 0 0 0 2.5px var(--lane-color), 0 8px 18px rgba(0, 0, 0, 0.18);
+}
+
+.hand-card__index {
+  position: relative;
+  z-index: 2;
+  margin: 5px 0 0 5px;
+  padding: 2px 5px 3px;
+  border-radius: 5px;
+  background: var(--card-index-bg, rgba(251, 246, 236, 0.86));
+  backdrop-filter: blur(2px);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.hand-card--illustrated .hand-card__rank {
+  font-family: var(--card-font, var(--font));
+  font-size: 1.12rem;
+  font-weight: var(--card-rank-weight, 700);
+  color: var(--card-ink);
+  line-height: 1;
+}
+
+.hand-card--illustrated .suit-icon {
+  width: 10px;
+  height: 10px;
+  color: var(--card-pip);
+}
+
+.hand-card--illustrated .hand-card__key {
+  top: 5px;
+  right: 5px;
+  left: auto;
+  z-index: 2;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(251, 246, 236, 0.78);
+  color: #57534e;
+  font-size: 0.58rem;
+  line-height: 1.2;
+}
+
+/* Illustrated discard pile top card — 1:1 square matching hand tiles (overflow visible so .discard-count never clips) */
+.discard-card--illustrated {
+  width: auto;
+  height: 100%;
+  max-width: 66px;
+  max-height: 66px;
+  aspect-ratio: 1 / 1;
+  background: var(--card-paper, #fbf6ec);
+  padding: 0;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.discard-card--illustrated.discard-card--recent {
+  background: var(--card-paper, #fbf6ec);
+}
+
+.discard-card__badge {
+  position: relative;
+  z-index: 2;
+  margin: 3px 0 0 3px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--card-index-bg, rgba(251, 246, 236, 0.88));
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.discard-card--illustrated .discard-card__val {
+  font-family: var(--card-font, var(--font));
+  font-size: 0.9rem;
+  font-weight: var(--card-rank-weight, 700);
+  color: var(--card-ink);
+}
+
+.discard-card--illustrated .suit-icon {
+  width: 9px;
+  height: 9px;
+  color: var(--card-pip);
+}
+
+/* Optional card back art */
+.deck-card--illustrated {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--border-strong);
+  background: var(--card-paper, #fbf6ec);
+}
+
+.deck-card--illustrated .deck-card__count,
+.deck-card--illustrated .deck-card__label {
+  position: relative;
+  z-index: 2;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.78);
+  color: #ffffff;
+  text-shadow: none;
+}
+
+.deck-card--illustrated .deck-card__count--low {
+  background: rgba(190, 18, 60, 0.9);
+  color: #ffffff;
+}
+
+.deck-card--illustrated.deck-card--active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.hand-card--back-art {
+  overflow: hidden;
+  padding: 0;
+}
+
+/* ==========================================================================
+   Per-Theme Card Frame Treatments (scoped strictly to cards & preview strip)
+   ========================================================================== */
+
+/* 1. Cozy Storybook Watercolor */
+[data-card-theme='watercolor'] .hand-card--illustrated,
+[data-card-theme='watercolor'] .discard-card--illustrated,
+[data-card-theme='watercolor'] .preview-card--illustrated {
+  --card-paper: #fbf6eb;
+  --card-font: Georgia, 'Times New Roman', serif;
+  --card-rank-weight: 700;
+  --card-index-bg: rgba(251, 246, 235, 0.82);
+  border-color: color-mix(in srgb, var(--card-pip) 72%, #8c6a43);
+}
+
+[data-card-theme='watercolor'] .card-frame {
+  inset: 3px;
+  border: 1px solid color-mix(in srgb, var(--card-ink) 26%, transparent);
+  border-radius: 4px;
+}
+
+/* 2. Mid-Century Modern Risograph */
+[data-card-theme='risograph'] .hand-card--illustrated,
+[data-card-theme='risograph'] .discard-card--illustrated,
+[data-card-theme='risograph'] .preview-card--illustrated {
+  --card-paper: #faf4e8;
+  --card-font: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --card-rank-weight: 800;
+  --card-index-bg: rgba(250, 244, 232, 0.9);
+  border-color: var(--card-ink);
+}
+
+[data-card-theme='risograph'] .card-frame {
+  inset: 3px;
+  border: 1.5px solid color-mix(in srgb, var(--card-ink) 32%, transparent);
+  border-radius: 3px;
+}
+
+/* 3. Modernized Ukiyo-e Woodblock */
+[data-card-theme='ukiyoe'] .hand-card--illustrated,
+[data-card-theme='ukiyoe'] .discard-card--illustrated,
+[data-card-theme='ukiyoe'] .preview-card--illustrated {
+  --card-paper: #f5eddc;
+  --card-font: Georgia, 'Palatino Linotype', serif;
+  --card-rank-weight: 700;
+  --card-index-bg: rgba(245, 237, 220, 0.84);
+  --card-ink: #29231d;
+  border-color: #44392e;
+}
+
+[data-card-theme='ukiyoe'] .card-frame {
+  inset: 3px;
+  border: 1px solid rgba(41, 35, 29, 0.52);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(245, 237, 220, 0.8),
+    inset 0 0 0 2.5px rgba(41, 35, 29, 0.24);
+  border-radius: 3px;
+}
+
+/* 4. Botanical Art Nouveau Tarot */
+[data-card-theme='tarot'] .hand-card--illustrated,
+[data-card-theme='tarot'] .discard-card--illustrated,
+[data-card-theme='tarot'] .preview-card--illustrated {
+  --card-paper: #f6eedb;
+  --card-font: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --card-rank-weight: 700;
+  --card-index-bg: rgba(246, 238, 219, 0.9);
+  border-color: color-mix(in srgb, var(--card-pip) 58%, #9a6b24);
+}
+
+[data-card-theme='tarot'] .card-frame {
+  inset: 3px;
+  border: 1.5px solid color-mix(in srgb, var(--card-pip) 52%, rgba(173, 118, 30, 0.72));
+  box-shadow:
+    inset 0 0 0 1.5px rgba(246, 238, 219, 0.85),
+    inset 0 0 0 2.5px color-mix(in srgb, var(--card-ink) 32%, transparent);
+  border-radius: 4px;
+}
+
+[data-card-theme='tarot'] .hand-card--illustrated .hand-card__index,
+[data-card-theme='tarot'] .preview-card--illustrated .preview-card__index {
+  border: 1px solid color-mix(in srgb, var(--card-pip) 45%, rgba(173, 118, 30, 0.6));
+  border-radius: 999px;
+  padding: 3px 5px 4px;
+}
+
+/* 5. Tactile Paper-Cut Modern Indie */
+[data-card-theme='papercut'] .hand-card--illustrated,
+[data-card-theme='papercut'] .discard-card--illustrated,
+[data-card-theme='papercut'] .preview-card--illustrated {
+  --card-paper: #fbf6ec;
+  --card-font: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+  --card-rank-weight: 800;
+  --card-index-bg: rgba(251, 246, 236, 0.86);
+  border-color: color-mix(in srgb, var(--card-pip) 82%, #78350f);
+}
+
+[data-card-theme='papercut'] .card-frame {
+  box-shadow: inset 0 -5px 0 0 var(--card-pip);
+}
+
+/* ==========================================================================
+   Settings Modal — Card Art Picker & Live Preview Strip
+   ========================================================================== */
+
+.modal-card--settings {
+  max-width: 500px;
+}
+
+.setup-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.setup-label-row .setup-label {
+  margin-bottom: 0;
+}
+
+.theme-coverage-badge {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background: var(--surface-well);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.theme-chip {
+  padding: 7px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.theme-chip:hover {
+  border-color: var(--ink-muted);
+  color: var(--ink);
+}
+
+.theme-chip--active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.theme-chip--active:hover {
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.theme-preview-box {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-well);
+  border: 1px solid var(--border);
+}
+
+.theme-preview-tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.preview-tab {
+  border: none;
+  background: transparent;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.preview-tab--active {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.theme-preview-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.theme-preview-strip--5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.preview-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.preview-slot__label {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  letter-spacing: -0.01em;
+}
+
+.preview-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1.5px solid var(--lane-color);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.preview-card--wager:not(.preview-card--illustrated) {
+  background: var(--lane-light);
+  border-style: dashed;
+}
+
+.preview-card__rank {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--lane-rank, var(--lane-color));
+}
+
+.preview-card .suit-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.preview-card__suit {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--lane-dark);
+  opacity: 0.85;
+}
+
+.preview-card--illustrated {
+  background: var(--card-paper, #fbf6ec);
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.preview-card__index {
+  position: relative;
+  z-index: 2;
+  margin: 4px 0 0 4px;
+  padding: 2px 4px 3px;
+  border-radius: 5px;
+  background: var(--card-index-bg, rgba(251, 246, 236, 0.84));
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.preview-card--illustrated .preview-card__rank {
+  font-family: var(--card-font, var(--font));
+  font-size: 0.88rem;
+  font-weight: var(--card-rank-weight, 700);
+  color: var(--card-ink);
+}
+
+.preview-card--illustrated .suit-icon {
+  width: 8px;
+  height: 8px;
+  color: var(--card-pip);
+}
+
+.theme-preview-caption {
+  margin: 8px 0 0;
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+  text-align: center;
+  line-height: 1.3;
+}
+
+/* Mobile responsiveness for illustrated 1:1 square cards & theme preview */
+@media (max-width: 759px) {
+  [data-card-theme]:not([data-card-theme='minimal']) .hand-cards {
+    gap: 6px;
+  }
+
+  [data-card-theme]:not([data-card-theme='minimal']) .hand-card {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+
+  .hand-card--illustrated {
+    padding: 0;
+  }
+
+  .hand-card--illustrated .hand-card__index {
+    margin: 4px 0 0 4px;
+    padding: 2px 4px 3px;
+    flex-direction: column;
+    gap: 1.5px;
+  }
+
+  .hand-card--illustrated .hand-card__rank {
+    font-size: 0.9rem;
+  }
+
+  .hand-card--illustrated .suit-icon {
+    width: 8px;
+    height: 8px;
+  }
+
+  .discard-card--illustrated {
+    width: 60px;
+    height: 60px;
+    max-width: 100%;
+    max-height: 60px;
+    aspect-ratio: 1 / 1;
+  }
+
+  .discard-card--illustrated .discard-card__badge {
+    margin: 2px 0 0 2px;
+    padding: 1px 3px;
+  }
+
+  .discard-card--illustrated .discard-card__val {
+    font-size: 0.8rem;
+  }
+
+  .theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .theme-preview-strip {
+    gap: 6px;
+  }
+
+  .preview-card--illustrated .preview-card__index {
+    margin: 3px 0 0 3px;
+    padding: 1px 3px 2px;
+  }
+
+  .preview-card--illustrated .preview-card__rank {
+    font-size: 0.82rem;
+  }
+}
+
+/* Compact phones (e.g., iPhone SE 375x667) — keep 1:1 squares tidy so expeditions never clip */
+@media (max-width: 759px) and (max-height: 700px) {
+  [data-card-theme]:not([data-card-theme='minimal']) .hand-card {
+    width: min(100%, 70px);
+    justify-self: center;
+  }
+}
+
+/* Extra-short mobile viewports */
+@media (max-width: 759px) and (max-height: 620px) {
+  [data-card-theme]:not([data-card-theme='minimal']) .hand-card {
+    width: 100%;
+    height: 52px;
+    aspect-ratio: auto;
+  }
+
+  .discard-card--illustrated {
+    width: 44px;
+    height: 44px;
+    max-height: 44px;
+  }
+}
+

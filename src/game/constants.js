@@ -9,6 +9,8 @@ export const SUIT_IDS = ['orange', 'void', 'tuxedo', 'calico', 'ragdoll'];
 export const SUITS = {
   orange: {
     id: 'orange',
+    breed: 'orange',
+    breedName: 'Orange',
     name: 'Amber',
     shortName: 'Amber',
     color: '#d97706',
@@ -20,6 +22,8 @@ export const SUITS = {
   },
   void: {
     id: 'void',
+    breed: 'void',
+    breedName: 'Void',
     name: 'Slate',
     shortName: 'Slate',
     color: '#334155',
@@ -31,6 +35,8 @@ export const SUITS = {
   },
   tuxedo: {
     id: 'tuxedo',
+    breed: 'birman',
+    breedName: 'Birman',
     name: 'Crimson',
     shortName: 'Crimson',
     color: '#be123c',
@@ -42,6 +48,8 @@ export const SUITS = {
   },
   calico: {
     id: 'calico',
+    breed: 'tabby',
+    breedName: 'Tabby',
     name: 'Emerald',
     shortName: 'Emerald',
     color: '#047857',
@@ -53,6 +61,8 @@ export const SUITS = {
   },
   ragdoll: {
     id: 'ragdoll',
+    breed: 'blue',
+    breedName: 'Blue',
     name: 'Cobalt',
     shortName: 'Cobalt',
     color: '#1d4ed8',
@@ -63,6 +73,10 @@ export const SUITS = {
     accent: '#3b82f6',
   },
 };
+
+export function getSuitBreed(suitId) {
+  return SUITS[suitId]?.breed || suitId;
+}
 
 export const HAND_SIZE = 8;
 export const WAGER_COUNT_PER_SUIT = 3;

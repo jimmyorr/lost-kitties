@@ -13,6 +13,13 @@ import {
   previewPlayDelta,
 } from '../game/engine.js';
 import { getSuitIconSvg } from '../art/suitIcons.js';
+import {
+  getCardThemes,
+  getCardTheme,
+  resolveCardArt,
+  resolveCardBack,
+  getThemeCoverage,
+} from '../themes/index.js';
 
 function escapeHtml(str) {
   return String(str)
@@ -20,6 +27,32 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function renderCardArtLayer(art, { fullFrame = false } = {}) {
+  if (!art) return '';
+  if (art.kind === 'svg') {
+    return `
+      <span class="card-art card-art--svg" aria-hidden="true">${art.html}</span>
+      <span class="card-frame" aria-hidden="true"></span>
+    `;
+  }
+  const posStyle = fullFrame
+    ? 'object-position: center center;'
+    : `object-position: ${escapeHtml(art.focalPoint || '55% 74%')};`;
+  return `
+    <span class="card-art" aria-hidden="true">
+      <img
+        class="card-art__img"
+        src="${escapeHtml(art.url)}"
+        alt=""
+        loading="lazy"
+        decoding="async"
+        style="${posStyle}"
+      />
+    </span>
+    <span class="card-frame" aria-hidden="true"></span>
+  `;
 }
 
 function formatSigned(n) {
@@ -43,6 +76,7 @@ export function renderApp(state, ui) {
   const { bottomIdx, topIdx } = getPerspective(state);
   const bottomPlayer = state.players[bottomIdx];
   const topPlayer = state.players[topIdx];
+  const cardTheme = getCardTheme(ui.cardTheme);
 
   const bottomRoundScore = scorePlayerExpeditions(bottomPlayer.expeditions);
   const topRoundScore = scorePlayerExpeditions(topPlayer.expeditions);
@@ -95,9 +129,10 @@ export function renderApp(state, ui) {
               selectedCard,
               isHumanTurn,
               peekSuit: ui.peekSuit,
+              cardTheme,
             })
           ).join('')}
-          ${renderDeckPanel(state, isHumanTurn)}
+          ${renderDeckPanel(state, isHumanTurn, cardTheme)}
 
           <!-- Player expeditions -->
           ${SUIT_IDS.map((suitId) =>
@@ -116,7 +151,7 @@ export function renderApp(state, ui) {
         </section>
 
         ${renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundScore.total, isHumanTurn, ui)}
-        ${renderPlayerHand(bottomPlayer, state, ui, isHumanTurn, selectedCard, hideHand)}
+        ${renderPlayerHand(bottomPlayer, state, ui, isHumanTurn, selectedCard, hideHand, cardTheme)}
       </main>
     </div>
 
@@ -262,9 +297,10 @@ function renderExpeditionChip(card, isRecent) {
   `;
 }
 
-function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, peekSuit }) {
+function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, peekSuit, cardTheme }) {
   const suit = SUITS[suitId];
   const topCard = pile.length > 0 ? pile[pile.length - 1] : null;
+  const topCardArt = topCard ? resolveCardArt(cardTheme, topCard, suit) : null;
   const isDiscardTarget = isHumanTurn && state.phase === PHASES.PLAY && selectedCard && selectedCard.suit === suitId;
   const isDrawable = isHumanTurn && state.phase === PHASES.DRAW && canDrawFromDiscard(state, suitId);
   const isLocked =
@@ -310,14 +346,22 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
 
       ${
         topCard
-          ? `<div class="discard-card ${isRecentDiscard ? 'discard-card--recent' : ''}">
+          ? `<div class="discard-card ${topCardArt ? 'discard-card--illustrated' : ''} ${topCard.type === 'wager' ? 'discard-card--wager' : ''} ${isRecentDiscard ? 'discard-card--recent' : ''}">
               ${
                 pile.length > 1
                   ? `<button class="discard-count" type="button" data-action="toggle-peek" data-suit="${suitId}" aria-label="View ${pile.length} discarded ${suit.shortName} cards">${pile.length}</button>`
                   : ''
               }
-              <span class="discard-card__val">${topCard.type === 'wager' ? '×' : topCard.value}</span>
-              ${getSuitIconSvg(suitId)}
+              ${
+                topCardArt
+                  ? `${renderCardArtLayer(topCardArt)}
+                     <span class="discard-card__badge">
+                       <span class="discard-card__val">${topCard.type === 'wager' ? '×' : topCard.value}</span>
+                       ${getSuitIconSvg(suitId)}
+                     </span>`
+                  : `<span class="discard-card__val">${topCard.type === 'wager' ? '×' : topCard.value}</span>
+                     ${getSuitIconSvg(suitId)}`
+              }
             </div>`
           : `<div class="discard-empty">
               ${getSuitIconSvg(suitId)}
@@ -331,20 +375,26 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
   `;
 }
 
-function renderDeckPanel(state, isHumanTurn) {
+function renderDeckPanel(state, isHumanTurn, cardTheme) {
   const canDraw = isHumanTurn && state.phase === PHASES.DRAW && state.deck.length > 0;
   const lowDeck = state.deck.length <= 8;
+  const cardBack = resolveCardBack(cardTheme);
 
   return `
     <div class="deck-panel">
       <button
-        class="deck-card ${canDraw ? 'deck-card--active' : ''}"
+        class="deck-card ${canDraw ? 'deck-card--active' : ''} ${cardBack ? 'deck-card--illustrated' : ''}"
         id="btn-draw-deck"
         type="button"
         data-action="draw-deck"
         ${canDraw ? '' : 'disabled'}
         aria-label="Draw from deck (${state.deck.length} left)"
       >
+        ${
+          cardBack
+            ? `<span class="card-art" aria-hidden="true"><img class="card-art__img" src="${escapeHtml(cardBack.url)}" alt="" loading="lazy" decoding="async" /></span>`
+            : ''
+        }
         <span class="deck-card__count ${lowDeck ? 'deck-card__count--low' : ''}" id="deck-count">${state.deck.length}</span>
         <span class="deck-card__label">${canDraw ? 'Draw' : 'Deck'}</span>
       </button>
@@ -462,8 +512,9 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
   `;
 }
 
-function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand) {
+function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand, cardTheme) {
   const canSelect = isHumanTurn && state.phase === PHASES.PLAY && !hideHand;
+  const cardBack = resolveCardBack(cardTheme);
 
   if (hideHand) {
     return `
@@ -471,7 +522,11 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand
         <div class="hand-cards" id="player-hand">
           ${player.hand
             .map(
-              () => `<div class="hand-card hand-card--hidden" aria-hidden="true"></div>`
+              () => `<div class="hand-card hand-card--hidden ${cardBack ? 'hand-card--back-art' : ''}" aria-hidden="true">${
+                cardBack
+                  ? `<span class="card-art"><img class="card-art__img" src="${escapeHtml(cardBack.url)}" alt="" loading="lazy" decoding="async" /></span>`
+                  : ''
+              }</div>`
             )
             .join('')}
         </div>
@@ -489,11 +544,13 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand
             const playableToExp = canPlayToExpedition(card, player.expeditions[card.suit]);
             const justDrawn = ui.justDrawnCardId === card.id;
             const rankText = card.type === 'wager' ? '×' : String(card.value);
+            const art = resolveCardArt(cardTheme, card, suit);
 
             const classes = [
               'hand-card',
               `suit--${card.suit}`,
               card.type === 'wager' ? 'hand-card--wager' : '',
+              art ? 'hand-card--illustrated' : '',
               isSelected ? 'hand-card--selected' : '',
               !playableToExp && canSelect ? 'hand-card--blocked' : '',
               justDrawn ? 'hand-card--just-drawn' : '',
@@ -512,10 +569,19 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand
                 aria-pressed="${Boolean(isSelected)}"
                 aria-label="${suit.name} ${card.type === 'wager' ? 'wager' : card.value}"
               >
-                <span class="hand-card__key">${index + 1}</span>
-                <span class="hand-card__rank">${rankText}</span>
-                ${getSuitIconSvg(card.suit)}
-                <span class="hand-card__suit">${suit.shortName}</span>
+                ${
+                  art
+                    ? `${renderCardArtLayer(art)}
+                       <span class="hand-card__index">
+                         <span class="hand-card__rank">${rankText}</span>
+                         ${getSuitIconSvg(card.suit)}
+                       </span>
+                       <span class="hand-card__key">${index + 1}</span>`
+                    : `<span class="hand-card__key">${index + 1}</span>
+                       <span class="hand-card__rank">${rankText}</span>
+                       ${getSuitIconSvg(card.suit)}
+                       <span class="hand-card__suit">${suit.shortName}</span>`
+                }
               </button>
             `;
           })
@@ -630,23 +696,126 @@ function renderSetupModal(ui, state) {
   `;
 }
 
+function renderPreviewCard(card, cardTheme, showBreedCaption = false) {
+  const suit = SUITS[card.suit];
+  const rankText = card.type === 'wager' ? '×' : String(card.value);
+  const art = resolveCardArt(cardTheme, card, suit);
+  const classes = [
+    'preview-card',
+    `suit--${card.suit}`,
+    card.type === 'wager' ? 'preview-card--wager' : '',
+    art ? 'preview-card--illustrated' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return `
+    <div class="preview-slot">
+      <div class="${classes}" aria-label="${suit.name} ${suit.breedName} ${card.type === 'wager' ? 'wager' : card.value} preview">
+        ${
+          art
+            ? `${renderCardArtLayer(art, { fullFrame: true })}
+               <span class="preview-card__index">
+                 <span class="preview-card__rank">${rankText}</span>
+                 ${getSuitIconSvg(card.suit)}
+               </span>`
+            : `<span class="preview-card__rank">${rankText}</span>
+               ${getSuitIconSvg(card.suit)}
+               <span class="preview-card__suit">${suit.shortName}</span>`
+        }
+      </div>
+      ${showBreedCaption ? `<span class="preview-slot__label">${escapeHtml(suit.breedName)}</span>` : ''}
+    </div>
+  `;
+}
+
 function renderSettingsModal(ui) {
   const themeOptions = [
     { value: 'system', label: 'System' },
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
   ];
+  const cardThemes = getCardThemes();
+  const activeCardTheme = getCardTheme(ui.cardTheme);
+  const coverage = getThemeCoverage(activeCardTheme);
+  const coverageLabel =
+    activeCardTheme.artStyle === 'minimal'
+      ? 'All 60 cards'
+      : coverage.isComplete
+        ? 'Full deck'
+        : `${coverage.illustratedSuits.length} breeds · ${coverage.illustratedCount}/${coverage.totalSlots}`;
+
+  const previewMode = ui.themePreviewMode === 'growth' ? 'growth' : 'breeds';
+  const previewCards =
+    previewMode === 'growth' ? activeCardTheme.previewCards : activeCardTheme.breedPreviewCards;
 
   return `
     <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-backdrop-dismiss="true">
-      <div class="modal-card">
+      <div class="modal-card modal-card--settings">
         <div class="modal-header">
           <h2 class="modal-title" id="settings-title">Settings</h2>
         </div>
 
         <div class="setup-section">
-          <span class="setup-label">Theme</span>
-          <div class="segmented segmented--3" role="group" aria-label="Theme">
+          <div class="setup-label-row">
+            <span class="setup-label">Card art</span>
+            <span class="theme-coverage-badge">${escapeHtml(coverageLabel)}</span>
+          </div>
+          <div class="theme-grid" role="group" aria-label="Card art theme">
+            ${cardThemes
+              .map(
+                (t) => `
+                  <button
+                    class="theme-chip ${activeCardTheme.id === t.id ? 'theme-chip--active' : ''}"
+                    type="button"
+                    data-action="set-card-theme"
+                    data-value="${escapeHtml(t.id)}"
+                    id="opt-card-theme-${escapeHtml(t.id)}"
+                    aria-pressed="${activeCardTheme.id === t.id}"
+                  >
+                    ${escapeHtml(t.shortName)}
+                  </button>
+                `
+              )
+              .join('')}
+          </div>
+
+          <div class="theme-preview-box" data-card-theme="${escapeHtml(activeCardTheme.id)}">
+            <div class="theme-preview-tabs" role="group" aria-label="Preview mode">
+              <button
+                class="preview-tab ${previewMode === 'breeds' ? 'preview-tab--active' : ''}"
+                type="button"
+                data-action="set-preview-mode"
+                data-value="breeds"
+                id="opt-preview-breeds"
+                aria-pressed="${previewMode === 'breeds'}"
+              >
+                5 Breeds
+              </button>
+              <button
+                class="preview-tab ${previewMode === 'growth' ? 'preview-tab--active' : ''}"
+                type="button"
+                data-action="set-preview-mode"
+                data-value="growth"
+                id="opt-preview-growth"
+                aria-pressed="${previewMode === 'growth'}"
+              >
+                Orange arc
+              </button>
+            </div>
+
+            <div class="theme-preview-strip ${previewMode === 'breeds' ? 'theme-preview-strip--5' : ''}" aria-label="${escapeHtml(activeCardTheme.name)} sample cards">
+              ${previewCards
+                .map((card) => renderPreviewCard(card, activeCardTheme, previewMode === 'breeds'))
+                .join('')}
+            </div>
+            <p class="theme-preview-caption">${escapeHtml(activeCardTheme.description)}</p>
+          </div>
+        </div>
+
+        <div class="setup-section">
+          <span class="setup-label">Appearance</span>
+          <div class="segmented segmented--3" role="group" aria-label="Appearance">
             ${themeOptions
               .map(
                 (opt) => `

@@ -27,6 +27,7 @@ import {
   playBonusSound,
   playRoundEndSound,
 } from './utils/sound.js';
+import { normalizeCardThemeId, hasCardTheme } from './themes/index.js';
 
 const STORAGE_KEY = 'lost-kitties-save-v2';
 const PREFS_KEY = 'lost-kitties-prefs-v1';
@@ -87,6 +88,7 @@ const saved = loadSavedState();
 
 const VALID_THEMES = new Set(['system', 'light', 'dark']);
 const initialTheme = VALID_THEMES.has(savedPrefs.theme) ? savedPrefs.theme : 'system';
+const initialCardTheme = normalizeCardThemeId(savedPrefs.cardTheme);
 const initialSortBy = savedPrefs.sortBy === 'value' ? 'value' : 'suit';
 const initialSoundEnabled = savedPrefs.soundEnabled !== false;
 setSoundEnabled(initialSoundEnabled);
@@ -105,7 +107,12 @@ function applyTheme(theme) {
   }
 }
 
+function applyCardTheme(cardTheme) {
+  document.documentElement.dataset.cardTheme = normalizeCardThemeId(cardTheme);
+}
+
 applyTheme(initialTheme);
+applyCardTheme(initialCardTheme);
 
 let gameState = saved || createMatch({
   mode: GAME_MODES.AI,
@@ -119,6 +126,8 @@ const uiState = {
   justDrawnCardId: null,
   peekSuit: null,
   theme: initialTheme,
+  cardTheme: initialCardTheme,
+  themePreviewMode: 'breeds',
   sortBy: initialSortBy,
   soundEnabled: initialSoundEnabled,
   aiThinking: false,
@@ -137,6 +146,7 @@ const uiState = {
 function persistPrefs() {
   savePrefs({
     theme: uiState.theme,
+    cardTheme: uiState.cardTheme,
     sortBy: uiState.sortBy,
     soundEnabled: uiState.soundEnabled,
   });
@@ -373,6 +383,26 @@ function handleAction(action, target) {
         uiState.theme = value;
         applyTheme(uiState.theme);
         persistPrefs();
+        playSelectSound();
+        render();
+      }
+      break;
+    }
+
+    case 'set-card-theme': {
+      if (hasCardTheme(value) && uiState.cardTheme !== value) {
+        uiState.cardTheme = value;
+        applyCardTheme(uiState.cardTheme);
+        persistPrefs();
+        playSelectSound();
+        render();
+      }
+      break;
+    }
+
+    case 'set-preview-mode': {
+      if ((value === 'breeds' || value === 'growth') && uiState.themePreviewMode !== value) {
+        uiState.themePreviewMode = value;
         playSelectSound();
         render();
       }
