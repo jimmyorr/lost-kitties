@@ -27,7 +27,7 @@ import {
   playBonusSound,
   playRoundEndSound,
 } from './utils/sound.js';
-import { normalizeCardThemeId, hasCardTheme } from './themes/index.js';
+import { normalizeCardThemeId, hasSelectableCardTheme } from './themes/index.js';
 
 const STORAGE_KEY = 'lost-kitties-save-v2';
 const PREFS_KEY = 'lost-kitties-prefs-v1';
@@ -127,7 +127,6 @@ const uiState = {
   peekSuit: null,
   theme: initialTheme,
   cardTheme: initialCardTheme,
-  themePreviewMode: 'breeds',
   sortBy: initialSortBy,
   soundEnabled: initialSoundEnabled,
   aiThinking: false,
@@ -390,19 +389,10 @@ function handleAction(action, target) {
     }
 
     case 'set-card-theme': {
-      if (hasCardTheme(value) && uiState.cardTheme !== value) {
+      if (hasSelectableCardTheme(value) && uiState.cardTheme !== value) {
         uiState.cardTheme = value;
         applyCardTheme(uiState.cardTheme);
         persistPrefs();
-        playSelectSound();
-        render();
-      }
-      break;
-    }
-
-    case 'set-preview-mode': {
-      if ((value === 'breeds' || value === 'growth') && uiState.themePreviewMode !== value) {
-        uiState.themePreviewMode = value;
         playSelectSound();
         render();
       }

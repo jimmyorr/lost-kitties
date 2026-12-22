@@ -31,6 +31,10 @@ export function getCardThemes() {
   return registry.list();
 }
 
+export function getSelectableCardThemes() {
+  return registry.listSelectable();
+}
+
 export function registerCardTheme(definition) {
   return registry.register(definition);
 }
@@ -45,6 +49,10 @@ export function normalizeCardThemeId(id) {
 
 export function hasCardTheme(id) {
   return registry.has(id);
+}
+
+export function hasSelectableCardTheme(id) {
+  return registry.hasSelectable(id);
 }
 
 export {

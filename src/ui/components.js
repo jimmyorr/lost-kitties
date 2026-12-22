@@ -14,11 +14,10 @@ import {
 } from '../game/engine.js';
 import { getSuitIconSvg } from '../art/suitIcons.js';
 import {
-  getCardThemes,
+  getSelectableCardThemes,
   getCardTheme,
   resolveCardArt,
   resolveCardBack,
-  getThemeCoverage,
 } from '../themes/index.js';
 
 function escapeHtml(str) {
@@ -696,7 +695,7 @@ function renderSetupModal(ui, state) {
   `;
 }
 
-function renderPreviewCard(card, cardTheme, showBreedCaption = false) {
+function renderPreviewCard(card, cardTheme) {
   const suit = SUITS[card.suit];
   const rankText = card.type === 'wager' ? '×' : String(card.value);
   const art = resolveCardArt(cardTheme, card, suit);
@@ -710,21 +709,18 @@ function renderPreviewCard(card, cardTheme, showBreedCaption = false) {
     .join(' ');
 
   return `
-    <div class="preview-slot">
-      <div class="${classes}" aria-label="${suit.name} ${suit.breedName} ${card.type === 'wager' ? 'wager' : card.value} preview">
-        ${
-          art
-            ? `${renderCardArtLayer(art, { fullFrame: true })}
-               <span class="preview-card__index">
-                 <span class="preview-card__rank">${rankText}</span>
-                 ${getSuitIconSvg(card.suit)}
-               </span>`
-            : `<span class="preview-card__rank">${rankText}</span>
+    <div class="${classes}" aria-label="${suit.name} ${suit.breedName} ${card.type === 'wager' ? 'wager' : card.value} preview">
+      ${
+        art
+          ? `${renderCardArtLayer(art)}
+             <span class="preview-card__index">
+               <span class="preview-card__rank">${rankText}</span>
                ${getSuitIconSvg(card.suit)}
-               <span class="preview-card__suit">${suit.shortName}</span>`
-        }
-      </div>
-      ${showBreedCaption ? `<span class="preview-slot__label">${escapeHtml(suit.breedName)}</span>` : ''}
+             </span>`
+          : `<span class="preview-card__rank">${rankText}</span>
+             ${getSuitIconSvg(card.suit)}
+             <span class="preview-card__suit">${suit.shortName}</span>`
+      }
     </div>
   `;
 }
@@ -735,19 +731,9 @@ function renderSettingsModal(ui) {
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
   ];
-  const cardThemes = getCardThemes();
+  const cardThemes = getSelectableCardThemes();
   const activeCardTheme = getCardTheme(ui.cardTheme);
-  const coverage = getThemeCoverage(activeCardTheme);
-  const coverageLabel =
-    activeCardTheme.artStyle === 'minimal'
-      ? 'All 60 cards'
-      : coverage.isComplete
-        ? 'Full deck'
-        : `${coverage.illustratedSuits.length} breeds · ${coverage.illustratedCount}/${coverage.totalSlots}`;
-
-  const previewMode = ui.themePreviewMode === 'growth' ? 'growth' : 'breeds';
-  const previewCards =
-    previewMode === 'growth' ? activeCardTheme.previewCards : activeCardTheme.breedPreviewCards;
+  const gridClass = cardThemes.length <= 2 ? 'theme-grid theme-grid--2' : 'theme-grid';
 
   return `
     <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-backdrop-dismiss="true">
@@ -757,11 +743,8 @@ function renderSettingsModal(ui) {
         </div>
 
         <div class="setup-section">
-          <div class="setup-label-row">
-            <span class="setup-label">Card art</span>
-            <span class="theme-coverage-badge">${escapeHtml(coverageLabel)}</span>
-          </div>
-          <div class="theme-grid" role="group" aria-label="Card art theme">
+          <span class="setup-label">Card art</span>
+          <div class="${gridClass}" role="group" aria-label="Card art theme">
             ${cardThemes
               .map(
                 (t) => `
@@ -781,35 +764,11 @@ function renderSettingsModal(ui) {
           </div>
 
           <div class="theme-preview-box" data-card-theme="${escapeHtml(activeCardTheme.id)}">
-            <div class="theme-preview-tabs" role="group" aria-label="Preview mode">
-              <button
-                class="preview-tab ${previewMode === 'breeds' ? 'preview-tab--active' : ''}"
-                type="button"
-                data-action="set-preview-mode"
-                data-value="breeds"
-                id="opt-preview-breeds"
-                aria-pressed="${previewMode === 'breeds'}"
-              >
-                5 Breeds
-              </button>
-              <button
-                class="preview-tab ${previewMode === 'growth' ? 'preview-tab--active' : ''}"
-                type="button"
-                data-action="set-preview-mode"
-                data-value="growth"
-                id="opt-preview-growth"
-                aria-pressed="${previewMode === 'growth'}"
-              >
-                Orange arc
-              </button>
-            </div>
-
-            <div class="theme-preview-strip ${previewMode === 'breeds' ? 'theme-preview-strip--5' : ''}" aria-label="${escapeHtml(activeCardTheme.name)} sample cards">
-              ${previewCards
-                .map((card) => renderPreviewCard(card, activeCardTheme, previewMode === 'breeds'))
+            <div class="theme-preview-strip" aria-label="${escapeHtml(activeCardTheme.name)} sample cards">
+              ${activeCardTheme.previewCards
+                .map((card) => renderPreviewCard(card, activeCardTheme))
                 .join('')}
             </div>
-            <p class="theme-preview-caption">${escapeHtml(activeCardTheme.description)}</p>
           </div>
         </div>
 

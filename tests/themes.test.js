@@ -5,7 +5,9 @@ import path from 'node:path';
 import { SUITS, getSuitBreed } from '../src/game/constants.js';
 import {
   DEFAULT_CARD_THEME_ID,
+  DEFAULT_PREVIEW_CARDS,
   getCardThemes,
+  getSelectableCardThemes,
   getCardTheme,
   normalizeCardThemeId,
   createThemeRegistry,
@@ -29,7 +31,7 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
     assert.equal(SUITS.tuxedo.breedName, 'Birman');
   });
 
-  it('registers Minimal plus all 5 illustrated art directions', () => {
+  it('registers all themes and exposes only complete themes as selectable', () => {
     const ids = getCardThemes().map((t) => t.id);
     assert.deepEqual(ids, [
       'minimal',
@@ -39,9 +41,18 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
       'tarot',
       'papercut',
     ]);
+    const selectableIds = getSelectableCardThemes().map((t) => t.id);
+    assert.deepEqual(selectableIds, ['minimal', 'watercolor']);
+
     assert.equal(normalizeCardThemeId('unknown-theme'), DEFAULT_CARD_THEME_ID);
     assert.equal(normalizeCardThemeId(null), DEFAULT_CARD_THEME_ID);
-    assert.equal(normalizeCardThemeId('ukiyoe'), 'ukiyoe');
+    assert.equal(normalizeCardThemeId('ukiyoe'), DEFAULT_CARD_THEME_ID);
+    assert.equal(normalizeCardThemeId('watercolor'), 'watercolor');
+
+    assert.deepEqual(
+      DEFAULT_PREVIEW_CARDS.map((c) => `${c.suit}:${c.type === 'wager' ? 'wager' : c.value}`),
+      ['calico:wager', 'calico:2', 'calico:6', 'calico:10']
+    );
   });
 
   it('returns null art for Minimal and for unillustrated cards (graceful fallback)', () => {

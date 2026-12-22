@@ -3,10 +3,10 @@ import { SUIT_IDS, MIN_CARD_VALUE, MAX_CARD_VALUE, getSuitBreed } from '../game/
 export const DEFAULT_CARD_THEME_ID = 'minimal';
 
 export const DEFAULT_PREVIEW_CARDS = Object.freeze([
-  Object.freeze({ id: 'preview-orange-w1', suit: 'orange', type: 'wager', value: 0, wagerIndex: 1 }),
-  Object.freeze({ id: 'preview-orange-2', suit: 'orange', type: 'number', value: 2 }),
-  Object.freeze({ id: 'preview-orange-6', suit: 'orange', type: 'number', value: 6 }),
-  Object.freeze({ id: 'preview-orange-10', suit: 'orange', type: 'number', value: 10 }),
+  Object.freeze({ id: 'preview-tabby-w1', suit: 'calico', type: 'wager', value: 0, wagerIndex: 1 }),
+  Object.freeze({ id: 'preview-tabby-2', suit: 'calico', type: 'number', value: 2 }),
+  Object.freeze({ id: 'preview-tabby-6', suit: 'calico', type: 'number', value: 6 }),
+  Object.freeze({ id: 'preview-tabby-10', suit: 'calico', type: 'number', value: 10 }),
 ]);
 
 export const BREED_PREVIEW_CARDS = Object.freeze([
@@ -239,16 +239,25 @@ export function createThemeRegistry(initialThemes = []) {
     return order.map((id) => map.get(id));
   }
 
+  function listSelectable() {
+    return list().filter((theme) => getThemeCoverage(theme).isComplete);
+  }
+
   function has(id) {
     return map.has(id);
   }
 
+  function hasSelectable(id) {
+    return map.has(id) && getThemeCoverage(map.get(id)).isComplete;
+  }
+
   function normalizeId(id) {
-    if (typeof id === 'string' && map.has(id)) return id;
+    if (typeof id === 'string' && hasSelectable(id)) return id;
     return map.has(DEFAULT_CARD_THEME_ID) ? DEFAULT_CARD_THEME_ID : order[0] || DEFAULT_CARD_THEME_ID;
   }
 
   function get(id) {
+    if (typeof id === 'string' && map.has(id)) return map.get(id);
     return map.get(normalizeId(id));
   }
 
@@ -259,7 +268,9 @@ export function createThemeRegistry(initialThemes = []) {
   return {
     register,
     list,
+    listSelectable,
     has,
+    hasSelectable,
     normalizeId,
     get,
   };
