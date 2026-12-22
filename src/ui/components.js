@@ -107,9 +107,11 @@ export function renderApp(state, ui) {
     (state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER) &&
     !ui.modal &&
     !ui.peekingBoard;
+  const showPassCurtain = state.awaitingPass && !ui.modal;
+  const hasOverlay = Boolean(ui.modal || showPassCurtain || showSummary || ui.inspectedCard);
 
   return `
-    <div class="app-shell">
+    <div class="app-shell" ${hasOverlay ? 'inert' : ''}>
       ${renderTopHud(state, ui)}
 
       <main class="board" aria-label="Game board">
@@ -168,11 +170,13 @@ export function renderApp(state, ui) {
       </main>
     </div>
 
-    ${ui.modal === 'setup' ? renderSetupModal(ui, state) : ''}
-    ${ui.modal === 'settings' ? renderSettingsModal(ui) : ''}
-    ${ui.modal === 'rules' ? renderRulesModal() : ''}
-    ${state.awaitingPass && !ui.modal ? renderPassCurtain(state) : ''}
-    ${showSummary ? renderRoundSummaryModal(state) : ''}
+    <div class="dialog-layer" ${ui.inspectedCard ? 'inert' : ''}>
+      ${ui.modal === 'setup' ? renderSetupModal(ui, state) : ''}
+      ${ui.modal === 'settings' ? renderSettingsModal(ui) : ''}
+      ${ui.modal === 'rules' ? renderRulesModal() : ''}
+      ${showPassCurtain ? renderPassCurtain(state) : ''}
+      ${showSummary ? renderRoundSummaryModal(state) : ''}
+    </div>
     ${ui.inspectedCard ? renderCardLightbox(ui.inspectedCard, cardTheme) : ''}
   `;
 }
@@ -332,7 +336,7 @@ function renderExpeditionCard(card, art, isRecent) {
     .join(' ');
 
   return `
-    <div class="${classes}" ${cardInspectAttrs(card)}>
+    <div class="${classes}" data-key="${card.id}" ${cardInspectAttrs(card)}>
       ${renderCardArtLayer(art)}
       <span class="exp-card__badge">
         <span class="exp-card__val">${rankText}</span>
@@ -345,7 +349,7 @@ function renderExpeditionCard(card, art, isRecent) {
 function renderExpeditionChip(card, isRecent) {
   const rankText = card.type === 'wager' ? '×' : String(card.value);
   return `
-    <div class="exp-chip ${card.type === 'wager' ? 'exp-chip--wager' : ''} ${isRecent ? 'exp-chip--recent' : ''}" ${cardInspectAttrs(card)}>
+    <div class="exp-chip ${card.type === 'wager' ? 'exp-chip--wager' : ''} ${isRecent ? 'exp-chip--recent' : ''}" data-key="${card.id}" ${cardInspectAttrs(card)}>
       <span>${rankText}</span>
     </div>
   `;
@@ -400,7 +404,7 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
 
       ${
         topCard
-          ? `<div class="discard-card ${topCardArt ? 'discard-card--illustrated' : ''} ${topCard.type === 'wager' ? 'discard-card--wager' : ''} ${isRecentDiscard ? 'discard-card--recent' : ''}" ${cardInspectAttrs(topCard)}>
+          ? `<div class="discard-card ${topCardArt ? 'discard-card--illustrated' : ''} ${topCard.type === 'wager' ? 'discard-card--wager' : ''} ${isRecentDiscard ? 'discard-card--recent' : ''}" data-key="${topCard.id}" ${cardInspectAttrs(topCard)}>
               ${
                 pile.length > 1
                   ? `<button class="discard-count" type="button" data-action="toggle-peek" data-suit="${suitId}" aria-label="View ${pile.length} discarded ${suit.shortName} cards">${pile.length}</button>`
@@ -652,7 +656,7 @@ function renderSetupModal(ui, state) {
   const dismissible = ui.hasStartedGame;
 
   return `
-    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="setup-title" ${dismissible ? 'data-backdrop-dismiss="true"' : ''}>
+    <div class="modal-backdrop" id="modal-setup" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="setup-title" ${dismissible ? 'data-backdrop-dismiss="true"' : ''}>
       <div class="modal-card">
         <div class="modal-header">
           <h2 class="modal-title" id="setup-title">New game</h2>
@@ -793,7 +797,7 @@ function renderSettingsModal(ui) {
   const gridClass = cardThemes.length <= 2 ? 'theme-grid theme-grid--2' : 'theme-grid';
 
   return `
-    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-backdrop-dismiss="true">
+    <div class="modal-backdrop" id="modal-settings" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="settings-title" data-backdrop-dismiss="true">
       <div class="modal-card modal-card--settings">
         <div class="modal-header">
           <h2 class="modal-title" id="settings-title">Settings</h2>
@@ -888,7 +892,7 @@ function renderSettingsModal(ui) {
 function renderPassCurtain(state) {
   const activePlayer = state.players[state.activePlayer];
   return `
-    <div class="modal-backdrop modal-backdrop--opaque" role="dialog" aria-modal="true" aria-labelledby="pass-title">
+    <div class="modal-backdrop modal-backdrop--opaque" id="modal-pass" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="pass-title">
       <div class="modal-card pass-curtain">
         <h2 class="modal-title" id="pass-title">Pass to ${escapeHtml(activePlayer.name)}</h2>
         <p class="modal-subtitle">
@@ -925,7 +929,7 @@ function renderRoundSummaryModal(state) {
   }
 
   return `
-    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="summary-title">
+    <div class="modal-backdrop" id="modal-summary" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="summary-title">
       <div class="modal-card modal-card--wide">
         <div class="modal-header">
           <div>
@@ -963,7 +967,7 @@ function renderRoundSummaryModal(state) {
               return `
                 <tr class="suit--${suitId}">
                   <td>
-                    <span class="suit-cell" style="color: ${suit.colorDark}">
+                    <span class="suit-cell">
                       ${getSuitIconSvg(suitId)}
                       ${suit.name}
                     </span>
@@ -1017,7 +1021,7 @@ function formatBreakdownCell(b) {
 
 function renderRulesModal() {
   return `
-    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rules-title" data-backdrop-dismiss="true">
+    <div class="modal-backdrop" id="modal-rules" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="rules-title" data-backdrop-dismiss="true">
       <div class="modal-card">
         <div class="modal-header">
           <h2 class="modal-title" id="rules-title">Rules</h2>
@@ -1072,6 +1076,7 @@ export function renderCardLightbox(card, cardTheme) {
       class="card-lightbox"
       id="card-lightbox"
       role="dialog"
+      tabindex="-1"
       aria-modal="true"
       aria-label="${escapeHtml(titleLabel)} card art"
       data-action="close-card-lightbox"

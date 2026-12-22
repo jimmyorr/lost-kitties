@@ -17,7 +17,7 @@ import {
   canPlayToExpedition,
 } from './game/engine.js';
 import { chooseAIPlay, chooseAIDraw } from './game/ai.js';
-import { renderApp, getPerspective } from './ui/components.js';
+import { renderApp } from './ui/components.js';
 import {
   setSoundEnabled,
   playSelectSound,
@@ -27,61 +27,23 @@ import {
   playBonusSound,
   playRoundEndSound,
 } from './utils/sound.js';
-import { normalizeCardThemeId, hasSelectableCardTheme } from './themes/index.js';
-
-const STORAGE_KEY = 'lost-kitties-save-v2';
-const PREFS_KEY = 'lost-kitties-prefs-v1';
+import {
+  normalizeCardThemeId,
+  hasSelectableCardTheme,
+  getCardTheme,
+  getThemeAssetUrls,
+} from './themes/index.js';
+import { morphHtml } from './ui/morph.js';
+import { createFocusKeeper } from './ui/focus.js';
+import { loadPrefs, savePrefs, loadSavedState, saveState } from './app/storage.js';
+import { attachKeyboard } from './app/keyboard.js';
+import { attachGestures } from './app/gestures.js';
+import { setupOffline } from './app/offline.js';
 
 const appEl = document.querySelector('#app');
+const keepFocus = createFocusKeeper(appEl);
 
 let aiTimerIds = [];
-
-function loadPrefs() {
-  try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function savePrefs(prefs) {
-  try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-  } catch {
-    /* ignore storage quota */
-  }
-}
-
-function loadSavedState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && Array.isArray(parsed.players) && parsed.players.length === 2 && parsed.discards) {
-      if (parsed.difficulty) {
-        parsed.difficulty = normalizeDifficulty(parsed.difficulty);
-      }
-      if (!Array.isArray(parsed.roundEvents)) {
-        parsed.roundEvents = [];
-      }
-      return parsed;
-    }
-  } catch {
-    /* ignore corrupt storage */
-  }
-  return null;
-}
-
-function saveState(state) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    /* ignore storage quota */
-  }
-}
 
 const savedPrefs = loadPrefs();
 const saved = loadSavedState();
@@ -158,6 +120,8 @@ colorSchemeQuery?.addEventListener?.('change', () => {
   }
 });
 
+const offline = setupOffline(() => getThemeAssetUrls(getCardTheme(uiState.cardTheme)));
+
 function clearAITimers() {
   for (const id of aiTimerIds) {
     clearTimeout(id);
@@ -167,8 +131,9 @@ function clearAITimers() {
 }
 
 function render() {
-  appEl.innerHTML = renderApp(gameState, uiState);
-  saveState(gameState);
+  keepFocus(() => morphHtml(appEl, renderApp(gameState, uiState)));
+  // Until a match is started, the board behind the setup dialog is only a backdrop.
+  if (uiState.hasStartedGame) saveState(gameState);
 }
 
 function isOverlayBlockingAI() {
@@ -196,7 +161,7 @@ function scheduleAIDraw(delay = 620) {
     playDrawSound();
     uiState.aiThinking = false;
 
-    if (gameState.phase === PHASES.ROUND_OVER || gameState.phase === PHASES.MATCH_OVER) {
+    if (isRoundFinished()) {
       uiState.peekingBoard = false;
       playRoundEndSound();
     }
@@ -286,10 +251,26 @@ function closeDismissibleModal() {
   }
 }
 
-function handleAction(action, target) {
-  const suit = target.dataset.suit;
-  const cardId = target.dataset.cardId;
-  const value = target.dataset.value;
+function isRoundFinished() {
+  return gameState.phase === PHASES.ROUND_OVER || gameState.phase === PHASES.MATCH_OVER;
+}
+
+function finishHumanDraw(nextState) {
+  gameState = nextState;
+  uiState.justDrawnCardId = gameState.lastAction?.drawnCardId || null;
+  playDrawSound();
+  if (isRoundFinished()) {
+    uiState.peekingBoard = false;
+    playRoundEndSound();
+  }
+  render();
+  maybeScheduleAITurn();
+}
+
+/**
+ * Run a UI action. `data` carries the control's dataset: suit, cardId and value.
+ */
+function handleAction(action, { suit, cardId, value } = {}) {
 
   // Close peek popover on unrelated interactions
   if (action !== 'toggle-peek' && uiState.peekSuit) {
@@ -343,34 +324,30 @@ function handleAction(action, target) {
 
     case 'draw-deck': {
       if (gameState.phase !== PHASES.DRAW || gameState.players[gameState.activePlayer].isAI) return;
-      gameState = drawFromDeck(gameState, uiState.sortBy);
-      uiState.justDrawnCardId = gameState.lastAction?.drawnCardId || null;
-      playDrawSound();
-      if (gameState.phase === PHASES.ROUND_OVER || gameState.phase === PHASES.MATCH_OVER) {
-        uiState.peekingBoard = false;
-        playRoundEndSound();
-      }
-      render();
-      maybeScheduleAITurn();
+      finishHumanDraw(drawFromDeck(gameState, uiState.sortBy));
       break;
     }
 
     case 'draw-discard': {
       if (gameState.phase !== PHASES.DRAW || gameState.players[gameState.activePlayer].isAI) return;
-      gameState = drawFromDiscard(gameState, suit, uiState.sortBy);
-      uiState.justDrawnCardId = gameState.lastAction?.drawnCardId || null;
-      playDrawSound();
-      if (gameState.phase === PHASES.ROUND_OVER || gameState.phase === PHASES.MATCH_OVER) {
-        uiState.peekingBoard = false;
-        playRoundEndSound();
-      }
-      render();
-      maybeScheduleAITurn();
+      finishHumanDraw(drawFromDiscard(gameState, suit, uiState.sortBy));
       break;
     }
 
     case 'toggle-peek': {
       uiState.peekSuit = uiState.peekSuit === suit ? null : suit;
+      render();
+      break;
+    }
+
+    case 'close-peek': {
+      // Already closed above
+      render();
+      break;
+    }
+
+    case 'clear-selection': {
+      uiState.selectedCardId = null;
       render();
       break;
     }
@@ -428,6 +405,7 @@ function handleAction(action, target) {
         uiState.cardTheme = value;
         applyCardTheme(uiState.cardTheme);
         persistPrefs();
+        offline.cacheArt();
         playSelectSound();
         render();
       }
@@ -573,61 +551,7 @@ appEl.addEventListener('input', (event) => {
   }
 });
 
-const LONG_PRESS_MS = 400;
-const LONG_PRESS_MOVE_PX = 10;
-const LONG_PRESS_CLICK_SUPPRESS_MS = 400;
-
-let activeLongPress = null;
-let longPressHeldPointerId = null;
-let suppressClickUntil = 0;
-
-function getTargetElement(target) {
-  if (target instanceof Element) return target;
-  return target?.parentElement || null;
-}
-
-function isSelectableTextTarget(target) {
-  const el = getTargetElement(target);
-  return Boolean(el && el.closest('input, textarea, .rules-list'));
-}
-
-function extractInspectableCard(target) {
-  const targetEl = getTargetElement(target);
-  if (!targetEl) return null;
-  if (targetEl.closest('.discard-count')) return null;
-  const el = targetEl.closest('[data-inspect-suit]');
-  if (!el) return null;
-  const suit = el.dataset.inspectSuit;
-  if (!suit) return null;
-  const type = el.dataset.inspectType === 'wager' ? 'wager' : 'number';
-  const value = Number(el.dataset.inspectValue) || 0;
-  const card = { suit, type, value };
-  if (el.dataset.inspectWagerIndex) {
-    card.wagerIndex = Number(el.dataset.inspectWagerIndex);
-  }
-  return card;
-}
-
-let activeTouchTap = null;
-
-function cancelLongPress() {
-  if (activeLongPress) {
-    clearTimeout(activeLongPress.timerId);
-    activeLongPress = null;
-  }
-}
-
-function findTouchById(touchList, id) {
-  for (let i = 0; i < touchList.length; i++) {
-    if (touchList[i].identifier === id) return touchList[i];
-  }
-  return null;
-}
-
-function dispatchTapTarget(target) {
-  const targetEl = getTargetElement(target);
-  if (!targetEl) return;
-
+function handleTap(targetEl) {
   // Click directly on dismissible modal backdrop
   if (targetEl.matches('[data-backdrop-dismiss="true"]')) {
     closeDismissibleModal();
@@ -642,277 +566,27 @@ function dispatchTapTarget(target) {
     }
     return;
   }
-  handleAction(actionTarget.dataset.action, actionTarget);
+  handleAction(actionTarget.dataset.action, actionTarget.dataset);
 }
 
-appEl.addEventListener('pointerdown', (event) => {
-  if (uiState.inspectedCard) return;
-  if (!event.isPrimary) {
-    cancelLongPress();
-    return;
-  }
-  if (event.pointerType === 'mouse' && event.button !== 0) return;
-
-  const card = extractInspectableCard(event.target);
-  if (!card) return;
-
-  cancelLongPress();
-  const pointerId = event.pointerId;
-  const timerId = setTimeout(() => {
-    if (!activeLongPress || activeLongPress.pointerId !== pointerId) return;
-    const inspected = activeLongPress.card;
-    activeLongPress = null;
-    longPressHeldPointerId = pointerId;
-    if (activeTouchTap) {
-      activeTouchTap.longPressed = true;
-    }
-    suppressClickUntil = performance.now() + LONG_PRESS_CLICK_SUPPRESS_MS;
-    openCardLightbox(inspected);
-  }, LONG_PRESS_MS);
-
-  activeLongPress = {
-    pointerId,
-    startX: event.clientX,
-    startY: event.clientY,
-    card,
-    timerId,
+function getKeyboardContext() {
+  const active = gameState.players[gameState.activePlayer];
+  return {
+    overlay: uiState.inspectedCard ? 'lightbox' : uiState.modal ? 'modal' : null,
+    peekOpen: Boolean(uiState.peekSuit),
+    player: gameState.awaitingPass || active.isAI ? null : active,
+    phase: gameState.phase,
+    selectedCardId: uiState.selectedCardId,
   };
-});
-
-window.addEventListener('pointermove', (event) => {
-  if (!activeLongPress || event.pointerId !== activeLongPress.pointerId) return;
-  const dist = Math.hypot(
-    event.clientX - activeLongPress.startX,
-    event.clientY - activeLongPress.startY
-  );
-  if (dist > LONG_PRESS_MOVE_PX) {
-    cancelLongPress();
-  }
-});
-
-function handlePointerEnd(event) {
-  if (activeLongPress && event.pointerId === activeLongPress.pointerId) {
-    cancelLongPress();
-  }
-  if (longPressHeldPointerId !== null && event.pointerId === longPressHeldPointerId) {
-    longPressHeldPointerId = null;
-    suppressClickUntil = performance.now() + LONG_PRESS_CLICK_SUPPRESS_MS;
-  }
 }
 
-window.addEventListener('pointerup', handlePointerEnd);
-window.addEventListener('pointercancel', handlePointerEnd);
-window.addEventListener('blur', () => {
-  cancelLongPress();
-  longPressHeldPointerId = null;
-  activeTouchTap = null;
+attachGestures({
+  root: appEl,
+  onTap: handleTap,
+  onLongPress: openCardLightbox,
+  isInspecting: () => Boolean(uiState.inspectedCard),
 });
+attachKeyboard({ getContext: getKeyboardContext, onAction: handleAction });
 
-// Prevent iOS Safari's native long-press text-selection callout ("Copy | Look Up | Translate")
-// on inspectable cards and the full-screen card viewer, while dispatching quick taps cleanly.
-appEl.addEventListener(
-  'touchstart',
-  (event) => {
-    if (event.touches.length !== 1) {
-      activeTouchTap = null;
-      return;
-    }
-    const shouldPreventNativeCallout =
-      Boolean(uiState.inspectedCard) || Boolean(extractInspectableCard(event.target));
-    if (!shouldPreventNativeCallout) {
-      activeTouchTap = null;
-      return;
-    }
-    if (event.cancelable) {
-      event.preventDefault();
-    }
-    const touch = event.touches[0];
-    activeTouchTap = {
-      id: touch.identifier,
-      startX: touch.clientX,
-      startY: touch.clientY,
-      target: event.target,
-      prevented: event.defaultPrevented,
-      longPressed: false,
-    };
-  },
-  { passive: false }
-);
-
-window.addEventListener(
-  'touchmove',
-  (event) => {
-    if (!activeTouchTap) return;
-    if (event.touches.length !== 1) {
-      activeTouchTap = null;
-      return;
-    }
-    const touch = findTouchById(event.touches, activeTouchTap.id);
-    if (!touch) return;
-    const dist = Math.hypot(
-      touch.clientX - activeTouchTap.startX,
-      touch.clientY - activeTouchTap.startY
-    );
-    if (dist > LONG_PRESS_MOVE_PX) {
-      activeTouchTap = null;
-    }
-  },
-  { passive: true }
-);
-
-window.addEventListener('touchend', (event) => {
-  if (!activeTouchTap) return;
-  const touch = findTouchById(event.changedTouches, activeTouchTap.id);
-  if (!touch) return;
-  const tap = activeTouchTap;
-  activeTouchTap = null;
-  cancelLongPress();
-  if (!tap.prevented || tap.longPressed) return;
-  const dist = Math.hypot(touch.clientX - tap.startX, touch.clientY - tap.startY);
-  if (dist <= LONG_PRESS_MOVE_PX) {
-    dispatchTapTarget(tap.target);
-  }
-});
-
-window.addEventListener('touchcancel', () => {
-  activeTouchTap = null;
-});
-
-document.addEventListener('selectstart', (event) => {
-  if (!isSelectableTextTarget(event.target)) {
-    event.preventDefault();
-  }
-});
-
-appEl.addEventListener('contextmenu', (event) => {
-  if (!isSelectableTextTarget(event.target)) {
-    event.preventDefault();
-  }
-});
-
-// Swallow the synthetic click produced right after releasing a long-press
-appEl.addEventListener(
-  'click',
-  (event) => {
-    if (longPressHeldPointerId !== null || performance.now() < suppressClickUntil) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (longPressHeldPointerId === null) {
-        suppressClickUntil = 0;
-      }
-    }
-  },
-  true
-);
-
-// Unified click handler
-appEl.addEventListener('click', (event) => {
-  const targetEl = getTargetElement(event.target);
-  if (targetEl?.closest('[data-action]')) {
-    event.stopPropagation();
-  }
-  dispatchTapTarget(event.target);
-});
-
-// Keyboard accessibility for non-button interactive board lanes
-appEl.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter' || event.key === ' ') {
-    if (event.target.closest('button')) return;
-    const actionTarget = event.target.closest('[role="button"][data-action]');
-    if (actionTarget) {
-      event.preventDefault();
-      handleAction(actionTarget.dataset.action, actionTarget);
-    }
-  }
-});
-
-document.addEventListener('keydown', (event) => {
-  if (event.target.matches('input, textarea')) return;
-  if (uiState.inspectedCard) {
-    if (event.key === 'Escape') {
-      closeCardLightbox();
-    }
-    return;
-  }
-  if (uiState.modal) {
-    if (event.key === 'Escape') {
-      closeDismissibleModal();
-    }
-    return;
-  }
-  if (event.key === 'Escape' && uiState.peekSuit) {
-    uiState.peekSuit = null;
-    render();
-    return;
-  }
-  if (gameState.awaitingPass || gameState.players[gameState.activePlayer].isAI) return;
-
-  const { bottomIdx } = getPerspective(gameState);
-  const player = gameState.players[bottomIdx];
-
-  if (gameState.phase === PHASES.PLAY) {
-    if (event.key >= '1' && event.key <= '8') {
-      const idx = Number(event.key) - 1;
-      if (player.hand[idx]) {
-        uiState.selectedCardId =
-          uiState.selectedCardId === player.hand[idx].id ? null : player.hand[idx].id;
-        playSelectSound();
-        render();
-      }
-      return;
-    }
-
-    if (event.key === 'Escape' && uiState.selectedCardId) {
-      uiState.selectedCardId = null;
-      render();
-      return;
-    }
-
-    if (uiState.selectedCardId) {
-      const card = player.hand.find((c) => c.id === uiState.selectedCardId);
-      if (!card) return;
-      if (event.key.toLowerCase() === 'e' && canPlayToExpedition(card, player.expeditions[card.suit])) {
-        handleAction('play-expedition', { dataset: { suit: card.suit } });
-      } else if (event.key.toLowerCase() === 'd') {
-        handleAction('discard-selected', { dataset: { suit: card.suit } });
-      }
-    }
-  } else if (gameState.phase === PHASES.DRAW && event.key === ' ') {
-    event.preventDefault();
-    handleAction('draw-deck', { dataset: {} });
-  }
-});
-
-// Prevent browser page-level pinch-zoom (iOS Safari ignores CSS touch-action for multi-touch pinch)
-document.addEventListener(
-  'touchmove',
-  (event) => {
-    if (event.touches.length > 1) {
-      event.preventDefault();
-    }
-  },
-  { passive: false }
-);
-document.addEventListener('gesturestart', (event) => event.preventDefault());
-document.addEventListener('gesturechange', (event) => event.preventDefault());
-
-// Initial render
 render();
 maybeScheduleAITurn();
-
-if (import.meta.env?.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('./sw.js', { updateViaCache: 'none' })
-      .then((reg) => {
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') {
-            reg.update().catch(() => {});
-          }
-        });
-      })
-      .catch(() => {
-        /* ignore SW registration errors */
-      });
-  });
-}

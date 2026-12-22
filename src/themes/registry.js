@@ -1,4 +1,5 @@
 import { SUIT_IDS, MIN_CARD_VALUE, MAX_CARD_VALUE, getSuitBreed } from '../game/constants.js';
+import { createDeck } from '../game/engine.js';
 
 export const DEFAULT_CARD_THEME_ID = 'minimal';
 
@@ -198,6 +199,20 @@ export function resolveCardBack(theme) {
     kind: 'image',
     url: resolveRuntimeAssetUrl(`${theme.assetBase}/${theme.cardBack}`),
   };
+}
+
+/**
+ * List every image a theme can show, for offline caching.
+ */
+export function getThemeAssetUrls(theme) {
+  const urls = new Set();
+  for (const card of createDeck()) {
+    const art = resolveCardArt(theme, card);
+    if (art?.kind === 'image') urls.add(art.url);
+  }
+  const back = resolveCardBack(theme);
+  if (back) urls.add(back.url);
+  return [...urls];
 }
 
 /**

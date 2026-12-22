@@ -1,0 +1,129 @@
+import {
+  test,
+  expect,
+  startPassAndPlay,
+  startSolo,
+  nearRoundEnd,
+  readSave,
+  writeSave,
+} from './helpers.js';
+
+test('reloading before Start still shows setup', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#modal-setup')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#modal-setup')).toBeVisible();
+});
+
+test('a started match survives a reload', async ({ page }) => {
+  await startPassAndPlay(page);
+  const before = await readSave(page);
+  await page.reload();
+  await expect(page.locator('#modal-setup')).toHaveCount(0);
+  expect(await readSave(page)).toEqual(before);
+});
+
+test('a damaged save falls back to setup', async ({ page }) => {
+  await page.goto('/');
+  await writeSave(page, { players: [{}, {}], discards: {} });
+  await expect(page.locator('#modal-setup')).toBeVisible();
+  await page.locator('#btn-start-match').click();
+  await expect(page.locator('button.hand-card')).toHaveCount(8);
+});
+
+test('typed player names survive other setup changes', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#opt-mode-pnp').click();
+  await page.locator('#input-p1-name').fill('Miso');
+  await page.locator('[data-action="setup-rounds"][data-value="1"]').click();
+  await expect(page.locator('#input-p1-name')).toHaveValue('Miso');
+  await page.locator('#btn-start-match').click();
+  await expect(page.locator('#pass-title')).toHaveText('Pass to Miso');
+});
+
+test('a round ends in the summary and the next one deals', async ({ page }) => {
+  await startPassAndPlay(page);
+  await writeSave(page, nearRoundEnd(await readSave(page)));
+  await page.locator('button.hand-card').first().click();
+  await page.locator('#btn-quick-discard').click();
+  await page.locator('#btn-draw-deck').click();
+  await expect(page.locator('#modal-summary')).toBeVisible();
+
+  await page.locator('#btn-next-round').click();
+  await page.locator('#btn-reveal-hand').click();
+  await expect(page.locator('#round-indicator')).toHaveText('R2/3');
+  await expect(page.locator('#deck-count')).toHaveText('44');
+});
+
+for (const colorScheme of ['light', 'dark']) {
+  test(`suit names are readable in the ${colorScheme} score table`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await startPassAndPlay(page);
+    await writeSave(page, nearRoundEnd(await readSave(page)));
+    await page.keyboard.press('1');
+    await page.keyboard.press('d');
+    await page.keyboard.press('Space');
+
+    const ratios = await page.locator('.suit-cell').evaluateAll((cells) => {
+      const luminance = (color) => {
+        const [r, g, b] = color
+          .match(/[\d.]+/g)
+          .slice(0, 3)
+          .map((c) => c / 255)
+          .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      return cells.map((cell) => {
+        const card = cell.closest('.modal-card');
+        const pair = [getComputedStyle(cell).color, getComputedStyle(card).backgroundColor];
+        const [dark, light] = pair.map(luminance).sort((a, b) => a - b);
+        return (light + 0.05) / (dark + 0.05);
+      });
+    });
+    expect(ratios).toHaveLength(5);
+    for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+test('the drawn card animates once, not again during the AI turn', async ({ page }) => {
+  await startSolo(page);
+  await page.evaluate(() => {
+    window.popIns = 0;
+    document.addEventListener('animationstart', (event) => {
+      if (event.animationName === 'popIn') window.popIns += 1;
+    });
+  });
+  await page.keyboard.press('1');
+  await page.keyboard.press('d');
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await readSave(page)).turnNumber).toBe(3);
+  expect(await page.evaluate(() => window.popIns)).toBe(1);
+});
+
+test.describe('touch', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('a long press opens the card viewer and a tap closes it', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#btn-start-match').tap();
+    const card = page.locator('button.hand-card').first();
+    const box = await card.boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }];
+
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+    await expect(page.locator('#card-lightbox')).toBeVisible();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.locator('#card-lightbox')).toBeVisible();
+
+    await page.touchscreen.tap(195, 750);
+    await expect(page.locator('#card-lightbox')).toHaveCount(0);
+
+    // Clicks are ignored for a moment after a long press is released.
+    await page.waitForTimeout(450);
+    await card.tap();
+    await expect(card).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#btn-quick-play').tap();
+    await expect(page.locator('#btn-draw-deck')).toBeEnabled();
+  });
+});

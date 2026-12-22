@@ -173,6 +173,11 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
+/* Dialogs take focus themselves so Tab starts inside them; only their controls show a ring. */
+[role='dialog']:focus {
+  outline: none;
+}
+
 .val--pos {
   color: var(--positive);
 }
@@ -1143,6 +1148,7 @@ input:focus-visible {
   align-items: center;
   gap: 6px;
   font-weight: 600;
+  color: var(--lane-dark);
 }
 
 .formula-note {

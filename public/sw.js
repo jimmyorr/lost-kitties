@@ -81,6 +81,42 @@ async function precacheAppShell() {
   }
 }
 
+const ART_BATCH_SIZE = 6;
+
+/** Download theme art that is not cached yet, a few files at a time. */
+async function cacheArt(urls) {
+  const artRoot = new URL('./themes/', SCOPE_URL).href;
+  const wanted = urls
+    .map((url) => new URL(url, SCOPE_URL).href)
+    .filter((href) => href.startsWith(artRoot));
+  const cache = await caches.open(CACHE_NAME);
+
+  for (let i = 0; i < wanted.length; i += ART_BATCH_SIZE) {
+    await Promise.all(
+      wanted.slice(i, i + ART_BATCH_SIZE).map(async (url) => {
+        if (await cache.match(url, { ignoreVary: true })) return;
+        try {
+          const res = await fetch(url);
+          if (res.ok && res.type === 'basic') await cache.put(url, res);
+        } catch {
+          /* offline: retried the next time the app opens */
+        }
+      })
+    );
+  }
+}
+
+// One at a time, so repeated requests find the art already cached.
+let artQueue = Promise.resolve();
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'cache-art' && Array.isArray(event.data.urls)) {
+    const { urls } = event.data;
+    artQueue = artQueue.then(() => cacheArt(urls)).catch(() => {});
+    event.waitUntil(artQueue);
+  }
+});
+
 self.addEventListener('install', (event) => {
   event.waitUntil(precacheAppShell().then(() => self.skipWaiting()));
 });

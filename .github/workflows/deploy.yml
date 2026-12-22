@@ -37,6 +37,11 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
+      - name: Run browser tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3

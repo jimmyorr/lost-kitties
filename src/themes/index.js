@@ -8,6 +8,7 @@ import {
   resolveRuntimeAssetUrl,
   resolveCardArt,
   resolveCardBack,
+  getThemeAssetUrls,
   getThemeCoverage,
 } from './registry.js';
 import { minimalTheme } from './definitions/minimal.js';
@@ -66,5 +67,6 @@ export {
   resolveRuntimeAssetUrl,
   resolveCardArt,
   resolveCardBack,
+  getThemeAssetUrls,
   getThemeCoverage,
 };
