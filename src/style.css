@@ -901,7 +901,7 @@ input:focus-visible {
   border-style: dashed;
 }
 
-.hand-card:hover:not(:disabled):not(.hand-card--hidden) {
+.hand-card:hover:not(:disabled):not(.hand-card--disabled):not(.hand-card--hidden) {
   transform: translateY(-4px);
 }
 
@@ -920,7 +920,8 @@ input:focus-visible {
   animation: popIn 0.2s ease-out;
 }
 
-.hand-card:disabled {
+.hand-card:disabled,
+.hand-card--disabled {
   cursor: default;
   opacity: 0.72;
 }
@@ -1474,7 +1475,7 @@ input:focus-visible {
     gap: 3px;
   }
 
-  .hand-card:hover:not(:disabled):not(.hand-card--hidden) {
+  .hand-card:hover:not(:disabled):not(.hand-card--disabled):not(.hand-card--hidden) {
     transform: none;
   }
 
@@ -1587,6 +1588,10 @@ input:focus-visible {
   height: 100%;
   object-fit: cover;
   display: block;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
 }
 
 .card-art--svg svg {
@@ -1743,7 +1748,8 @@ input:focus-visible {
 /* 1. Cozy Storybook Watercolor */
 [data-card-theme='watercolor'] .hand-card--illustrated,
 [data-card-theme='watercolor'] .discard-card--illustrated,
-[data-card-theme='watercolor'] .preview-card--illustrated {
+[data-card-theme='watercolor'] .preview-card--illustrated,
+[data-card-theme='watercolor'] .card-lightbox__card--illustrated {
   --card-paper: #fbf6eb;
   --card-font: Georgia, 'Times New Roman', serif;
   --card-rank-weight: 700;
@@ -1760,7 +1766,8 @@ input:focus-visible {
 /* 2. Mid-Century Modern Risograph */
 [data-card-theme='risograph'] .hand-card--illustrated,
 [data-card-theme='risograph'] .discard-card--illustrated,
-[data-card-theme='risograph'] .preview-card--illustrated {
+[data-card-theme='risograph'] .preview-card--illustrated,
+[data-card-theme='risograph'] .card-lightbox__card--illustrated {
   --card-paper: #faf4e8;
   --card-font: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
   --card-rank-weight: 800;
@@ -1777,7 +1784,8 @@ input:focus-visible {
 /* 3. Modernized Ukiyo-e Woodblock */
 [data-card-theme='ukiyoe'] .hand-card--illustrated,
 [data-card-theme='ukiyoe'] .discard-card--illustrated,
-[data-card-theme='ukiyoe'] .preview-card--illustrated {
+[data-card-theme='ukiyoe'] .preview-card--illustrated,
+[data-card-theme='ukiyoe'] .card-lightbox__card--illustrated {
   --card-paper: #f5eddc;
   --card-font: Georgia, 'Palatino Linotype', serif;
   --card-rank-weight: 700;
@@ -1798,7 +1806,8 @@ input:focus-visible {
 /* 4. Botanical Art Nouveau Tarot */
 [data-card-theme='tarot'] .hand-card--illustrated,
 [data-card-theme='tarot'] .discard-card--illustrated,
-[data-card-theme='tarot'] .preview-card--illustrated {
+[data-card-theme='tarot'] .preview-card--illustrated,
+[data-card-theme='tarot'] .card-lightbox__card--illustrated {
   --card-paper: #f6eedb;
   --card-font: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
   --card-rank-weight: 700;
@@ -1816,7 +1825,8 @@ input:focus-visible {
 }
 
 [data-card-theme='tarot'] .hand-card--illustrated .hand-card__index,
-[data-card-theme='tarot'] .preview-card--illustrated .preview-card__index {
+[data-card-theme='tarot'] .preview-card--illustrated .preview-card__index,
+[data-card-theme='tarot'] .card-lightbox__card--illustrated .card-lightbox__index {
   border: 1px solid color-mix(in srgb, var(--card-pip) 45%, rgba(173, 118, 30, 0.6));
   border-radius: 999px;
   padding: 3px 5px 4px;
@@ -1825,7 +1835,8 @@ input:focus-visible {
 /* 5. Tactile Paper-Cut Modern Indie */
 [data-card-theme='papercut'] .hand-card--illustrated,
 [data-card-theme='papercut'] .discard-card--illustrated,
-[data-card-theme='papercut'] .preview-card--illustrated {
+[data-card-theme='papercut'] .preview-card--illustrated,
+[data-card-theme='papercut'] .card-lightbox__card--illustrated {
   --card-paper: #fbf6ec;
   --card-font: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
   --card-rank-weight: 800;
@@ -2018,6 +2029,199 @@ input:focus-visible {
 
   .preview-card--illustrated .preview-card__rank {
     font-size: 0.82rem;
+  }
+}
+
+/* ==========================================================================
+   Full-Screen Card Art Lightbox (Long-Press Preview)
+   ========================================================================== */
+
+.card-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(10, 10, 14, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding:
+    calc(env(safe-area-inset-top) + 20px)
+    max(16px, env(safe-area-inset-right))
+    calc(env(safe-area-inset-bottom) + 20px)
+    max(16px, env(safe-area-inset-left));
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  animation: lightboxFadeIn 0.16s ease-out;
+}
+
+.card-lightbox__close {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 14px);
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 72;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(24, 24, 27, 0.72);
+  color: #f4f4f5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.14s ease, transform 0.14s ease;
+}
+
+.card-lightbox__close:hover {
+  background: rgba(39, 39, 42, 0.92);
+}
+
+.card-lightbox__close:active {
+  transform: scale(0.94);
+}
+
+.card-lightbox__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.card-lightbox__card {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  width: min(90vw, calc(82dvh * 2 / 3));
+  height: min(82dvh, calc(90vw * 3 / 2));
+  border-radius: 16px;
+  background: var(--surface);
+  border: 2.5px solid var(--lane-color);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  overflow: hidden;
+  animation: lightboxCardIn 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.card-lightbox__card--wager:not(.card-lightbox__card--illustrated) {
+  background: var(--lane-light);
+  border-style: dashed;
+}
+
+.card-lightbox__card--illustrated {
+  background: var(--card-paper, #fbf6ec);
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.card-lightbox__card .card-art {
+  border-radius: 13px;
+}
+
+.card-lightbox__card .card-frame {
+  inset: 8px;
+  border-radius: 10px;
+}
+
+[data-card-theme='papercut'] .card-lightbox__card .card-frame {
+  inset: 0;
+  border-radius: 13px;
+  box-shadow: inset 0 -12px 0 0 var(--card-pip);
+}
+
+.card-lightbox__index {
+  position: relative;
+  z-index: 2;
+  margin: 14px 0 0 14px;
+  padding: 6px 11px 8px;
+  border-radius: 10px;
+  background: var(--card-index-bg, rgba(251, 246, 236, 0.88));
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  line-height: 1;
+}
+
+[data-card-theme='tarot'] .card-lightbox__card--illustrated .card-lightbox__index {
+  padding: 8px 12px 10px;
+}
+
+.card-lightbox__rank {
+  font-size: clamp(3rem, 11vw, 5.2rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--lane-rank, var(--lane-color));
+}
+
+.card-lightbox__card .suit-icon {
+  width: clamp(28px, 7vw, 44px);
+  height: clamp(28px, 7vw, 44px);
+}
+
+.card-lightbox__suit {
+  font-size: clamp(1rem, 3.5vw, 1.35rem);
+  font-weight: 600;
+  color: var(--lane-dark);
+  letter-spacing: 0.02em;
+}
+
+.card-lightbox__card--illustrated .card-lightbox__rank {
+  font-family: var(--card-font, var(--font));
+  font-size: clamp(1.7rem, 5vw, 2.35rem);
+  font-weight: var(--card-rank-weight, 700);
+  color: var(--card-ink);
+}
+
+.card-lightbox__card--illustrated .suit-icon {
+  width: clamp(16px, 3.6vw, 22px);
+  height: clamp(16px, 3.6vw, 22px);
+  color: var(--card-pip);
+}
+
+.card-lightbox__caption {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: rgba(244, 244, 245, 0.9);
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+
+@keyframes lightboxFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lightboxCardIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-lightbox,
+  .card-lightbox__card {
+    animation: none;
   }
 }
 

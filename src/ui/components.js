@@ -28,6 +28,19 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function cardInspectAttrs(card) {
+  if (!card || !card.suit) return '';
+  const attrs = [
+    `data-inspect-suit="${escapeHtml(card.suit)}"`,
+    `data-inspect-type="${escapeHtml(card.type === 'wager' ? 'wager' : 'number')}"`,
+    `data-inspect-value="${Number(card.value) || 0}"`,
+  ];
+  if (card.wagerIndex) {
+    attrs.push(`data-inspect-wager-index="${Number(card.wagerIndex)}"`);
+  }
+  return attrs.join(' ');
+}
+
 function renderCardArtLayer(art, { fullFrame = false } = {}) {
   if (!art) return '';
   if (art.kind === 'svg') {
@@ -45,6 +58,7 @@ function renderCardArtLayer(art, { fullFrame = false } = {}) {
         class="card-art__img"
         src="${escapeHtml(art.url)}"
         alt=""
+        draggable="false"
         style="${posStyle}"
       />
     </span>
@@ -157,6 +171,7 @@ export function renderApp(state, ui) {
     ${ui.modal === 'rules' ? renderRulesModal() : ''}
     ${state.awaitingPass && !ui.modal ? renderPassCurtain(state) : ''}
     ${showSummary ? renderRoundSummaryModal(state) : ''}
+    ${ui.inspectedCard ? renderCardLightbox(ui.inspectedCard, cardTheme) : ''}
   `;
 }
 
@@ -288,7 +303,7 @@ function renderExpeditionColumn({
 function renderExpeditionChip(card, isRecent) {
   const rankText = card.type === 'wager' ? '×' : String(card.value);
   return `
-    <div class="exp-chip ${card.type === 'wager' ? 'exp-chip--wager' : ''} ${isRecent ? 'exp-chip--recent' : ''}">
+    <div class="exp-chip ${card.type === 'wager' ? 'exp-chip--wager' : ''} ${isRecent ? 'exp-chip--recent' : ''}" ${cardInspectAttrs(card)}>
       <span>${rankText}</span>
     </div>
   `;
@@ -343,7 +358,7 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
 
       ${
         topCard
-          ? `<div class="discard-card ${topCardArt ? 'discard-card--illustrated' : ''} ${topCard.type === 'wager' ? 'discard-card--wager' : ''} ${isRecentDiscard ? 'discard-card--recent' : ''}">
+          ? `<div class="discard-card ${topCardArt ? 'discard-card--illustrated' : ''} ${topCard.type === 'wager' ? 'discard-card--wager' : ''} ${isRecentDiscard ? 'discard-card--recent' : ''}" ${cardInspectAttrs(topCard)}>
               ${
                 pile.length > 1
                   ? `<button class="discard-count" type="button" data-action="toggle-peek" data-suit="${suitId}" aria-label="View ${pile.length} discarded ${suit.shortName} cards">${pile.length}</button>`
@@ -550,6 +565,7 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand
               art ? 'hand-card--illustrated' : '',
               isSelected ? 'hand-card--selected' : '',
               !playableToExp && canSelect ? 'hand-card--blocked' : '',
+              !canSelect ? 'hand-card--disabled' : '',
               justDrawn ? 'hand-card--just-drawn' : '',
             ]
               .filter(Boolean)
@@ -562,7 +578,8 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand
                 type="button"
                 data-action="select-card"
                 data-card-id="${card.id}"
-                ${canSelect ? '' : 'disabled'}
+                ${cardInspectAttrs(card)}
+                ${canSelect ? '' : 'aria-disabled="true"'}
                 aria-pressed="${Boolean(isSelected)}"
                 aria-label="${suit.name} ${card.type === 'wager' ? 'wager' : card.value}"
               >
@@ -707,7 +724,7 @@ function renderPreviewCard(card, cardTheme) {
     .join(' ');
 
   return `
-    <div class="${classes}" aria-label="${suit.name} ${suit.breedName} ${card.type === 'wager' ? 'wager' : card.value} preview">
+    <div class="${classes}" ${cardInspectAttrs(card)} aria-label="${suit.name} ${suit.breedName} ${card.type === 'wager' ? 'wager' : card.value} preview">
       ${
         art
           ? `${renderCardArtLayer(art)}
@@ -983,6 +1000,68 @@ function renderRulesModal() {
         <div class="modal-footer">
           <button class="btn btn--primary" type="button" data-action="close-modal">Done</button>
         </div>
+      </div>
+    </div>
+  `;
+}
+
+export function renderCardLightbox(card, cardTheme) {
+  const suit = card ? SUITS[card.suit] : null;
+  if (!suit) return '';
+
+  const isWager = card.type === 'wager';
+  const rankText = isWager ? '×' : String(card.value);
+  const rankLabel = isWager ? 'Wager' : String(card.value);
+  const art = resolveCardArt(cardTheme, card, suit);
+  const classes = [
+    'card-lightbox__card',
+    `suit--${card.suit}`,
+    isWager ? 'card-lightbox__card--wager' : '',
+    art ? 'card-lightbox__card--illustrated' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const titleLabel = `${suit.name} ${rankLabel}`;
+  const caption = art ? `${titleLabel} · ${suit.breedName}` : titleLabel;
+
+  return `
+    <div
+      class="card-lightbox"
+      id="card-lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label="${escapeHtml(titleLabel)} card art"
+      data-action="close-card-lightbox"
+    >
+      <button
+        class="card-lightbox__close"
+        id="btn-close-card-lightbox"
+        type="button"
+        data-action="close-card-lightbox"
+        aria-label="Close card preview"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+
+      <div class="card-lightbox__stage">
+        <div class="${classes}">
+          ${
+            art
+              ? `${renderCardArtLayer(art, { fullFrame: true })}
+                 <span class="card-lightbox__index">
+                   <span class="card-lightbox__rank">${rankText}</span>
+                   ${getSuitIconSvg(card.suit)}
+                 </span>`
+              : `<span class="card-lightbox__rank">${rankText}</span>
+                 ${getSuitIconSvg(card.suit)}
+                 <span class="card-lightbox__suit">${suit.name}</span>`
+          }
+        </div>
+        <div class="card-lightbox__caption">${escapeHtml(caption)}</div>
       </div>
     </div>
   `;

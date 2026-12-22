@@ -124,6 +124,7 @@ let gameState = saved || createMatch({
 const uiState = {
   selectedCardId: null,
   justDrawnCardId: null,
+  inspectedCard: null,
   peekSuit: null,
   theme: initialTheme,
   cardTheme: initialCardTheme,
@@ -170,10 +171,14 @@ function render() {
   saveState(gameState);
 }
 
+function isOverlayBlockingAI() {
+  return Boolean(uiState.modal || uiState.inspectedCard);
+}
+
 function scheduleAIDraw(delay = 620) {
   const t2 = setTimeout(() => {
     if (
-      uiState.modal ||
+      isOverlayBlockingAI() ||
       gameState.phase !== PHASES.DRAW ||
       !gameState.players[gameState.activePlayer].isAI
     ) {
@@ -202,7 +207,7 @@ function scheduleAIDraw(delay = 620) {
 }
 
 function maybeScheduleAITurn() {
-  if (uiState.modal) return;
+  if (isOverlayBlockingAI()) return;
   if (gameState.phase !== PHASES.PLAY && gameState.phase !== PHASES.DRAW) return;
   const active = gameState.players[gameState.activePlayer];
   if (!active || !active.isAI) return;
@@ -222,7 +227,7 @@ function maybeScheduleAITurn() {
 
   const t1 = setTimeout(() => {
     if (
-      uiState.modal ||
+      isOverlayBlockingAI() ||
       gameState.phase !== PHASES.PLAY ||
       !gameState.players[gameState.activePlayer].isAI
     ) {
@@ -245,6 +250,27 @@ function maybeScheduleAITurn() {
   }, playDelay);
 
   aiTimerIds.push(t1);
+}
+
+function openCardLightbox(card) {
+  if (!card || !card.suit) return;
+  clearAITimers();
+  uiState.justDrawnCardId = null;
+  uiState.inspectedCard = card;
+  try {
+    navigator.vibrate?.(12);
+  } catch {
+    /* ignore vibration errors */
+  }
+  playSelectSound();
+  render();
+}
+
+function closeCardLightbox() {
+  if (!uiState.inspectedCard) return;
+  uiState.inspectedCard = null;
+  render();
+  maybeScheduleAITurn();
 }
 
 function closeDismissibleModal() {
@@ -271,7 +297,14 @@ function handleAction(action, target) {
 
   switch (action) {
     case 'select-card': {
-      if (gameState.phase !== PHASES.PLAY || gameState.players[gameState.activePlayer].isAI) return;
+      if (
+        gameState.phase !== PHASES.PLAY ||
+        gameState.players[gameState.activePlayer].isAI ||
+        gameState.awaitingPass ||
+        !uiState.hasStartedGame
+      ) {
+        return;
+      }
       uiState.selectedCardId = uiState.selectedCardId === cardId ? null : cardId;
       uiState.justDrawnCardId = null;
       playSelectSound();
@@ -434,6 +467,11 @@ function handleAction(action, target) {
       break;
     }
 
+    case 'close-card-lightbox': {
+      closeCardLightbox();
+      break;
+    }
+
     case 'peek-board': {
       uiState.peekingBoard = true;
       render();
@@ -534,6 +572,117 @@ appEl.addEventListener('input', (event) => {
   }
 });
 
+const LONG_PRESS_MS = 400;
+const LONG_PRESS_MOVE_PX = 10;
+const LONG_PRESS_CLICK_SUPPRESS_MS = 400;
+
+let activeLongPress = null;
+let longPressHeldPointerId = null;
+let suppressClickUntil = 0;
+
+function extractInspectableCard(target) {
+  if (!(target instanceof Element)) return null;
+  if (target.closest('.discard-count')) return null;
+  const el = target.closest('[data-inspect-suit]');
+  if (!el) return null;
+  const suit = el.dataset.inspectSuit;
+  if (!suit) return null;
+  const type = el.dataset.inspectType === 'wager' ? 'wager' : 'number';
+  const value = Number(el.dataset.inspectValue) || 0;
+  const card = { suit, type, value };
+  if (el.dataset.inspectWagerIndex) {
+    card.wagerIndex = Number(el.dataset.inspectWagerIndex);
+  }
+  return card;
+}
+
+function cancelLongPress() {
+  if (activeLongPress) {
+    clearTimeout(activeLongPress.timerId);
+    activeLongPress = null;
+  }
+}
+
+appEl.addEventListener('pointerdown', (event) => {
+  if (uiState.inspectedCard) return;
+  if (!event.isPrimary) {
+    cancelLongPress();
+    return;
+  }
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+  const card = extractInspectableCard(event.target);
+  if (!card) return;
+
+  cancelLongPress();
+  const pointerId = event.pointerId;
+  const timerId = setTimeout(() => {
+    if (!activeLongPress || activeLongPress.pointerId !== pointerId) return;
+    const inspected = activeLongPress.card;
+    activeLongPress = null;
+    longPressHeldPointerId = pointerId;
+    suppressClickUntil = performance.now() + LONG_PRESS_CLICK_SUPPRESS_MS;
+    openCardLightbox(inspected);
+  }, LONG_PRESS_MS);
+
+  activeLongPress = {
+    pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    card,
+    timerId,
+  };
+});
+
+window.addEventListener('pointermove', (event) => {
+  if (!activeLongPress || event.pointerId !== activeLongPress.pointerId) return;
+  const dist = Math.hypot(
+    event.clientX - activeLongPress.startX,
+    event.clientY - activeLongPress.startY
+  );
+  if (dist > LONG_PRESS_MOVE_PX) {
+    cancelLongPress();
+  }
+});
+
+function handlePointerEnd(event) {
+  if (activeLongPress && event.pointerId === activeLongPress.pointerId) {
+    cancelLongPress();
+  }
+  if (longPressHeldPointerId !== null && event.pointerId === longPressHeldPointerId) {
+    longPressHeldPointerId = null;
+    suppressClickUntil = performance.now() + LONG_PRESS_CLICK_SUPPRESS_MS;
+  }
+}
+
+window.addEventListener('pointerup', handlePointerEnd);
+window.addEventListener('pointercancel', handlePointerEnd);
+window.addEventListener('blur', () => {
+  cancelLongPress();
+  longPressHeldPointerId = null;
+});
+
+appEl.addEventListener('contextmenu', (event) => {
+  if (uiState.inspectedCard || extractInspectableCard(event.target)) {
+    event.preventDefault();
+  }
+});
+
+// Swallow the synthetic click produced right after releasing a long-press
+appEl.addEventListener(
+  'click',
+  (event) => {
+    if (longPressHeldPointerId !== null || performance.now() < suppressClickUntil) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (longPressHeldPointerId === null) {
+        suppressClickUntil = 0;
+      }
+    }
+  },
+  true
+);
+
 // Unified click handler
 appEl.addEventListener('click', (event) => {
   // Click directly on dismissible modal backdrop
@@ -568,6 +717,12 @@ appEl.addEventListener('keydown', (event) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.target.matches('input, textarea')) return;
+  if (uiState.inspectedCard) {
+    if (event.key === 'Escape') {
+      closeCardLightbox();
+    }
+    return;
+  }
   if (uiState.modal) {
     if (event.key === 'Escape') {
       closeDismissibleModal();
