@@ -200,6 +200,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
+    if (url.pathname.includes('/gallery')) return;
     event.respondWith(networkFirstNavigation(request));
     return;
   }
