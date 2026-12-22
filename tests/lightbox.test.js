@@ -85,7 +85,13 @@ describe('Full-screen card art lightbox & inspectable cards', () => {
     assert.match(html, /class="hand-card[^"]*hand-card--disabled"[^>]*data-inspect-suit="/);
     assert.doesNotMatch(html, /class="hand-card[^"]*"[^>]*\sdisabled[\s>]/);
     assert.match(html, /class="discard-card[^"]*"[^>]*data-inspect-suit="orange"[^>]*data-inspect-value="5"/);
-    assert.match(html, /class="exp-chip[^"]*"[^>]*data-inspect-suit="calico"[^>]*data-inspect-type="wager"/);
+    assert.match(html, /class="lane-stack lane-stack--cards"/);
+    assert.match(html, /class="exp-card[^"]*"[^>]*data-inspect-suit="calico"[^>]*data-inspect-type="wager"/);
+
+    // Minimal theme retains expedition chips with inspect attributes
+    const minimalHtml = renderApp(state, makeUi({ cardTheme: 'minimal' }));
+    assert.doesNotMatch(minimalHtml, /lane-stack--cards/);
+    assert.match(minimalHtml, /class="exp-chip[^"]*"[^>]*data-inspect-suit="calico"[^>]*data-inspect-type="wager"/);
 
     // Hidden hand during pass-and-play curtain must not expose card inspect attributes
     const hiddenHtml = renderApp({ ...state, awaitingPass: true }, makeUi());

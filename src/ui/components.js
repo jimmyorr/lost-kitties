@@ -127,6 +127,7 @@ export function renderApp(state, ui) {
               selectedCard: null,
               isPlayPhase: false,
               lastBoardMove: state.lastBoardMove,
+              cardTheme,
             })
           ).join('')}
           ${renderSidePanel(topPlayer, topRoundScore.total, true, ui)}
@@ -156,6 +157,7 @@ export function renderApp(state, ui) {
               selectedCard,
               isPlayPhase: isHumanTurn && state.phase === PHASES.PLAY,
               lastBoardMove: state.lastBoardMove,
+              cardTheme,
             })
           ).join('')}
           ${renderSidePanel(bottomPlayer, bottomRoundScore.total, false, ui)}
@@ -238,6 +240,7 @@ function renderExpeditionColumn({
   selectedCard,
   isPlayPhase,
   lastBoardMove,
+  cardTheme,
 }) {
   const suit = SUITS[suitId];
   const isMatchingSelected = !isOpponent && isPlayPhase && selectedCard && selectedCard.suit === suitId;
@@ -278,6 +281,16 @@ function renderExpeditionColumn({
       ? lastBoardMove.cardId
       : null;
 
+  const cardArts =
+    cards.length > 0 && cardTheme && cardTheme.artStyle !== 'minimal'
+      ? cards.map((card) => resolveCardArt(cardTheme, card, suit))
+      : null;
+  const useStackedCards = Boolean(cardArts && cardArts.every(Boolean));
+  const stackClass = useStackedCards ? 'lane-stack lane-stack--cards' : 'lane-stack';
+  const stackStyle = useStackedCards
+    ? ` style="--stack-gaps: ${Math.max(1, cards.length - 1)};"`
+    : '';
+
   return `
     <div class="${classes}" id="${isOpponent ? 'opp' : 'player'}-exp-${suitId}" ${interactiveAttrs}>
       <div class="lane-header" title="${escapeHtml(suit.name)}">
@@ -289,13 +302,42 @@ function renderExpeditionColumn({
         <span class="${scoreClass}" title="${score.started ? `${score.count} cards, sum ${score.cardSum}, ×${score.multiplier}${score.bonus ? ', +20 bonus' : ''}` : 'Not started'}">${scoreHtml}</span>
       </div>
 
-      <div class="lane-stack">
+      <div class="${stackClass}"${stackStyle}>
         ${
           cards.length === 0
             ? `<div class="lane-empty">${canPlayHere ? 'Play' : ''}</div>`
-            : cards.map((card) => renderExpeditionChip(card, card.id === recentCardId)).join('')
+            : useStackedCards
+              ? cards
+                  .map((card, idx) =>
+                    renderExpeditionCard(card, cardArts[idx], card.id === recentCardId)
+                  )
+                  .join('')
+              : cards.map((card) => renderExpeditionChip(card, card.id === recentCardId)).join('')
         }
       </div>
+    </div>
+  `;
+}
+
+function renderExpeditionCard(card, art, isRecent) {
+  const rankText = card.type === 'wager' ? '×' : String(card.value);
+  const classes = [
+    'exp-card',
+    'exp-card--illustrated',
+    `suit--${card.suit}`,
+    card.type === 'wager' ? 'exp-card--wager' : '',
+    isRecent ? 'exp-card--recent' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return `
+    <div class="${classes}" ${cardInspectAttrs(card)}>
+      ${renderCardArtLayer(art)}
+      <span class="exp-card__badge">
+        <span class="exp-card__val">${rankText}</span>
+        ${getSuitIconSvg(card.suit)}
+      </span>
     </div>
   `;
 }

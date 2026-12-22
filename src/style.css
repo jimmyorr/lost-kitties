@@ -1658,6 +1658,7 @@ input:focus-visible {
 
 .hand-card--illustrated .card-art,
 .discard-card--illustrated .card-art,
+.exp-card--illustrated .card-art,
 .preview-card--illustrated .card-art {
   border-radius: 3px 3px 1px 1px;
 }
@@ -1749,6 +1750,91 @@ input:focus-visible {
   color: #ffffff;
 }
 
+/* Illustrated stacked expedition cards (overlapping vertical cascade) */
+.lane-stack--cards {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 2px 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  --exp-card-max: 108px;
+  --exp-step-ideal: 26px;
+  --exp-step-min: 18px;
+}
+
+.exp-card {
+  --exp-card-size: min(calc(100cqw - 4px), calc(100cqh - 4px), var(--exp-card-max, 108px));
+  --exp-step: max(
+    var(--exp-step-min, 18px),
+    min(
+      var(--exp-step-ideal, 26px),
+      calc((100cqh - 4px - var(--exp-card-size)) / var(--stack-gaps, 1))
+    )
+  );
+  position: relative;
+  isolation: isolate;
+  width: var(--exp-card-size);
+  height: var(--exp-card-size);
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: var(--card-paper, #fbf6ec);
+  border: 2px solid var(--card-border, var(--card-pip));
+  border-bottom-width: 4px;
+  box-shadow:
+    0 -2px 5px rgba(0, 0, 0, 0.16),
+    0 2px 4px rgba(0, 0, 0, 0.12);
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.exp-card + .exp-card {
+  margin-top: calc(var(--exp-step) - var(--exp-card-size));
+}
+
+.exp-card--recent {
+  box-shadow:
+    0 0 0 2px var(--card-border, var(--lane-color)),
+    0 -2px 6px rgba(0, 0, 0, 0.22);
+}
+
+.exp-card__badge {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  padding: 2px 6px 3px 5px;
+  border-radius: 2px 0 6px 0;
+  background: var(--card-badge, var(--card-pip));
+  box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.2);
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  line-height: 1;
+}
+
+.exp-card__val {
+  font-family: var(--card-font, var(--font));
+  font-size: 0.86rem;
+  font-weight: var(--card-rank-weight, 700);
+  color: #ffffff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
+  line-height: 1;
+}
+
+.exp-card--illustrated .suit-icon {
+  width: 10px;
+  height: 10px;
+  color: #ffffff;
+}
+
 /* Optional card back art */
 .deck-card--illustrated {
   position: relative;
@@ -1790,6 +1876,7 @@ input:focus-visible {
 /* 1. Cozy Storybook Watercolor */
 [data-card-theme='watercolor'] .hand-card--illustrated,
 [data-card-theme='watercolor'] .discard-card--illustrated,
+[data-card-theme='watercolor'] .exp-card--illustrated,
 [data-card-theme='watercolor'] .preview-card--illustrated,
 [data-card-theme='watercolor'] .card-lightbox__card--illustrated {
   --card-paper: #fbf6eb;
@@ -1808,6 +1895,7 @@ input:focus-visible {
 /* 2. Mid-Century Modern Risograph */
 [data-card-theme='risograph'] .hand-card--illustrated,
 [data-card-theme='risograph'] .discard-card--illustrated,
+[data-card-theme='risograph'] .exp-card--illustrated,
 [data-card-theme='risograph'] .preview-card--illustrated,
 [data-card-theme='risograph'] .card-lightbox__card--illustrated {
   --card-paper: #faf4e8;
@@ -1826,6 +1914,7 @@ input:focus-visible {
 /* 3. Modernized Ukiyo-e Woodblock */
 [data-card-theme='ukiyoe'] .hand-card--illustrated,
 [data-card-theme='ukiyoe'] .discard-card--illustrated,
+[data-card-theme='ukiyoe'] .exp-card--illustrated,
 [data-card-theme='ukiyoe'] .preview-card--illustrated,
 [data-card-theme='ukiyoe'] .card-lightbox__card--illustrated {
   --card-paper: #f5eddc;
@@ -1847,6 +1936,7 @@ input:focus-visible {
 /* 4. Botanical Art Nouveau Tarot */
 [data-card-theme='tarot'] .hand-card--illustrated,
 [data-card-theme='tarot'] .discard-card--illustrated,
+[data-card-theme='tarot'] .exp-card--illustrated,
 [data-card-theme='tarot'] .preview-card--illustrated,
 [data-card-theme='tarot'] .card-lightbox__card--illustrated {
   --card-paper: #f6eedb;
@@ -1874,6 +1964,7 @@ input:focus-visible {
 /* 5. Tactile Paper-Cut Modern Indie */
 [data-card-theme='papercut'] .hand-card--illustrated,
 [data-card-theme='papercut'] .discard-card--illustrated,
+[data-card-theme='papercut'] .exp-card--illustrated,
 [data-card-theme='papercut'] .preview-card--illustrated,
 [data-card-theme='papercut'] .card-lightbox__card--illustrated {
   --card-paper: #fbf6ec;
@@ -2066,6 +2157,32 @@ input:focus-visible {
   .discard-card--illustrated .suit-icon {
     width: 10px;
     height: 10px;
+  }
+
+  .lane-stack--cards {
+    --exp-card-max: 68px;
+    --exp-step-ideal: 21px;
+    --exp-step-min: 15px;
+  }
+
+  .exp-card {
+    border-width: 2px;
+    border-bottom-width: 3.5px;
+  }
+
+  .exp-card__badge {
+    padding: 1.5px 4px 2.5px 3.5px;
+    border-radius: 2px 0 5px 0;
+    gap: 2px;
+  }
+
+  .exp-card__val {
+    font-size: 0.74rem;
+  }
+
+  .exp-card--illustrated .suit-icon {
+    width: 9px;
+    height: 9px;
   }
 
   .theme-grid {
