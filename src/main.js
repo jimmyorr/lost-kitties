@@ -255,6 +255,7 @@ function maybeScheduleAITurn() {
 function openCardLightbox(card) {
   if (!card || !card.suit) return;
   clearAITimers();
+  window.getSelection?.()?.removeAllRanges?.();
   uiState.justDrawnCardId = null;
   uiState.inspectedCard = card;
   try {
@@ -580,10 +581,21 @@ let activeLongPress = null;
 let longPressHeldPointerId = null;
 let suppressClickUntil = 0;
 
+function getTargetElement(target) {
+  if (target instanceof Element) return target;
+  return target?.parentElement || null;
+}
+
+function isSelectableTextTarget(target) {
+  const el = getTargetElement(target);
+  return Boolean(el && el.closest('input, textarea, .rules-list'));
+}
+
 function extractInspectableCard(target) {
-  if (!(target instanceof Element)) return null;
-  if (target.closest('.discard-count')) return null;
-  const el = target.closest('[data-inspect-suit]');
+  const targetEl = getTargetElement(target);
+  if (!targetEl) return null;
+  if (targetEl.closest('.discard-count')) return null;
+  const el = targetEl.closest('[data-inspect-suit]');
   if (!el) return null;
   const suit = el.dataset.inspectSuit;
   if (!suit) return null;
@@ -596,11 +608,41 @@ function extractInspectableCard(target) {
   return card;
 }
 
+let activeTouchTap = null;
+
 function cancelLongPress() {
   if (activeLongPress) {
     clearTimeout(activeLongPress.timerId);
     activeLongPress = null;
   }
+}
+
+function findTouchById(touchList, id) {
+  for (let i = 0; i < touchList.length; i++) {
+    if (touchList[i].identifier === id) return touchList[i];
+  }
+  return null;
+}
+
+function dispatchTapTarget(target) {
+  const targetEl = getTargetElement(target);
+  if (!targetEl) return;
+
+  // Click directly on dismissible modal backdrop
+  if (targetEl.matches('[data-backdrop-dismiss="true"]')) {
+    closeDismissibleModal();
+    return;
+  }
+
+  const actionTarget = targetEl.closest('[data-action]');
+  if (!actionTarget) {
+    if (uiState.peekSuit) {
+      uiState.peekSuit = null;
+      render();
+    }
+    return;
+  }
+  handleAction(actionTarget.dataset.action, actionTarget);
 }
 
 appEl.addEventListener('pointerdown', (event) => {
@@ -621,6 +663,9 @@ appEl.addEventListener('pointerdown', (event) => {
     const inspected = activeLongPress.card;
     activeLongPress = null;
     longPressHeldPointerId = pointerId;
+    if (activeTouchTap) {
+      activeTouchTap.longPressed = true;
+    }
     suppressClickUntil = performance.now() + LONG_PRESS_CLICK_SUPPRESS_MS;
     openCardLightbox(inspected);
   }, LONG_PRESS_MS);
@@ -660,10 +705,87 @@ window.addEventListener('pointercancel', handlePointerEnd);
 window.addEventListener('blur', () => {
   cancelLongPress();
   longPressHeldPointerId = null;
+  activeTouchTap = null;
+});
+
+// Prevent iOS Safari's native long-press text-selection callout ("Copy | Look Up | Translate")
+// on inspectable cards and the full-screen card viewer, while dispatching quick taps cleanly.
+appEl.addEventListener(
+  'touchstart',
+  (event) => {
+    if (event.touches.length !== 1) {
+      activeTouchTap = null;
+      return;
+    }
+    const shouldPreventNativeCallout =
+      Boolean(uiState.inspectedCard) || Boolean(extractInspectableCard(event.target));
+    if (!shouldPreventNativeCallout) {
+      activeTouchTap = null;
+      return;
+    }
+    if (event.cancelable) {
+      event.preventDefault();
+    }
+    const touch = event.touches[0];
+    activeTouchTap = {
+      id: touch.identifier,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      target: event.target,
+      prevented: event.defaultPrevented,
+      longPressed: false,
+    };
+  },
+  { passive: false }
+);
+
+window.addEventListener(
+  'touchmove',
+  (event) => {
+    if (!activeTouchTap) return;
+    if (event.touches.length !== 1) {
+      activeTouchTap = null;
+      return;
+    }
+    const touch = findTouchById(event.touches, activeTouchTap.id);
+    if (!touch) return;
+    const dist = Math.hypot(
+      touch.clientX - activeTouchTap.startX,
+      touch.clientY - activeTouchTap.startY
+    );
+    if (dist > LONG_PRESS_MOVE_PX) {
+      activeTouchTap = null;
+    }
+  },
+  { passive: true }
+);
+
+window.addEventListener('touchend', (event) => {
+  if (!activeTouchTap) return;
+  const touch = findTouchById(event.changedTouches, activeTouchTap.id);
+  if (!touch) return;
+  const tap = activeTouchTap;
+  activeTouchTap = null;
+  cancelLongPress();
+  if (!tap.prevented || tap.longPressed) return;
+  const dist = Math.hypot(touch.clientX - tap.startX, touch.clientY - tap.startY);
+  if (dist <= LONG_PRESS_MOVE_PX) {
+    dispatchTapTarget(tap.target);
+  }
+});
+
+window.addEventListener('touchcancel', () => {
+  activeTouchTap = null;
+});
+
+document.addEventListener('selectstart', (event) => {
+  if (!isSelectableTextTarget(event.target)) {
+    event.preventDefault();
+  }
 });
 
 appEl.addEventListener('contextmenu', (event) => {
-  if (uiState.inspectedCard || extractInspectableCard(event.target)) {
+  if (!isSelectableTextTarget(event.target)) {
     event.preventDefault();
   }
 });
@@ -685,22 +807,11 @@ appEl.addEventListener(
 
 // Unified click handler
 appEl.addEventListener('click', (event) => {
-  // Click directly on dismissible modal backdrop
-  if (event.target.matches('[data-backdrop-dismiss="true"]')) {
-    closeDismissibleModal();
-    return;
+  const targetEl = getTargetElement(event.target);
+  if (targetEl?.closest('[data-action]')) {
+    event.stopPropagation();
   }
-
-  const actionTarget = event.target.closest('[data-action]');
-  if (!actionTarget) {
-    if (uiState.peekSuit) {
-      uiState.peekSuit = null;
-      render();
-    }
-    return;
-  }
-  event.stopPropagation();
-  handleAction(actionTarget.dataset.action, actionTarget);
+  dispatchTapTarget(event.target);
 });
 
 // Keyboard accessibility for non-button interactive board lanes

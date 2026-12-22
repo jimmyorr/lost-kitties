@@ -132,6 +132,9 @@ body {
   -webkit-tap-highlight-color: transparent;
   touch-action: none;
   overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   font-variant-numeric: tabular-nums;
 }
 
@@ -152,6 +155,9 @@ button,
 [role='button'] {
   -webkit-tap-highlight-color: transparent;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 button {
@@ -1084,6 +1090,7 @@ input:focus-visible {
   color: var(--ink);
   user-select: text;
   -webkit-user-select: text;
+  -webkit-touch-callout: default;
 }
 
 .modal-footer {
@@ -1151,6 +1158,7 @@ input:focus-visible {
   color: var(--ink-secondary);
   user-select: text;
   -webkit-user-select: text;
+  -webkit-touch-callout: default;
 }
 
 .rules-list p {
@@ -2234,6 +2242,14 @@ input:focus-visible {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   animation: lightboxFadeIn 0.16s ease-out;
+}
+
+[data-inspect-suit],
+[data-inspect-suit] *,
+.card-lightbox * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .card-lightbox__close {
