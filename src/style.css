@@ -1552,26 +1552,53 @@ input:focus-visible {
    Extensible Card Themes (Cards-only, Layered Art + Crisp HTML Overlays)
    ========================================================================== */
 
-/* High-contrast paper ink tokens for illustrated cards (consistent in light & dark modes) */
+/* High-contrast suit tokens for illustrated cards (consistent in light & dark modes) */
 .suit--orange {
   --card-ink: #92400e;
   --card-pip: #d97706;
+  --card-badge: #c96406;
+  --card-border: #d97706;
 }
 .suit--void {
   --card-ink: #1e293b;
   --card-pip: #334155;
+  --card-badge: #334155;
+  --card-border: #334155;
 }
 .suit--tuxedo {
   --card-ink: #881337;
   --card-pip: #be123c;
+  --card-badge: #be123c;
+  --card-border: #be123c;
 }
 .suit--calico {
   --card-ink: #065f46;
   --card-pip: #047857;
+  --card-badge: #047857;
+  --card-border: #047857;
 }
 .suit--ragdoll {
   --card-ink: #1e3a8a;
   --card-pip: #1d4ed8;
+  --card-badge: #1d4ed8;
+  --card-border: #1d4ed8;
+}
+
+:root.dark-mode .suit--orange {
+  --card-border: #f59e0b;
+}
+:root.dark-mode .suit--void {
+  --card-badge: #475569;
+  --card-border: #94a3b8;
+}
+:root.dark-mode .suit--tuxedo {
+  --card-border: #f43f5e;
+}
+:root.dark-mode .suit--calico {
+  --card-border: #10b981;
+}
+:root.dark-mode .suit--ragdoll {
+  --card-border: #60a5fa;
 }
 
 .card-art {
@@ -1579,7 +1606,7 @@ input:focus-visible {
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  border-radius: calc(var(--radius-sm) - 1.5px);
+  border-radius: calc(var(--radius-sm) - 2px);
   pointer-events: none;
 }
 
@@ -1612,9 +1639,11 @@ input:focus-visible {
 .hand-card--illustrated {
   padding: 0;
   background: var(--card-paper, #fbf6ec);
+  border: 2.5px solid var(--card-border, var(--card-pip));
+  border-bottom-width: 5px;
   align-items: flex-start;
   justify-content: flex-start;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
 }
 
 .hand-card--illustrated.hand-card--wager {
@@ -1624,46 +1653,55 @@ input:focus-visible {
 
 .hand-card--illustrated.hand-card--selected {
   background: var(--card-paper, #fbf6ec);
-  box-shadow: 0 0 0 2.5px var(--lane-color), 0 8px 18px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 0 0 2.5px var(--card-border, var(--lane-color)), 0 8px 18px rgba(0, 0, 0, 0.22);
+}
+
+.hand-card--illustrated .card-art,
+.discard-card--illustrated .card-art,
+.preview-card--illustrated .card-art {
+  border-radius: 3px 3px 1px 1px;
 }
 
 .hand-card__index {
   position: relative;
   z-index: 2;
-  margin: 5px 0 0 5px;
-  padding: 2px 5px 3px;
-  border-radius: 5px;
-  background: var(--card-index-bg, rgba(251, 246, 236, 0.86));
-  backdrop-filter: blur(2px);
+  margin: 0;
+  padding: 3px 6px 5px 5px;
+  min-width: 26px;
+  border-radius: 3px 0 8px 0;
+  background: var(--card-badge, var(--card-pip));
+  box-shadow: 1px 1px 4px rgba(0, 0, 0, 0.2);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 2.5px;
   line-height: 1;
 }
 
 .hand-card--illustrated .hand-card__rank {
   font-family: var(--card-font, var(--font));
-  font-size: 1.12rem;
+  font-size: 1.06rem;
   font-weight: var(--card-rank-weight, 700);
-  color: var(--card-ink);
+  color: #ffffff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
   line-height: 1;
 }
 
 .hand-card--illustrated .suit-icon {
-  width: 10px;
-  height: 10px;
-  color: var(--card-pip);
+  width: 12px;
+  height: 12px;
+  color: #ffffff;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.16));
 }
 
 .hand-card--illustrated .hand-card__key {
-  top: 5px;
-  right: 5px;
+  top: 4px;
+  right: 4px;
   left: auto;
   z-index: 2;
   padding: 1px 4px;
   border-radius: 4px;
-  background: rgba(251, 246, 236, 0.78);
+  background: rgba(251, 246, 236, 0.84);
   color: #57534e;
   font-size: 0.58rem;
   line-height: 1.2;
@@ -1672,6 +1710,8 @@ input:focus-visible {
 /* Illustrated discard pile top card (overflow visible so .discard-count never clips) */
 .discard-card--illustrated {
   background: var(--card-paper, #fbf6ec);
+  border: 2.5px solid var(--card-border, var(--card-pip));
+  border-bottom-width: 4px;
   padding: 0;
   align-items: flex-start;
   justify-content: flex-start;
@@ -1684,27 +1724,29 @@ input:focus-visible {
 .discard-card__badge {
   position: relative;
   z-index: 2;
-  margin: 3px 0 0 3px;
-  padding: 2px 4px;
-  border-radius: 4px;
-  background: var(--card-index-bg, rgba(251, 246, 236, 0.88));
+  margin: 0;
+  padding: 2px 5px 3px 4px;
+  border-radius: 3px 0 6px 0;
+  background: var(--card-badge, var(--card-pip));
+  box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.2);
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 2.5px;
   line-height: 1;
 }
 
 .discard-card--illustrated .discard-card__val {
   font-family: var(--card-font, var(--font));
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: var(--card-rank-weight, 700);
-  color: var(--card-ink);
+  color: #ffffff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
 }
 
 .discard-card--illustrated .suit-icon {
-  width: 9px;
-  height: 9px;
-  color: var(--card-pip);
+  width: 11px;
+  height: 11px;
+  color: #ffffff;
 }
 
 /* Optional card back art */
@@ -1754,12 +1796,12 @@ input:focus-visible {
   --card-font: Georgia, 'Times New Roman', serif;
   --card-rank-weight: 700;
   --card-index-bg: rgba(251, 246, 235, 0.82);
-  border-color: color-mix(in srgb, var(--card-pip) 72%, #8c6a43);
+  border-color: var(--card-border, var(--card-pip));
 }
 
 [data-card-theme='watercolor'] .card-frame {
   inset: 3px;
-  border: 1px solid color-mix(in srgb, var(--card-ink) 26%, transparent);
+  border: 1px solid color-mix(in srgb, var(--card-pip) 34%, transparent);
   border-radius: 4px;
 }
 
@@ -1772,12 +1814,12 @@ input:focus-visible {
   --card-font: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
   --card-rank-weight: 800;
   --card-index-bg: rgba(250, 244, 232, 0.9);
-  border-color: var(--card-ink);
+  border-color: var(--card-border, var(--card-pip));
 }
 
 [data-card-theme='risograph'] .card-frame {
   inset: 3px;
-  border: 1.5px solid color-mix(in srgb, var(--card-ink) 32%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--card-pip) 36%, transparent);
   border-radius: 3px;
 }
 
@@ -1790,13 +1832,12 @@ input:focus-visible {
   --card-font: Georgia, 'Palatino Linotype', serif;
   --card-rank-weight: 700;
   --card-index-bg: rgba(245, 237, 220, 0.84);
-  --card-ink: #29231d;
-  border-color: #44392e;
+  border-color: var(--card-border, var(--card-pip));
 }
 
 [data-card-theme='ukiyoe'] .card-frame {
   inset: 3px;
-  border: 1px solid rgba(41, 35, 29, 0.52);
+  border: 1px solid color-mix(in srgb, var(--card-pip) 48%, rgba(41, 35, 29, 0.35));
   box-shadow:
     inset 0 0 0 1.5px rgba(245, 237, 220, 0.8),
     inset 0 0 0 2.5px rgba(41, 35, 29, 0.24);
@@ -1812,7 +1853,7 @@ input:focus-visible {
   --card-font: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
   --card-rank-weight: 700;
   --card-index-bg: rgba(246, 238, 219, 0.9);
-  border-color: color-mix(in srgb, var(--card-pip) 58%, #9a6b24);
+  border-color: var(--card-border, var(--card-pip));
 }
 
 [data-card-theme='tarot'] .card-frame {
@@ -1824,12 +1865,10 @@ input:focus-visible {
   border-radius: 4px;
 }
 
-[data-card-theme='tarot'] .hand-card--illustrated .hand-card__index,
-[data-card-theme='tarot'] .preview-card--illustrated .preview-card__index,
 [data-card-theme='tarot'] .card-lightbox__card--illustrated .card-lightbox__index {
-  border: 1px solid color-mix(in srgb, var(--card-pip) 45%, rgba(173, 118, 30, 0.6));
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
   border-radius: 999px;
-  padding: 3px 5px 4px;
+  padding: 8px 12px 10px;
 }
 
 /* 5. Tactile Paper-Cut Modern Indie */
@@ -1841,11 +1880,11 @@ input:focus-visible {
   --card-font: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
   --card-rank-weight: 800;
   --card-index-bg: rgba(251, 246, 236, 0.86);
-  border-color: color-mix(in srgb, var(--card-pip) 82%, #78350f);
+  border-color: var(--card-border, var(--card-pip));
 }
 
 [data-card-theme='papercut'] .card-frame {
-  box-shadow: inset 0 -5px 0 0 var(--card-pip);
+  box-shadow: inset 0 -4px 0 0 var(--card-pip);
 }
 
 /* ==========================================================================
@@ -1952,6 +1991,8 @@ input:focus-visible {
 
 .preview-card--illustrated {
   background: var(--card-paper, #fbf6ec);
+  border: 2.5px solid var(--card-border, var(--card-pip));
+  border-bottom-width: 4px;
   align-items: flex-start;
   justify-content: flex-start;
 }
@@ -1959,10 +2000,12 @@ input:focus-visible {
 .preview-card__index {
   position: relative;
   z-index: 2;
-  margin: 4px 0 0 4px;
-  padding: 2px 4px 3px;
-  border-radius: 5px;
-  background: var(--card-index-bg, rgba(251, 246, 236, 0.86));
+  margin: 0;
+  padding: 2px 5px 4px 4px;
+  min-width: 22px;
+  border-radius: 3px 0 7px 0;
+  background: var(--card-badge, var(--card-pip));
+  box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.18);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -1972,28 +2015,33 @@ input:focus-visible {
 
 .preview-card--illustrated .preview-card__rank {
   font-family: var(--card-font, var(--font));
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: var(--card-rank-weight, 700);
-  color: var(--card-ink);
+  color: #ffffff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
 }
 
 .preview-card--illustrated .suit-icon {
-  width: 8px;
-  height: 8px;
-  color: var(--card-pip);
+  width: 10px;
+  height: 10px;
+  color: #ffffff;
 }
 
 /* Mobile responsiveness for illustrated card overlays & theme preview */
 @media (max-width: 759px) {
   .hand-card--illustrated {
     padding: 0;
+    border-width: 2.5px;
+    border-bottom-width: 4.5px;
   }
 
   .hand-card--illustrated .hand-card__index {
-    margin: 4px 0 0 4px;
-    padding: 2px 4px 3px;
+    margin: 0;
+    padding: 2px 5px 4px 4px;
+    min-width: 22px;
+    border-radius: 3px 0 7px 0;
     flex-direction: column;
-    gap: 1.5px;
+    gap: 2px;
   }
 
   .hand-card--illustrated .hand-card__rank {
@@ -2001,17 +2049,23 @@ input:focus-visible {
   }
 
   .hand-card--illustrated .suit-icon {
-    width: 8px;
-    height: 8px;
+    width: 11px;
+    height: 11px;
   }
 
   .discard-card--illustrated .discard-card__badge {
-    margin: 2px 0 0 2px;
-    padding: 1px 3px;
+    margin: 0;
+    padding: 1.5px 4px 2.5px 3px;
+    border-radius: 3px 0 5px 0;
   }
 
   .discard-card--illustrated .discard-card__val {
-    font-size: 0.8rem;
+    font-size: 0.78rem;
+  }
+
+  .discard-card--illustrated .suit-icon {
+    width: 10px;
+    height: 10px;
   }
 
   .theme-grid {
@@ -2023,12 +2077,18 @@ input:focus-visible {
   }
 
   .preview-card--illustrated .preview-card__index {
-    margin: 3px 0 0 3px;
-    padding: 1px 3px 2px;
+    margin: 0;
+    padding: 1.5px 4px 3px 3px;
+    min-width: 19px;
   }
 
   .preview-card--illustrated .preview-card__rank {
-    font-size: 0.82rem;
+    font-size: 0.8rem;
+  }
+
+  .preview-card--illustrated .suit-icon {
+    width: 9px;
+    height: 9px;
   }
 }
 
@@ -2119,6 +2179,7 @@ input:focus-visible {
 
 .card-lightbox__card--illustrated {
   background: var(--card-paper, #fbf6ec);
+  border: 3px solid var(--card-border, var(--card-pip));
   align-items: flex-start;
   justify-content: flex-start;
 }
@@ -2142,15 +2203,14 @@ input:focus-visible {
   position: relative;
   z-index: 2;
   margin: 14px 0 0 14px;
-  padding: 6px 11px 8px;
+  padding: 7px 12px 9px;
   border-radius: 10px;
-  background: var(--card-index-bg, rgba(251, 246, 236, 0.88));
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: var(--card-badge, var(--card-pip));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   line-height: 1;
 }
 
@@ -2181,13 +2241,14 @@ input:focus-visible {
   font-family: var(--card-font, var(--font));
   font-size: clamp(1.7rem, 5vw, 2.35rem);
   font-weight: var(--card-rank-weight, 700);
-  color: var(--card-ink);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 .card-lightbox__card--illustrated .suit-icon {
-  width: clamp(16px, 3.6vw, 22px);
-  height: clamp(16px, 3.6vw, 22px);
-  color: var(--card-pip);
+  width: clamp(18px, 4vw, 24px);
+  height: clamp(18px, 4vw, 24px);
+  color: #ffffff;
 }
 
 .card-lightbox__caption {
