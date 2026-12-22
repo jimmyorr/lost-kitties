@@ -17,8 +17,8 @@ test('the whole selected deck is available offline', async ({ page, context }) =
 
   await page.locator('#btn-settings').click();
   await page.locator('#opt-card-theme-watercolor').click();
-  // 5 breeds × 10 faces, plus the card back
-  await expect.poll(() => countCachedArt(page), { timeout: 15_000 }).toBe(51);
+  // 5 breeds × 10 faces, plus portrait and square card backs
+  await expect.poll(() => countCachedArt(page), { timeout: 15_000 }).toBe(52);
 
   await context.setOffline(true);
   await page.reload();
