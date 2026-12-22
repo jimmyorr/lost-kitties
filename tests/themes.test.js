@@ -80,6 +80,11 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
     assert.ok(back && back.kind === 'image');
     assert.ok(fs.existsSync(path.join(PUBLIC_DIR, back.url.replace(/^\.\//, ''))));
 
+    const squareBack = resolveCardBack(watercolor, { variant: 'square' });
+    assert.ok(squareBack && squareBack.kind === 'image');
+    assert.match(squareBack.url, /back-square\.webp$/);
+    assert.ok(fs.existsSync(path.join(PUBLIC_DIR, squareBack.url.replace(/^\.\//, ''))));
+
     const suits = ['orange', 'void', 'tuxedo', 'calico', 'ragdoll'];
     for (const suit of suits) {
       const wagerArt = resolveCardArt(watercolor, { id: `${suit}-w1`, suit, type: 'wager', value: 0, wagerIndex: 1 });

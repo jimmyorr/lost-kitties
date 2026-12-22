@@ -86,8 +86,8 @@ function getVisibleItems(model) {
     }
   }
 
-  if (model.cardBack && (state.suitFilter === 'all' || state.suitFilter === 'back')) {
-    items.push(model.cardBack);
+  if (model.cardBacks.length > 0 && (state.suitFilter === 'all' || state.suitFilter === 'back')) {
+    items.push(...model.cardBacks);
   }
 
   return items;
@@ -97,6 +97,7 @@ function renderCardVisual(item, viewMode) {
   const isRaw = viewMode === 'raw';
   const isPortrait = viewMode === 'portrait';
   const isBack = item.kind === 'back';
+  const isSquareBack = isBack && item.backVariant === 'square';
   const isIllustrated = item.hasArt;
   const isMissing = !isIllustrated && item.assetPath !== null;
 
@@ -106,7 +107,8 @@ function renderCardVisual(item, viewMode) {
     item.isWager ? 'gallery-card--wager' : '',
     isIllustrated ? 'gallery-card--illustrated' : '',
     isBack ? 'gallery-card--back' : '',
-    isPortrait ? 'gallery-card--portrait' : '',
+    isSquareBack ? 'gallery-card--back-square' : '',
+    isPortrait && !isSquareBack ? 'gallery-card--portrait' : '',
     isRaw ? 'gallery-card--raw' : '',
     isMissing ? 'gallery-card--missing' : '',
   ]
@@ -276,12 +278,13 @@ function renderLightbox(model = buildGalleryModel(state.themeId)) {
     navBtn.style.display = showNav ? '' : 'none';
   }
 
+  const isSquareBack = isBack && item.backVariant === 'square';
   const cardEl = lbEl.querySelector('[data-lb-card]');
   cardEl.className = [
     'lightbox__card',
     item.suitId ? `suit--${item.suitId}` : '',
     isIllustrated ? 'lightbox__card--illustrated' : '',
-    isSquare ? 'lightbox__card--square' : '',
+    isSquare || isSquareBack ? 'lightbox__card--square' : '',
     isRaw ? 'lightbox__card--raw' : '',
   ]
     .filter(Boolean)
@@ -331,7 +334,7 @@ function renderLightbox(model = buildGalleryModel(state.themeId)) {
   lbEl.querySelector('[data-lb-debug]').innerHTML = `
     ${item.assetPath ? `<code>${escapeHtml(item.assetPath)}</code>` : ''}
     ${!isBack && isIllustrated ? `<code>focal: ${escapeHtml(item.focalPoint)}</code>` : ''}
-    <code>${item.hasArt ? '400×600 (2:3)' : 'minimal fallback'}</code>
+    <code>${item.hasArt ? escapeHtml(item.dimensionsLabel || '400×600 (2:3)') : 'minimal fallback'}</code>
   `;
 
   preloadAdjacent(visibleItems, idx);
@@ -377,17 +380,17 @@ function renderPage() {
     .join('');
 
   const cardBackHtml =
-    model.cardBack && (state.suitFilter === 'all' || state.suitFilter === 'back')
+    model.cardBacks.length > 0 && (state.suitFilter === 'all' || state.suitFilter === 'back')
       ? `
         <section class="suit-section">
           <div class="suit-section__header">
             <h2 class="suit-section__title">
-              <span>Card Back</span>
+              <span>Card Backs</span>
             </h2>
-            <span class="suit-section__count">Deck &amp; hidden hand</span>
+            <span class="suit-section__count">Deck &amp; hidden hand (1:1) · Portrait (2:3)</span>
           </div>
           <div class="card-grid card-grid--back">
-            ${renderCardVisual(model.cardBack, 'portrait')}
+            ${model.cardBacks.map((back) => renderCardVisual(back, back.backVariant === 'square' ? 'square' : 'portrait')).join('')}
           </div>
         </section>
       `
@@ -396,7 +399,7 @@ function renderPage() {
   const coverageText =
     model.theme.artStyle === 'minimal'
       ? 'Procedural minimal typography'
-      : `${model.coverage.illustratedCount}/${model.coverage.totalSlots} card faces${model.cardBack ? ' + card back' : ''}`;
+      : `${model.coverage.illustratedCount}/${model.coverage.totalSlots} card faces${model.cardBacks.length > 0 ? ` + ${model.cardBacks.length === 2 ? 'card backs' : 'card back'}` : ''}`;
 
   pageRoot.innerHTML = `
     <div class="gallery-page" data-card-theme="${escapeHtml(model.theme.id)}">

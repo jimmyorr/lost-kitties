@@ -68,6 +68,7 @@ function normalizeThemeDefinition(raw) {
   const artFocalPoint = String(raw.artFocalPoint || '55% 74%');
   const focalPoints = raw.focalPoints && typeof raw.focalPoints === 'object' ? { ...raw.focalPoints } : {};
   const cardBack = raw.cardBack ? String(raw.cardBack).replace(/^\/+/, '') : null;
+  const cardBackSquare = raw.cardBackSquare ? String(raw.cardBackSquare).replace(/^\/+/, '') : null;
   const renderArt = typeof raw.renderArt === 'function' ? raw.renderArt : null;
 
   let availableArt = null;
@@ -93,6 +94,7 @@ function normalizeThemeDefinition(raw) {
     artFocalPoint,
     focalPoints,
     cardBack,
+    cardBackSquare,
     renderArt,
     availableArt,
     previewCards: Array.isArray(raw.previewCards) && raw.previewCards.length > 0
@@ -192,12 +194,15 @@ export function resolveCardArt(theme, card, suitMeta = null) {
 
 /**
  * Resolve optional custom card back art for deck / hidden hands.
+ * Pass `{ variant: 'square' }` to prefer `cardBackSquare` when provided.
  */
-export function resolveCardBack(theme) {
-  if (!theme || !theme.cardBack) return null;
+export function resolveCardBack(theme, { variant = 'portrait' } = {}) {
+  if (!theme) return null;
+  const file = variant === 'square' && theme.cardBackSquare ? theme.cardBackSquare : theme.cardBack;
+  if (!file) return null;
   return {
     kind: 'image',
-    url: resolveRuntimeAssetUrl(`${theme.assetBase}/${theme.cardBack}`),
+    url: resolveRuntimeAssetUrl(`${theme.assetBase}/${file}`),
   };
 }
 
@@ -212,6 +217,8 @@ export function getThemeAssetUrls(theme) {
   }
   const back = resolveCardBack(theme);
   if (back) urls.add(back.url);
+  const squareBack = resolveCardBack(theme, { variant: 'square' });
+  if (squareBack) urls.add(squareBack.url);
   return [...urls];
 }
 

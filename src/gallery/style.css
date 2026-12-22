@@ -493,6 +493,10 @@ a:focus-visible {
   border-color: var(--border-strong);
 }
 
+.gallery-card--back-square {
+  aspect-ratio: 1 / 1;
+}
+
 .gallery-card--wager:not(.gallery-card--illustrated) {
   background: var(--lane-light);
   border-style: dashed;

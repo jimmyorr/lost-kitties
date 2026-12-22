@@ -16,6 +16,9 @@ describe('Card Art Gallery data model', () => {
     assert.equal(illustratedCards, 50);
     assert.ok(model.cardBack && model.cardBack.hasArt);
     assert.equal(model.cardBack.assetPath, 'themes/watercolor/back.webp');
+    assert.ok(model.cardBackSquare && model.cardBackSquare.hasArt);
+    assert.equal(model.cardBackSquare.assetPath, 'themes/watercolor/back-square.webp');
+    assert.equal(model.cardBacks.length, 2);
   });
 
   it('includes in-progress themes with accurate illustrated counts and falls back cleanly on unknown theme IDs', () => {

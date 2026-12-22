@@ -436,7 +436,7 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
 function renderDeckPanel(state, isHumanTurn, cardTheme) {
   const canDraw = isHumanTurn && state.phase === PHASES.DRAW && state.deck.length > 0;
   const lowDeck = state.deck.length <= 8;
-  const cardBack = resolveCardBack(cardTheme);
+  const cardBack = resolveCardBack(cardTheme, { variant: 'square' });
 
   return `
     <div class="deck-panel">
@@ -572,7 +572,7 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
 
 function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand, cardTheme) {
   const canSelect = isHumanTurn && state.phase === PHASES.PLAY && !hideHand;
-  const cardBack = resolveCardBack(cardTheme);
+  const cardBack = resolveCardBack(cardTheme, { variant: 'square' });
 
   if (hideHand) {
     return `

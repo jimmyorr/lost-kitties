@@ -36,7 +36,8 @@ export function buildGalleryModel(themeId = DEFAULT_GALLERY_THEME_ID) {
   const resolvedId = hasCardTheme(themeId) ? themeId : DEFAULT_GALLERY_THEME_ID;
   const theme = getCardTheme(resolvedId);
   const coverage = getThemeCoverage(theme);
-  const backArt = resolveCardBack(theme);
+  const backArt = resolveCardBack(theme, { variant: 'portrait' });
+  const squareBackArt = theme.cardBackSquare ? resolveCardBack(theme, { variant: 'square' }) : null;
 
   const groups = SUIT_IDS.map((suitId) => {
     const suit = SUITS[suitId];
@@ -83,19 +84,43 @@ export function buildGalleryModel(themeId = DEFAULT_GALLERY_THEME_ID) {
     ? {
         id: `${theme.id}-card-back`,
         kind: 'back',
+        backVariant: 'portrait',
         suitId: null,
         suit: null,
         isWager: false,
         rankText: '',
-        rankLabel: 'Card Back',
-        title: `${theme.name} · Card Back`,
-        shortLabel: 'Card Back',
+        rankLabel: 'Card Back (2:3)',
+        title: `${theme.name} · Card Back (2:3)`,
+        shortLabel: 'Back · 2:3',
         art: backArt,
         hasArt: true,
         focalPoint: '50% 50%',
+        dimensionsLabel: '400×600 (2:3)',
         assetPath: `themes/${theme.id}/${theme.cardBack}`,
       }
     : null;
+
+  const cardBackSquare = squareBackArt
+    ? {
+        id: `${theme.id}-card-back-square`,
+        kind: 'back',
+        backVariant: 'square',
+        suitId: null,
+        suit: null,
+        isWager: false,
+        rankText: '',
+        rankLabel: 'Card Back (1:1)',
+        title: `${theme.name} · Card Back (1:1 Square)`,
+        shortLabel: 'Back · 1:1',
+        art: squareBackArt,
+        hasArt: true,
+        focalPoint: '50% 50%',
+        dimensionsLabel: '480×480 (1:1)',
+        assetPath: `themes/${theme.id}/${theme.cardBackSquare}`,
+      }
+    : null;
+
+  const cardBacks = [cardBackSquare, cardBack].filter(Boolean);
 
   return {
     theme,
@@ -106,5 +131,7 @@ export function buildGalleryModel(themeId = DEFAULT_GALLERY_THEME_ID) {
     })),
     groups,
     cardBack,
+    cardBackSquare,
+    cardBacks,
   };
 }
