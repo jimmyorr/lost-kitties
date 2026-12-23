@@ -43,12 +43,13 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
       'papercut',
     ]);
     const selectableIds = getSelectableCardThemes().map((t) => t.id);
-    assert.deepEqual(selectableIds, ['minimal', 'watercolor']);
+    assert.deepEqual(selectableIds, ['minimal', 'watercolor', 'risograph']);
 
     assert.equal(normalizeCardThemeId('unknown-theme'), DEFAULT_CARD_THEME_ID);
     assert.equal(normalizeCardThemeId(null), DEFAULT_CARD_THEME_ID);
     assert.equal(normalizeCardThemeId('ukiyoe'), DEFAULT_CARD_THEME_ID);
     assert.equal(normalizeCardThemeId('watercolor'), 'watercolor');
+    assert.equal(normalizeCardThemeId('risograph'), 'risograph');
 
     assert.deepEqual(
       DEFAULT_PREVIEW_CARDS.map((c) => `${c.suit}:${c.type === 'wager' ? 'wager' : c.value}`),
@@ -64,37 +65,41 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
 
     assert.equal(resolveCardArt(minimal, orangeTwo), null);
 
-    const risograph = getCardTheme('risograph');
-    assert.equal(resolveCardArt(risograph, voidTwo), null);
-    assert.equal(resolveCardArt(risograph, orangeThree), null);
+    const ukiyoe = getCardTheme('ukiyoe');
+    assert.equal(resolveCardArt(ukiyoe, voidTwo), null);
+    assert.equal(resolveCardArt(ukiyoe, orangeThree), null);
   });
 
-  it('validates Storybook Watercolor as a complete 50-card deck + card back on disk', () => {
-    const watercolor = getCardTheme('watercolor');
-    const coverage = getThemeCoverage(watercolor);
-    assert.equal(coverage.illustratedCount, 50);
-    assert.equal(coverage.totalSlots, 50);
-    assert.equal(coverage.isComplete, true);
-
-    const back = resolveCardBack(watercolor);
-    assert.ok(back && back.kind === 'image');
-    assert.ok(fs.existsSync(path.join(PUBLIC_DIR, back.url.replace(/^\.\//, ''))));
-
-    const squareBack = resolveCardBack(watercolor, { variant: 'square' });
-    assert.ok(squareBack && squareBack.kind === 'image');
-    assert.match(squareBack.url, /back-square\.webp$/);
-    assert.ok(fs.existsSync(path.join(PUBLIC_DIR, squareBack.url.replace(/^\.\//, ''))));
-
+  it('validates complete illustrated themes as full 50-card decks + portrait & square backs on disk', () => {
+    const completeThemeIds = ['watercolor', 'risograph'];
     const suits = ['orange', 'void', 'tuxedo', 'calico', 'ragdoll'];
-    for (const suit of suits) {
-      const wagerArt = resolveCardArt(watercolor, { id: `${suit}-w1`, suit, type: 'wager', value: 0, wagerIndex: 1 });
-      assert.ok(wagerArt, `Expected wager art for watercolor ${suit}`);
-      assert.ok(fs.existsSync(path.join(PUBLIC_DIR, wagerArt.url.replace(/^\.\//, ''))));
 
-      for (let v = 2; v <= 10; v++) {
-        const art = resolveCardArt(watercolor, { id: `${suit}-${v}`, suit, type: 'number', value: v });
-        assert.ok(art, `Expected art for watercolor ${suit} ${v}`);
-        assert.ok(fs.existsSync(path.join(PUBLIC_DIR, art.url.replace(/^\.\//, ''))));
+    for (const themeId of completeThemeIds) {
+      const theme = getCardTheme(themeId);
+      const coverage = getThemeCoverage(theme);
+      assert.equal(coverage.illustratedCount, 50, `Expected 50 cards for ${themeId}`);
+      assert.equal(coverage.totalSlots, 50);
+      assert.equal(coverage.isComplete, true);
+
+      const back = resolveCardBack(theme);
+      assert.ok(back && back.kind === 'image', `Expected portrait back for ${themeId}`);
+      assert.ok(fs.existsSync(path.join(PUBLIC_DIR, back.url.replace(/^\.\//, ''))));
+
+      const squareBack = resolveCardBack(theme, { variant: 'square' });
+      assert.ok(squareBack && squareBack.kind === 'image', `Expected square back for ${themeId}`);
+      assert.match(squareBack.url, /back-square\.webp$/);
+      assert.ok(fs.existsSync(path.join(PUBLIC_DIR, squareBack.url.replace(/^\.\//, ''))));
+
+      for (const suit of suits) {
+        const wagerArt = resolveCardArt(theme, { id: `${suit}-w1`, suit, type: 'wager', value: 0, wagerIndex: 1 });
+        assert.ok(wagerArt, `Expected wager art for ${themeId} ${suit}`);
+        assert.ok(fs.existsSync(path.join(PUBLIC_DIR, wagerArt.url.replace(/^\.\//, ''))));
+
+        for (let v = 2; v <= 10; v++) {
+          const art = resolveCardArt(theme, { id: `${suit}-${v}`, suit, type: 'number', value: v });
+          assert.ok(art, `Expected art for ${themeId} ${suit} ${v}`);
+          assert.ok(fs.existsSync(path.join(PUBLIC_DIR, art.url.replace(/^\.\//, ''))));
+        }
       }
     }
   });
@@ -112,13 +117,15 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
       { id: 'ragdoll-10', suit: 'ragdoll', type: 'number', value: 10, expectedBreed: 'blue' },
     ];
 
+    const completeSet = new Set(['watercolor', 'risograph']);
+
     for (const theme of getCardThemes()) {
       if (theme.artStyle !== 'image') continue;
 
       const coverage = getThemeCoverage(theme);
       assert.equal(coverage.totalSlots, 50);
       assert.deepEqual(coverage.illustratedSuits, ['orange', 'void', 'tuxedo', 'calico', 'ragdoll']);
-      assert.equal(coverage.illustratedCount, theme.id === 'watercolor' ? 50 : 8);
+      assert.equal(coverage.illustratedCount, completeSet.has(theme.id) ? 50 : 8);
 
       for (const card of sampleCards) {
         const art = resolveCardArt(theme, card);
