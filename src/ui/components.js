@@ -794,7 +794,8 @@ function renderSettingsModal(ui) {
   ];
   const cardThemes = getSelectableCardThemes();
   const activeCardTheme = getCardTheme(ui.cardTheme);
-  const gridClass = cardThemes.length <= 2 ? 'theme-grid theme-grid--2' : 'theme-grid';
+  const gridClass =
+    cardThemes.length <= 2 || cardThemes.length === 4 ? 'theme-grid theme-grid--2' : 'theme-grid';
 
   return `
     <div class="modal-backdrop" id="modal-settings" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="settings-title" data-backdrop-dismiss="true">

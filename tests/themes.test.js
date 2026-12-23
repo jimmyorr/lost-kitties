@@ -43,13 +43,14 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
       'papercut',
     ]);
     const selectableIds = getSelectableCardThemes().map((t) => t.id);
-    assert.deepEqual(selectableIds, ['minimal', 'watercolor', 'risograph']);
+    assert.deepEqual(selectableIds, ['minimal', 'watercolor', 'risograph', 'ukiyoe']);
 
     assert.equal(normalizeCardThemeId('unknown-theme'), DEFAULT_CARD_THEME_ID);
     assert.equal(normalizeCardThemeId(null), DEFAULT_CARD_THEME_ID);
-    assert.equal(normalizeCardThemeId('ukiyoe'), DEFAULT_CARD_THEME_ID);
+    assert.equal(normalizeCardThemeId('tarot'), DEFAULT_CARD_THEME_ID);
     assert.equal(normalizeCardThemeId('watercolor'), 'watercolor');
     assert.equal(normalizeCardThemeId('risograph'), 'risograph');
+    assert.equal(normalizeCardThemeId('ukiyoe'), 'ukiyoe');
 
     assert.deepEqual(
       DEFAULT_PREVIEW_CARDS.map((c) => `${c.suit}:${c.type === 'wager' ? 'wager' : c.value}`),
@@ -65,13 +66,13 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
 
     assert.equal(resolveCardArt(minimal, orangeTwo), null);
 
-    const ukiyoe = getCardTheme('ukiyoe');
-    assert.equal(resolveCardArt(ukiyoe, voidTwo), null);
-    assert.equal(resolveCardArt(ukiyoe, orangeThree), null);
+    const tarot = getCardTheme('tarot');
+    assert.equal(resolveCardArt(tarot, voidTwo), null);
+    assert.equal(resolveCardArt(tarot, orangeThree), null);
   });
 
   it('validates complete illustrated themes as full 50-card decks + portrait & square backs on disk', () => {
-    const completeThemeIds = ['watercolor', 'risograph'];
+    const completeThemeIds = ['watercolor', 'risograph', 'ukiyoe'];
     const suits = ['orange', 'void', 'tuxedo', 'calico', 'ragdoll'];
 
     for (const themeId of completeThemeIds) {
@@ -117,7 +118,7 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
       { id: 'ragdoll-10', suit: 'ragdoll', type: 'number', value: 10, expectedBreed: 'blue' },
     ];
 
-    const completeSet = new Set(['watercolor', 'risograph']);
+    const completeSet = new Set(['watercolor', 'risograph', 'ukiyoe']);
 
     for (const theme of getCardThemes()) {
       if (theme.artStyle !== 'image') continue;

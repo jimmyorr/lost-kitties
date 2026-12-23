@@ -5,7 +5,7 @@ import { buildGalleryModel, DEFAULT_GALLERY_THEME_ID } from '../src/gallery/data
 
 describe('Card Art Gallery data model', () => {
   it('exposes all 50 illustrated cards + 2 card backs for complete illustrated themes', () => {
-    for (const themeId of ['watercolor', 'risograph']) {
+    for (const themeId of ['watercolor', 'risograph', 'ukiyoe']) {
       const model = buildGalleryModel(themeId);
       assert.equal(model.theme.id, themeId);
       assert.equal(model.coverage.isComplete, true);
@@ -24,12 +24,12 @@ describe('Card Art Gallery data model', () => {
   });
 
   it('includes in-progress themes with accurate illustrated counts and falls back cleanly on unknown theme IDs', () => {
-    const ukiyoe = buildGalleryModel('ukiyoe');
-    assert.equal(ukiyoe.theme.id, 'ukiyoe');
-    assert.equal(ukiyoe.coverage.isComplete, false);
-    const illustrated = ukiyoe.groups.reduce((sum, g) => sum + g.illustratedCount, 0);
+    const tarot = buildGalleryModel('tarot');
+    assert.equal(tarot.theme.id, 'tarot');
+    assert.equal(tarot.coverage.isComplete, false);
+    const illustrated = tarot.groups.reduce((sum, g) => sum + g.illustratedCount, 0);
     assert.equal(illustrated, 8);
-    assert.equal(ukiyoe.cardBack, null);
+    assert.equal(tarot.cardBack, null);
 
     const fallback = buildGalleryModel('nonexistent-theme');
     assert.equal(fallback.theme.id, DEFAULT_GALLERY_THEME_ID);
