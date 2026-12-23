@@ -48,8 +48,94 @@
         }
       })();
     </script>
+    <style>
+      /* Shown until the app has rendered. It cannot rely on style.css, which may not arrive. */
+      #boot {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 24px;
+        text-align: center;
+        font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        color: #18181b;
+        background: #f4f4f5;
+      }
+      .dark-mode #boot {
+        color: #f4f4f5;
+        background: #0e0f12;
+      }
+      .booting #boot,
+      .styles-failed #boot {
+        display: flex;
+      }
+      #boot p {
+        margin: 0;
+        /* No flash of text on a normal load */
+        animation: boot-show 0s 0.6s both;
+      }
+      #boot button {
+        min-height: 44px;
+        padding: 0 24px;
+        font: inherit;
+        font-weight: 600;
+        color: inherit;
+        background: none;
+        border: 1px solid currentColor;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      @keyframes boot-show {
+        from {
+          visibility: hidden;
+        }
+      }
+    </style>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        root.classList.add('booting');
+
+        function isWaiting() {
+          return root.classList.contains('booting') || root.classList.contains('styles-failed');
+        }
+        function offerRetry(message) {
+          if (!isWaiting()) return;
+          document.getElementById('boot-message').textContent = message;
+          document.getElementById('boot-retry').hidden = false;
+        }
+
+        // Capture, because loading errors on elements do not bubble.
+        window.addEventListener(
+          'error',
+          function (event) {
+            var el = event.target;
+            if (el.tagName === 'LINK' && el.rel === 'stylesheet') root.classList.add('styles-failed');
+            else if (el !== window && el.tagName !== 'SCRIPT') return;
+            offerRetry("Lost Kitties couldn't load. Check your connection and try again.");
+          },
+          true
+        );
+        window.addEventListener('online', function () {
+          if (isWaiting()) location.reload();
+        });
+        setTimeout(function () {
+          if (document.getElementById('boot-retry').hidden) {
+            offerRetry('This is taking a while. Your connection may be slow.');
+          }
+        }, 10000);
+      })();
+    </script>
   </head>
   <body>
+    <div id="boot">
+      <p id="boot-message" role="status">Loading Lost Kitties…</p>
+      <button id="boot-retry" type="button" onclick="location.reload()" hidden>Retry</button>
+    </div>
     <div class="top-bar-bg" aria-hidden="true"></div>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>

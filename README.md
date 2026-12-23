@@ -17,6 +17,7 @@ Minimal 2-player web adaptation of Reiner Knizia's **Lost Cities** card game.
 - 3-round matches or single-round games, with per-suit scorecards.
 - Mobile-first single-screen layout (`100dvh`, no scrolling).
 - Works offline, including the selected card art once it has downloaded.
+- Starts on poor connections: returning players get the saved version if the network fails or takes over 3 seconds, and a new version replaces it only once fully downloaded.
 - Keyboard shortcuts: `1–8` select card, `E` play to expedition, `D` discard, `Space` draw from deck.
 
 ## Development

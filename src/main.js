@@ -589,4 +589,5 @@ attachGestures({
 attachKeyboard({ getContext: getKeyboardContext, onAction: handleAction });
 
 render();
+document.documentElement.classList.remove('booting');
 maybeScheduleAITurn();
