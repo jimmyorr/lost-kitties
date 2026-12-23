@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { buildGalleryModel, DEFAULT_GALLERY_THEME_ID } from '../src/gallery/data.js';
 
 describe('Card Art Gallery data model', () => {
-  it('exposes all 50 illustrated cards + 2 card backs for complete illustrated themes', () => {
-    for (const themeId of ['watercolor', 'risograph', 'ukiyoe', 'tarot']) {
+  it('exposes all 50 illustrated cards + 2 card backs for all 5 illustrated themes', () => {
+    for (const themeId of ['watercolor', 'risograph', 'ukiyoe', 'tarot', 'papercut']) {
       const model = buildGalleryModel(themeId);
       assert.equal(model.theme.id, themeId);
       assert.equal(model.coverage.isComplete, true);
@@ -23,16 +23,10 @@ describe('Card Art Gallery data model', () => {
     }
   });
 
-  it('includes in-progress themes with accurate illustrated counts and falls back cleanly on unknown theme IDs', () => {
-    const papercut = buildGalleryModel('papercut');
-    assert.equal(papercut.theme.id, 'papercut');
-    assert.equal(papercut.coverage.isComplete, false);
-    const illustrated = papercut.groups.reduce((sum, g) => sum + g.illustratedCount, 0);
-    assert.equal(illustrated, 8);
-    assert.equal(papercut.cardBack, null);
-
+  it('falls back cleanly to the default gallery theme on unknown theme IDs', () => {
     const fallback = buildGalleryModel('nonexistent-theme');
     assert.equal(fallback.theme.id, DEFAULT_GALLERY_THEME_ID);
+    assert.equal(fallback.coverage.isComplete, true);
   });
 
   it('lists all registered themes and supports minimal fallback cleanly', () => {

@@ -43,15 +43,22 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
       'papercut',
     ]);
     const selectableIds = getSelectableCardThemes().map((t) => t.id);
-    assert.deepEqual(selectableIds, ['minimal', 'watercolor', 'risograph', 'ukiyoe', 'tarot']);
+    assert.deepEqual(selectableIds, [
+      'minimal',
+      'watercolor',
+      'risograph',
+      'ukiyoe',
+      'tarot',
+      'papercut',
+    ]);
 
     assert.equal(normalizeCardThemeId('unknown-theme'), DEFAULT_CARD_THEME_ID);
     assert.equal(normalizeCardThemeId(null), DEFAULT_CARD_THEME_ID);
-    assert.equal(normalizeCardThemeId('papercut'), DEFAULT_CARD_THEME_ID);
     assert.equal(normalizeCardThemeId('watercolor'), 'watercolor');
     assert.equal(normalizeCardThemeId('risograph'), 'risograph');
     assert.equal(normalizeCardThemeId('ukiyoe'), 'ukiyoe');
     assert.equal(normalizeCardThemeId('tarot'), 'tarot');
+    assert.equal(normalizeCardThemeId('papercut'), 'papercut');
 
     assert.deepEqual(
       DEFAULT_PREVIEW_CARDS.map((c) => `${c.suit}:${c.type === 'wager' ? 'wager' : c.value}`),
@@ -67,13 +74,24 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
 
     assert.equal(resolveCardArt(minimal, orangeTwo), null);
 
-    const papercut = getCardTheme('papercut');
-    assert.equal(resolveCardArt(papercut, voidTwo), null);
-    assert.equal(resolveCardArt(papercut, orangeThree), null);
+    const partialRegistry = createThemeRegistry([
+      { id: 'minimal', name: 'Minimal', artStyle: 'minimal' },
+      {
+        id: 'wip-preview',
+        name: 'WIP Preview',
+        artStyle: 'image',
+        availableArt: { orange: ['2', '10'] },
+      },
+    ]);
+    const wip = partialRegistry.get('wip-preview');
+    assert.equal(partialRegistry.normalizeId('wip-preview'), 'minimal');
+    assert.equal(resolveCardArt(wip, voidTwo), null);
+    assert.equal(resolveCardArt(wip, orangeThree), null);
+    assert.ok(resolveCardArt(wip, orangeTwo));
   });
 
-  it('validates complete illustrated themes as full 50-card decks + portrait & square backs on disk', () => {
-    const completeThemeIds = ['watercolor', 'risograph', 'ukiyoe', 'tarot'];
+  it('validates all 5 illustrated themes as full 50-card decks + portrait & square backs on disk', () => {
+    const completeThemeIds = ['watercolor', 'risograph', 'ukiyoe', 'tarot', 'papercut'];
     const suits = ['orange', 'void', 'tuxedo', 'calico', 'ragdoll'];
 
     for (const themeId of completeThemeIds) {
@@ -119,15 +137,13 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
       { id: 'ragdoll-10', suit: 'ragdoll', type: 'number', value: 10, expectedBreed: 'blue' },
     ];
 
-    const completeSet = new Set(['watercolor', 'risograph', 'ukiyoe', 'tarot']);
-
     for (const theme of getCardThemes()) {
       if (theme.artStyle !== 'image') continue;
 
       const coverage = getThemeCoverage(theme);
       assert.equal(coverage.totalSlots, 50);
       assert.deepEqual(coverage.illustratedSuits, ['orange', 'void', 'tuxedo', 'calico', 'ragdoll']);
-      assert.equal(coverage.illustratedCount, completeSet.has(theme.id) ? 50 : 8);
+      assert.equal(coverage.illustratedCount, 50);
 
       for (const card of sampleCards) {
         const art = resolveCardArt(theme, card);
