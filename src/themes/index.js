@@ -17,6 +17,7 @@ import { risographTheme } from './definitions/risograph.js';
 import { ukiyoeTheme } from './definitions/ukiyoe.js';
 import { tarotTheme } from './definitions/tarot.js';
 import { papercutTheme } from './definitions/papercut.js';
+import { oilTheme } from './definitions/oil.js';
 
 const registry = createThemeRegistry([
   minimalTheme,
@@ -25,6 +26,7 @@ const registry = createThemeRegistry([
   ukiyoeTheme,
   tarotTheme,
   papercutTheme,
+  oilTheme,
 ]);
 
 export const CARD_THEMES = registry.list();

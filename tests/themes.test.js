@@ -41,6 +41,7 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
       'ukiyoe',
       'tarot',
       'papercut',
+      'oil',
     ]);
     const selectableIds = getSelectableCardThemes().map((t) => t.id);
     assert.deepEqual(selectableIds, [
@@ -50,6 +51,7 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
       'ukiyoe',
       'tarot',
       'papercut',
+      'oil',
     ]);
 
     assert.equal(normalizeCardThemeId('unknown-theme'), DEFAULT_CARD_THEME_ID);
@@ -59,6 +61,7 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
     assert.equal(normalizeCardThemeId('ukiyoe'), 'ukiyoe');
     assert.equal(normalizeCardThemeId('tarot'), 'tarot');
     assert.equal(normalizeCardThemeId('papercut'), 'papercut');
+    assert.equal(normalizeCardThemeId('oil'), 'oil');
 
     assert.deepEqual(
       DEFAULT_PREVIEW_CARDS.map((c) => `${c.suit}:${c.type === 'wager' ? 'wager' : c.value}`),
@@ -90,8 +93,8 @@ describe('Extensible card theme registry & 5-breed mapping', () => {
     assert.ok(resolveCardArt(wip, orangeTwo));
   });
 
-  it('validates all 5 illustrated themes as full 50-card decks + portrait & square backs on disk', () => {
-    const completeThemeIds = ['watercolor', 'risograph', 'ukiyoe', 'tarot', 'papercut'];
+  it('validates all 6 illustrated themes as full 50-card decks + portrait & square backs on disk', () => {
+    const completeThemeIds = ['watercolor', 'risograph', 'ukiyoe', 'tarot', 'papercut', 'oil'];
     const suits = ['orange', 'void', 'tuxedo', 'calico', 'ragdoll'];
 
     for (const themeId of completeThemeIds) {

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { buildGalleryModel, DEFAULT_GALLERY_THEME_ID } from '../src/gallery/data.js';
 
 describe('Card Art Gallery data model', () => {
-  it('exposes all 50 illustrated cards + 2 card backs for all 5 illustrated themes', () => {
-    for (const themeId of ['watercolor', 'risograph', 'ukiyoe', 'tarot', 'papercut']) {
+  it('exposes all 50 illustrated cards + 2 card backs for all 6 illustrated themes', () => {
+    for (const themeId of ['watercolor', 'risograph', 'ukiyoe', 'tarot', 'papercut', 'oil']) {
       const model = buildGalleryModel(themeId);
       assert.equal(model.theme.id, themeId);
       assert.equal(model.coverage.isComplete, true);
@@ -32,7 +32,7 @@ describe('Card Art Gallery data model', () => {
   it('lists all registered themes and supports minimal fallback cleanly', () => {
     const minimal = buildGalleryModel('minimal');
     assert.equal(minimal.theme.id, 'minimal');
-    assert.equal(minimal.themes.length, 6);
+    assert.equal(minimal.themes.length, 7);
     assert.equal(minimal.groups.reduce((sum, g) => sum + g.illustratedCount, 0), 0);
     assert.equal(minimal.cardBack, null);
   });
