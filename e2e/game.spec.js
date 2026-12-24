@@ -5,6 +5,7 @@ import {
   startSolo,
   nearRoundEnd,
   readSave,
+  eventTypes,
   writeSave,
 } from './helpers.js';
 
@@ -125,5 +126,52 @@ test.describe('touch', () => {
     await expect(card).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#btn-quick-play').tap();
     await expect(page.locator('#btn-draw-deck')).toBeEnabled();
+  });
+
+  test('the deck pile only draws once a card has been moved', async ({ page }) => {
+    await startSolo(page);
+    const deck = page.locator('#btn-quick-draw');
+    await expect(deck).toBeDisabled();
+    await expect(deck).toHaveText('44');
+
+    await page.locator('button.hand-card').first().tap();
+    await page.locator('#btn-quick-discard').tap();
+    await expect(deck).toHaveText(/Draw\s*44/);
+    await deck.tap();
+    expect((await eventTypes(page)).slice(0, 2)).toEqual(['discard', 'draw-deck']);
+  });
+
+  test("the AI's move is shown in full and its card flashes", async ({ page }) => {
+    await startSolo(page);
+    await page.locator('button.hand-card').first().tap();
+    await page.locator('#btn-quick-discard').tap();
+    await page.locator('#btn-quick-draw').tap();
+    await expect.poll(async () => (await readSave(page)).turnNumber).toBe(3);
+
+    const { cardId } = (await readSave(page)).lastBoardMove;
+    await expect(page.locator('.card--flash')).toHaveAttribute('data-key', cardId);
+    const prompt = page.locator('#turn-prompt');
+    await expect(prompt).toHaveText(/^\s*AI\s+(played|discarded)\s+\w+ (×|\d+)/);
+    expect(await prompt.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+
+  test('Play shows the column score before and after', async ({ page }) => {
+    await startSolo(page);
+    await page.locator('button.hand-card[data-inspect-type="number"]').first().tap();
+    await expect(page.locator('#btn-quick-play')).toHaveText(/Play\s+0 → -1\d/);
+  });
+
+  test('starting a game by touch does not ring the first card', async ({ page }) => {
+    await page.goto('/');
+    // Safari does not focus a tapped button, so focus moves on from the dialog itself.
+    const start = page.locator('#btn-start-match');
+    await start.dispatchEvent('pointerdown');
+    await start.dispatchEvent('click');
+    const card = page.locator('button.hand-card').first();
+    await expect(card).toBeFocused();
+    await expect(card).toHaveCSS('outline-style', 'none');
+
+    await page.keyboard.press('Tab');
+    await expect(page.locator('button.hand-card').nth(1)).toHaveCSS('outline-style', 'solid');
   });
 });

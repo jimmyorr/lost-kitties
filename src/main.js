@@ -34,7 +34,7 @@ import {
   getThemeAssetUrls,
 } from './themes/index.js';
 import { morphHtml } from './ui/morph.js';
-import { createFocusKeeper } from './ui/focus.js';
+import { createFocusKeeper, trackInputMode } from './ui/focus.js';
 import { loadPrefs, savePrefs, loadSavedState, saveState } from './app/storage.js';
 import { attachKeyboard } from './app/keyboard.js';
 import { attachGestures } from './app/gestures.js';
@@ -42,6 +42,7 @@ import { setupOffline } from './app/offline.js';
 
 const appEl = document.querySelector('#app');
 const keepFocus = createFocusKeeper(appEl);
+trackInputMode();
 
 let aiTimerIds = [];
 

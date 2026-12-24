@@ -55,6 +55,8 @@
   --suit-ragdoll-light: #eff6ff;
   --suit-ragdoll-tint: #bfdbfe;
 
+  /* Serif card ranks. Georgia is left out because its 2 is drawn shorter than its 9. */
+  --font-rank-serif: 'Palatino Linotype', Palatino, 'Book Antiqua', 'Times New Roman', serif;
   --font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -135,7 +137,7 @@ body {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 /* Solid fixed strip at y=0 (at least 6px tall) so iOS 26/27 treats the top
@@ -173,6 +175,11 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
+/* Focus moves by script between steps, and Safari would ring it even after a tap. */
+:root.pointer-input :is(button, [role='button']):focus-visible {
+  outline: none;
+}
+
 /* Dialogs take focus themselves so Tab starts inside them; only their controls show a ring. */
 [role='dialog']:focus {
   outline: none;
@@ -184,6 +191,15 @@ input:focus-visible {
 
 .val--neg {
   color: var(--negative);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .muted {
@@ -373,6 +389,9 @@ input:focus-visible {
   grid-template-rows: minmax(0, 1fr) auto auto;
   gap: 8px;
   overflow: hidden;
+  /* Room for the glow around the outer columns, which overflow would otherwise cut off */
+  margin-inline: -3px;
+  padding-inline: 3px;
 }
 
 .opp-bar {
@@ -843,8 +862,39 @@ input:focus-visible {
   text-overflow: ellipsis;
 }
 
-.btn-mobile-draw {
-  display: none;
+.turn-prompt--move {
+  display: flex;
+  gap: 0.3em;
+  min-width: 0;
+}
+
+/* A long player name is shortened before the card it moved */
+.turn-prompt__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.turn-prompt__move {
+  flex-shrink: 0;
+}
+
+.card-ref {
+  position: relative;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.card-ref .suit-icon {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-left: 1px;
+  margin-right: -0.12em;
+  vertical-align: -0.18em;
+}
+
+.play-preview {
+  margin-left: 0.35em;
 }
 
 .turn-bar__right {
@@ -855,7 +905,7 @@ input:focus-visible {
 }
 
 .round-chip,
-.deck-pill,
+.deck-pile,
 .sort-mobile {
   display: none;
 }
@@ -919,7 +969,7 @@ input:focus-visible {
 .hand-card--selected {
   transform: translateY(-8px);
   background: var(--lane-light);
-  box-shadow: 0 0 0 2px var(--lane-color);
+  box-shadow: 0 0 0 2px var(--ink), 0 8px 18px rgba(0, 0, 0, 0.3);
   z-index: 4;
 }
 
@@ -1224,6 +1274,25 @@ input:focus-visible {
   }
 }
 
+/* The other player's latest card. The ring stays within the 2px that a lane leaves free. */
+.card--flash {
+  animation: cardFlash 1.6s ease-out;
+}
+
+@keyframes cardFlash {
+  0%,
+  45% {
+    box-shadow: 0 0 0 2px var(--ink);
+    filter: brightness(1.35);
+  }
+}
+
+@keyframes deckReady {
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+}
+
 /* ==========================================================================
    Mobile Portrait (Zero-scroll single-screen layout)
    ========================================================================== */
@@ -1287,6 +1356,10 @@ input:focus-visible {
 
   .opp-bar__score {
     font-weight: 700;
+  }
+
+  /* No specificity, so the positive and negative colors win */
+  :where(.opp-bar__score) {
     color: var(--ink);
   }
 
@@ -1414,10 +1487,6 @@ input:focus-visible {
     display: none;
   }
 
-  .btn-mobile-draw {
-    display: inline-flex;
-  }
-
   .round-chip {
     display: inline-flex;
     align-items: center;
@@ -1435,23 +1504,61 @@ input:focus-visible {
     white-space: nowrap;
   }
 
-  .deck-pill {
+  .deck-pile {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    padding: 3px 6px;
+    gap: 5px;
+    height: 28px;
+    padding: 0 3px;
+    border: none;
     border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--surface-well);
-    font-size: 0.7rem;
-    font-weight: 600;
+    background: none;
+    font-size: 0.76rem;
+    font-weight: 700;
     color: var(--ink-secondary);
     white-space: nowrap;
   }
 
-  .deck-pill--low {
+  /* Extends the tap area past the bar to a comfortable 44px */
+  .deck-pile::after {
+    content: '';
+    position: absolute;
+    inset: -8px -3px;
+  }
+
+  .deck-pile__cards {
+    width: 22px;
+    height: 22px;
+    margin: 0 4px 4px 0;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--surface-well);
+    box-shadow:
+      0 0 0 1px var(--border-strong),
+      2px 2px 0 0 var(--surface-well),
+      2px 2px 0 1px var(--border-strong),
+      4px 4px 0 0 var(--surface-well),
+      4px 4px 0 1px var(--border-strong);
+  }
+
+  .deck-pile--low .deck-pile__count {
     color: var(--negative);
-    border-color: var(--negative);
-    background: var(--negative-bg);
+  }
+
+  .deck-pile--active {
+    padding: 0 8px 0 5px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    animation: deckReady 1.6s ease-in-out infinite;
+  }
+
+  .deck-pile--active .deck-pile__count {
+    color: inherit;
+  }
+
+  .deck-pile--active.deck-pile--low .deck-pile__count {
+    color: var(--deck-low-on-active);
   }
 
   .sort-mobile {
@@ -1468,6 +1575,11 @@ input:focus-visible {
   .sort-mobile__icon {
     font-size: 0.68rem;
     opacity: 0.8;
+  }
+
+  /* Play and Discard need the width that the player's name takes */
+  .turn-bar:has(#btn-quick-play) .round-chip__label {
+    display: none;
   }
 
   /* 2×4 grid of uniform 1:1 square hand tiles */
@@ -1494,8 +1606,7 @@ input:focus-visible {
   }
 
   .hand-card--selected {
-    transform: scale(0.97);
-    box-shadow: 0 0 0 2px var(--lane-color);
+    transform: translateY(-5px);
   }
 
   .hand-card__key {
@@ -1513,6 +1624,14 @@ input:focus-visible {
   .hand-card .suit-icon {
     width: 12px;
     height: 12px;
+  }
+}
+
+/* Narrow phones */
+@media (max-width: 374px) {
+  .sort-mobile__label,
+  .turn-bar:has(#btn-quick-play) .round-chip {
+    display: none;
   }
 }
 
@@ -1667,7 +1786,7 @@ input:focus-visible {
 
 .hand-card--illustrated.hand-card--selected {
   background: var(--card-paper, #fbf6ec);
-  box-shadow: 0 0 0 2.5px var(--card-border, var(--lane-color)), 0 8px 18px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 0 0 2px var(--ink), 0 8px 18px rgba(0, 0, 0, 0.3);
 }
 
 .hand-card--illustrated .card-art,
@@ -1894,7 +2013,7 @@ input:focus-visible {
 [data-card-theme='watercolor'] .preview-card--illustrated,
 [data-card-theme='watercolor'] .card-lightbox__card--illustrated {
   --card-paper: #fbf6eb;
-  --card-font: Georgia, 'Times New Roman', serif;
+  --card-font: var(--font-rank-serif);
   --card-rank-weight: 700;
   --card-index-bg: rgba(251, 246, 235, 0.82);
   border-color: var(--card-border, var(--card-pip));
@@ -1932,7 +2051,7 @@ input:focus-visible {
 [data-card-theme='ukiyoe'] .preview-card--illustrated,
 [data-card-theme='ukiyoe'] .card-lightbox__card--illustrated {
   --card-paper: #f5eddc;
-  --card-font: Georgia, 'Palatino Linotype', serif;
+  --card-font: var(--font-rank-serif);
   --card-rank-weight: 700;
   --card-index-bg: rgba(245, 237, 220, 0.84);
   border-color: var(--card-border, var(--card-pip));
@@ -1954,7 +2073,7 @@ input:focus-visible {
 [data-card-theme='tarot'] .preview-card--illustrated,
 [data-card-theme='tarot'] .card-lightbox__card--illustrated {
   --card-paper: #f6eedb;
-  --card-font: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --card-font: var(--font-rank-serif);
   --card-rank-weight: 700;
   --card-index-bg: rgba(246, 238, 219, 0.9);
   border-color: var(--card-border, var(--card-pip));
@@ -1999,7 +2118,7 @@ input:focus-visible {
 [data-card-theme='oil'] .preview-card--illustrated,
 [data-card-theme='oil'] .card-lightbox__card--illustrated {
   --card-paper: #1e1913;
-  --card-font: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --card-font: var(--font-rank-serif);
   --card-rank-weight: 700;
   --card-index-bg: rgba(30, 25, 19, 0.88);
   border-color: var(--card-border, var(--card-pip));
@@ -2441,6 +2560,8 @@ input:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .card--flash,
+  .deck-pile--active,
   .card-lightbox,
   .card-lightbox__card {
     animation: none;

@@ -66,3 +66,10 @@ export function createFocusKeeper(root) {
     }
   };
 }
+
+/** Mark whether the last input was a tap or a key, so that focus rings show only for keys. */
+export function trackInputMode(root = document.documentElement) {
+  const setPointer = (isPointer) => () => root.classList.toggle('pointer-input', isPointer);
+  document.addEventListener('pointerdown', setPointer(true), true);
+  document.addEventListener('keydown', setPointer(false), true);
+}

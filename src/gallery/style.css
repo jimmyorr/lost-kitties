@@ -87,7 +87,7 @@ body {
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 button {
@@ -628,7 +628,7 @@ a:focus-visible {
 [data-card-theme='watercolor'] .gallery-card--illustrated,
 [data-card-theme='watercolor'] .lightbox__card--illustrated {
   --card-paper: #fbf6eb;
-  --card-font: Georgia, 'Times New Roman', serif;
+  --card-font: 'Palatino Linotype', Palatino, 'Book Antiqua', 'Times New Roman', serif;
   --card-rank-weight: 700;
 }
 [data-card-theme='watercolor'] .card-frame {
@@ -652,7 +652,7 @@ a:focus-visible {
 [data-card-theme='ukiyoe'] .gallery-card--illustrated,
 [data-card-theme='ukiyoe'] .lightbox__card--illustrated {
   --card-paper: #f5eddc;
-  --card-font: Georgia, 'Palatino Linotype', serif;
+  --card-font: 'Palatino Linotype', Palatino, 'Book Antiqua', 'Times New Roman', serif;
   --card-rank-weight: 700;
 }
 [data-card-theme='ukiyoe'] .card-frame {
@@ -667,7 +667,7 @@ a:focus-visible {
 [data-card-theme='tarot'] .gallery-card--illustrated,
 [data-card-theme='tarot'] .lightbox__card--illustrated {
   --card-paper: #f6eedb;
-  --card-font: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --card-font: 'Palatino Linotype', Palatino, 'Book Antiqua', 'Times New Roman', serif;
   --card-rank-weight: 700;
 }
 [data-card-theme='tarot'] .card-frame {
@@ -692,7 +692,7 @@ a:focus-visible {
 [data-card-theme='oil'] .gallery-card--illustrated,
 [data-card-theme='oil'] .lightbox__card--illustrated {
   --card-paper: #1e1913;
-  --card-font: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --card-font: 'Palatino Linotype', Palatino, 'Book Antiqua', 'Times New Roman', serif;
   --card-rank-weight: 700;
 }
 [data-card-theme='oil'] .card-frame {

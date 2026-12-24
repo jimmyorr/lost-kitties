@@ -71,6 +71,32 @@ function formatSigned(n) {
   return String(n);
 }
 
+/** A card as its rank and suit mark, with the suit's name for screen readers. */
+function renderCardRef(event) {
+  const rank = event.cardType === 'wager' ? '×' : event.value;
+  return `<span class="card-ref suit--${event.suit}"><span class="sr-only">${SUITS[event.suit].name} </span>${rank}${getSuitIconSvg(event.suit)}</span>`;
+}
+
+/**
+ * Describe the last turn compactly enough for a phone, such as "AI discarded 2 ●, took 5 ▲".
+ * Returns null when the last action was not a finished turn, or in saves without round events.
+ */
+function renderLastTurn(state) {
+  const [move, draw] = (state.roundEvents || []).slice(-2);
+  if (state.lastAction?.type !== 'draw' || !draw || move.player !== draw.player) return null;
+  if (move.type !== 'play' && move.type !== 'discard') return null;
+
+  const player = state.players[move.player];
+  const verb = move.type === 'play' ? 'played' : 'discarded';
+  const took = draw.type === 'draw-discard' ? `, took ${renderCardRef(draw)}` : '';
+  return `
+    <span class="turn-prompt turn-prompt--move" id="turn-prompt">
+      <span class="turn-prompt__name">${escapeHtml(player.isAI ? 'AI' : player.name)}</span>
+      <span class="turn-prompt__move">${verb} ${renderCardRef(move)}${took}</span>
+    </span>
+  `;
+}
+
 /**
  * Determine which player sits at the bottom ("viewer") vs top ("opponent").
  */
@@ -88,6 +114,11 @@ export function renderApp(state, ui) {
   const bottomPlayer = state.players[bottomIdx];
   const topPlayer = state.players[topIdx];
   const cardTheme = getCardTheme(ui.cardTheme);
+  // The other player's latest card flashes so their move is easy to spot.
+  const flashCardId =
+    !state.awaitingPass && state.lastBoardMove?.player === topIdx
+      ? state.lastBoardMove.cardId
+      : null;
 
   const bottomRoundScore = scorePlayerExpeditions(bottomPlayer.expeditions);
   const topRoundScore = scorePlayerExpeditions(topPlayer.expeditions);
@@ -129,6 +160,7 @@ export function renderApp(state, ui) {
               selectedCard: null,
               isPlayPhase: false,
               lastBoardMove: state.lastBoardMove,
+              flashCardId,
               cardTheme,
             })
           ).join('')}
@@ -143,6 +175,7 @@ export function renderApp(state, ui) {
               selectedCard,
               isHumanTurn,
               peekSuit: ui.peekSuit,
+              flashCardId,
               cardTheme,
             })
           ).join('')}
@@ -165,7 +198,7 @@ export function renderApp(state, ui) {
           ${renderSidePanel(bottomPlayer, bottomRoundScore.total, false, ui)}
         </section>
 
-        ${renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundScore.total, isHumanTurn, ui)}
+        ${renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundScore.total, isHumanTurn, ui, cardTheme)}
         ${renderPlayerHand(bottomPlayer, state, ui, isHumanTurn, selectedCard, hideHand, cardTheme)}
       </main>
     </div>
@@ -244,6 +277,7 @@ function renderExpeditionColumn({
   selectedCard,
   isPlayPhase,
   lastBoardMove,
+  flashCardId = null,
   cardTheme,
 }) {
   const suit = SUITS[suitId];
@@ -313,17 +347,21 @@ function renderExpeditionColumn({
             : useStackedCards
               ? cards
                   .map((card, idx) =>
-                    renderExpeditionCard(card, cardArts[idx], card.id === recentCardId)
+                    renderExpeditionCard(card, cardArts[idx], card.id === recentCardId, card.id === flashCardId)
                   )
                   .join('')
-              : cards.map((card) => renderExpeditionChip(card, card.id === recentCardId)).join('')
+              : cards
+                  .map((card) =>
+                    renderExpeditionChip(card, card.id === recentCardId, card.id === flashCardId)
+                  )
+                  .join('')
         }
       </div>
     </div>
   `;
 }
 
-function renderExpeditionCard(card, art, isRecent) {
+function renderExpeditionCard(card, art, isRecent, isFlashing) {
   const rankText = card.type === 'wager' ? '×' : String(card.value);
   const classes = [
     'exp-card',
@@ -331,6 +369,7 @@ function renderExpeditionCard(card, art, isRecent) {
     `suit--${card.suit}`,
     card.type === 'wager' ? 'exp-card--wager' : '',
     isRecent ? 'exp-card--recent' : '',
+    isFlashing ? 'card--flash' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -346,16 +385,16 @@ function renderExpeditionCard(card, art, isRecent) {
   `;
 }
 
-function renderExpeditionChip(card, isRecent) {
+function renderExpeditionChip(card, isRecent, isFlashing) {
   const rankText = card.type === 'wager' ? '×' : String(card.value);
   return `
-    <div class="exp-chip ${card.type === 'wager' ? 'exp-chip--wager' : ''} ${isRecent ? 'exp-chip--recent' : ''}" data-key="${card.id}" ${cardInspectAttrs(card)}>
+    <div class="exp-chip ${card.type === 'wager' ? 'exp-chip--wager' : ''} ${isRecent ? 'exp-chip--recent' : ''} ${isFlashing ? 'card--flash' : ''}" data-key="${card.id}" ${cardInspectAttrs(card)}>
       <span>${rankText}</span>
     </div>
   `;
 }
 
-function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, peekSuit, cardTheme }) {
+function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, peekSuit, flashCardId, cardTheme }) {
   const suit = SUITS[suitId];
   const topCard = pile.length > 0 ? pile[pile.length - 1] : null;
   const topCardArt = topCard ? resolveCardArt(cardTheme, topCard, suit) : null;
@@ -404,7 +443,7 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
 
       ${
         topCard
-          ? `<div class="discard-card ${topCardArt ? 'discard-card--illustrated' : ''} ${topCard.type === 'wager' ? 'discard-card--wager' : ''} ${isRecentDiscard ? 'discard-card--recent' : ''}" data-key="${topCard.id}" ${cardInspectAttrs(topCard)}>
+          ? `<div class="discard-card ${topCardArt ? 'discard-card--illustrated' : ''} ${topCard.type === 'wager' ? 'discard-card--wager' : ''} ${isRecentDiscard ? 'discard-card--recent' : ''} ${topCard.id === flashCardId ? 'card--flash' : ''}" data-key="${topCard.id}" ${cardInspectAttrs(topCard)}>
               ${
                 pile.length > 1
                   ? `<button class="discard-count" type="button" data-action="toggle-peek" data-suit="${suitId}" aria-label="View ${pile.length} discarded ${suit.shortName} cards">${pile.length}</button>`
@@ -460,6 +499,29 @@ function renderDeckPanel(state, isHumanTurn, cardTheme) {
   `;
 }
 
+/** The deck on phones, where the board has no room for the deck panel. */
+function renderDeckPile(state, canDraw, cardTheme) {
+  const count = state.deck.length;
+  const cardBack = resolveCardBack(cardTheme, { variant: 'square' });
+
+  return `
+    <button
+      class="deck-pile ${canDraw ? 'deck-pile--active' : ''} ${count <= 8 ? 'deck-pile--low' : ''}"
+      id="btn-quick-draw"
+      type="button"
+      data-action="draw-deck"
+      ${canDraw ? '' : 'disabled'}
+      aria-label="Draw from deck (${count} left)"
+    >
+      <span class="deck-pile__cards" aria-hidden="true">
+        ${cardBack ? `<img class="card-art__img" src="${escapeHtml(cardBack.url)}" alt="" />` : ''}
+      </span>
+      ${canDraw ? '<span>Draw</span>' : ''}
+      <span class="deck-pile__count">${count}</span>
+    </button>
+  `;
+}
+
 function renderSidePanel(player, roundTotal, isOpponent, ui) {
   const scoreClass =
     roundTotal > 0 ? 'val--pos' : roundTotal < 0 ? 'val--neg' : '';
@@ -481,7 +543,7 @@ function renderSidePanel(player, roundTotal, isOpponent, ui) {
   `;
 }
 
-function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHumanTurn, ui) {
+function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHumanTurn, ui, cardTheme) {
   const activeIsAI = state.players[state.activePlayer].isAI;
   const canPlaySelected =
     selectedCard && canPlayToExpedition(selectedCard, bottomPlayer.expeditions[selectedCard.suit]);
@@ -490,14 +552,13 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
     : null;
   const canDraw = isHumanTurn && state.phase === PHASES.DRAW && state.deck.length > 0;
   const hasDrawableDiscard = canDraw && SUIT_IDS.some((s) => canDrawFromDiscard(state, s));
-  const lowDeck = state.deck.length <= 8;
   const isFinished = state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER;
 
   let prompt = '';
   if (isFinished) {
     prompt = state.phase === PHASES.MATCH_OVER ? 'Match complete.' : `Round ${state.round} complete.`;
   } else if (activeIsAI) {
-    prompt = `${state.players[state.activePlayer].name} thinking…`;
+    prompt = 'AI thinking…';
   } else if (state.phase === PHASES.PLAY) {
     if (selectedCard) {
       const suit = SUITS[selectedCard.suit];
@@ -510,8 +571,14 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
       prompt = state.lastAction?.text || 'Select a card to play or discard.';
     }
   } else if (state.phase === PHASES.DRAW) {
-    prompt = hasDrawableDiscard ? 'Draw from deck or take a discard.' : 'Draw from deck.';
+    prompt = hasDrawableDiscard ? 'Draw, or take a discard.' : 'Draw a card.';
   }
+
+  const showLastTurn =
+    !isFinished && !activeIsAI && state.phase === PHASES.PLAY && !selectedCard;
+  const promptHtml =
+    (showLastTurn && renderLastTurn(state)) ||
+    `<span class="turn-prompt" id="turn-prompt">${escapeHtml(prompt)}</span>`;
 
   return `
     <div class="turn-bar" role="status" aria-live="polite">
@@ -528,8 +595,9 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
                   data-action="play-expedition"
                   data-suit="${selectedCard.suit}"
                   ${canPlaySelected ? '' : 'disabled'}
+                  ${delta ? `aria-label="Play, column score goes from ${delta.before} to ${delta.after}"` : ''}
                 >
-                  Play${delta ? ` ${formatSigned(delta.delta)}` : ''}
+                  Play${delta ? ` <span class="play-preview">${delta.before} → ${delta.after}</span>` : ''}
                 </button>
                 <button
                   class="btn btn--sm"
@@ -542,12 +610,7 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
                 </button>
                 <span class="turn-prompt turn-prompt--desktop" id="turn-prompt">${escapeHtml(prompt)}</span>
               `
-              : canDraw
-                ? `
-                  <button class="btn btn--sm btn--primary btn-mobile-draw" id="btn-quick-draw" type="button" data-action="draw-deck">Draw deck (${state.deck.length})</button>
-                  <span class="turn-prompt turn-prompt--desktop" id="turn-prompt">${escapeHtml(prompt)}</span>
-                `
-                : `<span class="turn-prompt" id="turn-prompt">${escapeHtml(prompt)}</span>`
+              : promptHtml
         }
       </div>
 
@@ -556,14 +619,10 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
           <span class="round-chip__label">${escapeHtml(bottomPlayer.name === 'You' ? 'You' : bottomPlayer.name)}</span>
           <span class="round-chip__val ${bottomRoundTotal > 0 ? 'val--pos' : bottomRoundTotal < 0 ? 'val--neg' : ''}">${formatSigned(bottomRoundTotal)}</span>
         </span>
-        ${
-          canDraw || isFinished
-            ? ''
-            : `<span class="deck-pill ${lowDeck ? 'deck-pill--low' : ''}" aria-label="${state.deck.length} cards left in deck">Deck ${state.deck.length}</span>`
-        }
+        ${isFinished ? '' : renderDeckPile(state, canDraw, cardTheme)}
         <button class="btn btn--xs sort-mobile" type="button" data-action="toggle-sort" aria-label="Sort hand by ${ui.sortBy === 'suit' ? 'rank' : 'suit'}">
           <span class="sort-mobile__icon" aria-hidden="true">⇅</span>
-          <span>${ui.sortBy === 'suit' ? 'Suit' : 'Rank'}</span>
+          <span class="sort-mobile__label">${ui.sortBy === 'suit' ? 'Suit' : 'Rank'}</span>
         </button>
       </div>
     </div>
