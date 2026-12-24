@@ -244,6 +244,7 @@ function closeDismissibleModal() {
   if (
     uiState.modal === 'rules' ||
     uiState.modal === 'settings' ||
+    uiState.modal === 'shortcuts' ||
     (uiState.modal === 'setup' && uiState.hasStartedGame)
   ) {
     uiState.modal = null;
@@ -428,6 +429,13 @@ function handleAction(action, { suit, cardId, value } = {}) {
       break;
     }
 
+    case 'open-shortcuts': {
+      clearAITimers();
+      uiState.modal = 'shortcuts';
+      render();
+      break;
+    }
+
     case 'open-setup': {
       clearAITimers();
       uiState.setupDraft.mode = gameState.mode || GAME_MODES.AI;
@@ -572,12 +580,23 @@ function handleTap(targetEl) {
 
 function getKeyboardContext() {
   const active = gameState.players[gameState.activePlayer];
+  const showSummary = isRoundFinished() && !uiState.modal && !uiState.peekingBoard;
+  let overlay = null;
+  if (uiState.inspectedCard) overlay = 'lightbox';
+  else if (uiState.modal === 'shortcuts') overlay = 'shortcuts';
+  else if (uiState.modal) overlay = 'modal';
+  else if (gameState.awaitingPass) overlay = 'pass';
+  else if (showSummary) overlay = 'summary';
+
   return {
-    overlay: uiState.inspectedCard ? 'lightbox' : uiState.modal ? 'modal' : null,
+    overlay,
     peekOpen: Boolean(uiState.peekSuit),
     player: gameState.awaitingPass || active.isAI ? null : active,
     phase: gameState.phase,
     selectedCardId: uiState.selectedCardId,
+    discards: gameState.discards,
+    justDiscardedSuit: gameState.justDiscardedSuit,
+    deckCount: gameState.deck.length,
   };
 }
 

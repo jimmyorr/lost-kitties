@@ -44,11 +44,60 @@ test('browser shortcuts do not discard or select cards', async ({ page }) => {
 test('a full turn works with shortcuts alone', async ({ page }) => {
   await startSolo(page);
   await page.keyboard.press('1');
-  await page.keyboard.press('e');
+  await page.keyboard.press('p');
   await page.keyboard.press('Space');
 
   expect((await eventTypes(page)).slice(0, 2)).toEqual(['play', 'draw-deck']);
   await expect.poll(async () => (await readSave(page)).turnNumber).toBe(3);
+});
+
+test('arrows select cards, S sorts hand, and badges switch by phase', async ({ page }) => {
+  await startPassAndPlay(page);
+  await expect(page.locator('.hand-card__key')).toHaveCount(8);
+
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('button.hand-card').nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#btn-quick-play .keycap')).toHaveText('P');
+  await expect(page.locator('#btn-quick-discard .keycap')).toHaveText('D');
+
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('button.hand-card').nth(1)).toHaveAttribute('aria-pressed', 'true');
+
+  await page.keyboard.press('s');
+  await expect(page.locator('#btn-sort-hand')).toContainText('Rank');
+
+  await page.keyboard.press('d');
+  // Draw phase hides hand 1-8 badges and shows 6 on the deck panel
+  await expect(page.locator('.hand-card__key')).toHaveCount(0);
+  await expect(page.locator('.deck-panel .slot-key')).toHaveText('6');
+
+  await page.keyboard.press('6');
+  expect(await eventTypes(page)).toEqual(['discard', 'draw-deck']);
+});
+
+test('1-5 draws from an unlocked discard pile during the draw phase', async ({ page }) => {
+  await startPassAndPlay(page);
+  // Turn 1: Player 1 discards card 1 and draws from deck with 6
+  await page.keyboard.press('1');
+  await page.keyboard.press('d');
+  const firstDiscardedSuit = (await readSave(page)).justDiscardedSuit;
+  const suitOrder = ['orange', 'void', 'tuxedo', 'calico', 'ragdoll'];
+  const firstSuitKey = String(suitOrder.indexOf(firstDiscardedSuit) + 1);
+
+  // Locked pile cannot be drawn by pressing its column number
+  await page.keyboard.press(firstSuitKey);
+  expect(await eventTypes(page)).toEqual(['discard']);
+
+  await page.keyboard.press('6');
+  await page.locator('#btn-reveal-hand').click();
+
+  // Turn 2: Player 2 plays card 1 to an expedition, then takes Player 1's discard with 1-5
+  await page.keyboard.press('1');
+  await page.keyboard.press('p');
+  await expect(page.locator(`#discard-${firstDiscardedSuit} .slot-key`)).toHaveText(firstSuitKey);
+
+  await page.keyboard.press(firstSuitKey);
+  expect(await eventTypes(page)).toEqual(['discard', 'draw-deck', 'play', 'draw-discard']);
 });
 
 test('holding Enter does not run on into the draw', async ({ page }) => {
@@ -88,4 +137,25 @@ test('focus moves into a dialog, stays there, and returns on close', async ({ pa
   await page.keyboard.press('Escape');
   await expect(page.locator('#modal-settings')).toHaveCount(0);
   await expect(page.locator('#btn-settings')).toBeFocused();
+});
+
+test('Shift+? opens the shortcuts dialog and ? or Escape closes it', async ({ page }) => {
+  await startPassAndPlay(page);
+  const firstCard = page.locator('button.hand-card').first();
+  await firstCard.focus();
+
+  await page.keyboard.press('Shift+?');
+  await expect(page.locator('#modal-shortcuts')).toBeVisible();
+  await expect(page.locator('#modal-shortcuts')).toBeFocused();
+
+  // Pressing ? again toggles it closed and restores focus
+  await page.keyboard.press('Shift+?');
+  await expect(page.locator('#modal-shortcuts')).toHaveCount(0);
+  await expect(firstCard).toBeFocused();
+
+  // Opening again and closing with Escape also works
+  await page.keyboard.press('Shift+?');
+  await expect(page.locator('#modal-shortcuts')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#modal-shortcuts')).toHaveCount(0);
 });

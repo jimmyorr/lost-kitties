@@ -1,14 +1,15 @@
-import { PHASES } from '../game/constants.js';
-import { canPlayToExpedition } from '../game/engine.js';
+import { PHASES, SUIT_IDS } from '../game/constants.js';
+import { canPlayToExpedition, canDrawFromDiscard } from '../game/engine.js';
 
 /**
  * Map a key press to a game action, or null when the key does nothing.
  *
  * `context` describes what the player can currently do:
- * - overlay: 'lightbox' | 'modal' | null
+ * - overlay: 'lightbox' | 'shortcuts' | 'modal' | 'pass' | 'summary' | null
  * - peekOpen: whether a discard history popover is open
  * - player: the human whose turn it is, or null when nobody may act
  * - phase, selectedCardId
+ * - discards, justDiscardedSuit, deckCount: board draw state
  * - controlFocused: whether an enabled control has focus (Space belongs to it)
  */
 export function resolveShortcut(event, context) {
@@ -16,17 +17,53 @@ export function resolveShortcut(event, context) {
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return null;
 
   const { key } = event;
-  const { overlay, peekOpen, player, phase, selectedCardId, controlFocused } = context;
+  const {
+    overlay,
+    peekOpen,
+    player,
+    phase,
+    selectedCardId,
+    discards,
+    justDiscardedSuit = null,
+    deckCount = 1,
+    controlFocused,
+  } = context;
+
+  if (key === '?') {
+    if (overlay === 'shortcuts') return { action: 'close-modal' };
+    if (!overlay) return { action: 'open-shortcuts' };
+    return null;
+  }
 
   if (overlay) {
     if (key !== 'Escape') return null;
-    return { action: overlay === 'lightbox' ? 'close-card-lightbox' : 'close-modal' };
+    if (overlay === 'lightbox') return { action: 'close-card-lightbox' };
+    if (overlay === 'modal' || overlay === 'shortcuts') return { action: 'close-modal' };
+    return null;
   }
   if (key === 'Escape' && peekOpen) return { action: 'close-peek' };
   if (!player) return null;
 
+  const letter = key.toLowerCase();
+  if (letter === 's' && (phase === PHASES.PLAY || phase === PHASES.DRAW)) {
+    return { action: 'toggle-sort' };
+  }
+
   if (phase === PHASES.DRAW) {
-    return key === ' ' && !controlFocused ? { action: 'draw-deck' } : null;
+    if (key >= '1' && key <= '5') {
+      const suit = SUIT_IDS[Number(key) - 1];
+      if (discards && canDrawFromDiscard({ phase, discards, justDiscardedSuit }, suit)) {
+        return { action: 'draw-discard', suit };
+      }
+      return null;
+    }
+    if (key === '6') {
+      return deckCount > 0 ? { action: 'draw-deck' } : null;
+    }
+    if (key === ' ' && !controlFocused) {
+      return deckCount > 0 ? { action: 'draw-deck' } : null;
+    }
+    return null;
   }
   if (phase !== PHASES.PLAY) return null;
 
@@ -35,12 +72,26 @@ export function resolveShortcut(event, context) {
     return card ? { action: 'select-card', cardId: card.id } : null;
   }
 
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    const { hand } = player;
+    if (!hand || hand.length === 0) return null;
+    const currentIndex = hand.findIndex((card) => card.id === selectedCardId);
+    let nextCard;
+    if (currentIndex === -1) {
+      nextCard = key === 'ArrowRight' ? hand[0] : hand[hand.length - 1];
+    } else {
+      if (hand.length === 1) return null;
+      const step = key === 'ArrowRight' ? 1 : -1;
+      nextCard = hand[(currentIndex + step + hand.length) % hand.length];
+    }
+    return { action: 'select-card', cardId: nextCard.id };
+  }
+
   const selected = player.hand.find((card) => card.id === selectedCardId);
   if (!selected) return null;
   if (key === 'Escape') return { action: 'clear-selection' };
 
-  const letter = key.toLowerCase();
-  if (letter === 'e' && canPlayToExpedition(selected, player.expeditions[selected.suit])) {
+  if (letter === 'p' && canPlayToExpedition(selected, player.expeditions[selected.suit])) {
     return { action: 'play-expedition', suit: selected.suit };
   }
   if (letter === 'd') return { action: 'discard-selected', suit: selected.suit };

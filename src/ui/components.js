@@ -167,9 +167,10 @@ export function renderApp(state, ui) {
           ${renderSidePanel(topPlayer, topRoundScore.total, true, ui)}
 
           <!-- Center discard piles -->
-          ${SUIT_IDS.map((suitId) =>
+          ${SUIT_IDS.map((suitId, idx) =>
             renderDiscardSlot({
               suitId,
+              suitIndex: idx + 1,
               pile: state.discards[suitId],
               state,
               selectedCard,
@@ -207,6 +208,7 @@ export function renderApp(state, ui) {
       ${ui.modal === 'setup' ? renderSetupModal(ui, state) : ''}
       ${ui.modal === 'settings' ? renderSettingsModal(ui) : ''}
       ${ui.modal === 'rules' ? renderRulesModal() : ''}
+      ${ui.modal === 'shortcuts' ? renderShortcutsModal() : ''}
       ${showPassCurtain ? renderPassCurtain(state) : ''}
       ${showSummary ? renderRoundSummaryModal(state) : ''}
     </div>
@@ -394,7 +396,7 @@ function renderExpeditionChip(card, isRecent, isFlashing) {
   `;
 }
 
-function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, peekSuit, flashCardId, cardTheme }) {
+function renderDiscardSlot({ suitId, suitIndex, pile, state, selectedCard, isHumanTurn, peekSuit, flashCardId, cardTheme }) {
   const suit = SUITS[suitId];
   const topCard = pile.length > 0 ? pile[pile.length - 1] : null;
   const topCardArt = topCard ? resolveCardArt(cardTheme, topCard, suit) : null;
@@ -428,6 +430,7 @@ function renderDiscardSlot({ suitId, pile, state, selectedCard, isHumanTurn, pee
 
   return `
     <div class="${classes}" id="discard-${suitId}" ${interactiveAttrs}>
+      ${isDrawable ? `<kbd class="slot-key" aria-hidden="true">${suitIndex}</kbd>` : ''}
       ${
         peekSuit === suitId && pile.length > 1
           ? `<div class="discard-peek" role="dialog" aria-label="${suit.name} discard history">
@@ -479,6 +482,7 @@ function renderDeckPanel(state, isHumanTurn, cardTheme) {
 
   return `
     <div class="deck-panel">
+      ${canDraw ? `<kbd class="slot-key" aria-hidden="true">6</kbd>` : ''}
       <button
         class="deck-card ${canDraw ? 'deck-card--active' : ''} ${cardBack ? 'deck-card--illustrated' : ''}"
         id="btn-draw-deck"
@@ -494,6 +498,7 @@ function renderDeckPanel(state, isHumanTurn, cardTheme) {
         }
         <span class="deck-card__count ${lowDeck ? 'deck-card__count--low' : ''}" id="deck-count">${state.deck.length}</span>
         <span class="deck-card__label">${canDraw ? 'Draw' : 'Deck'}</span>
+        ${canDraw ? `<span class="deck-card__key" aria-hidden="true">Space</span>` : ''}
       </button>
     </div>
   `;
@@ -536,7 +541,7 @@ function renderSidePanel(player, roundTotal, isOpponent, ui) {
         isOpponent
           ? `<span class="side-panel__meta">${ui.aiThinking ? 'Thinking…' : `${player.hand.length} cards`}</span>`
           : `<button class="btn btn--sm btn--ghost" id="btn-sort-hand" data-action="toggle-sort" type="button">
-              Sort: ${ui.sortBy === 'suit' ? 'Suit' : 'Rank'}
+              Sort: ${ui.sortBy === 'suit' ? 'Suit' : 'Rank'} <kbd class="keycap" aria-hidden="true">S</kbd>
             </button>`
       }
     </aside>
@@ -597,7 +602,7 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
                   ${canPlaySelected ? '' : 'disabled'}
                   ${delta ? `aria-label="Play, column score goes from ${delta.before} to ${delta.after}"` : ''}
                 >
-                  Play${delta ? ` <span class="play-preview">${delta.before} → ${delta.after}</span>` : ''}
+                  Play${delta ? ` <span class="play-preview">${delta.before} → ${delta.after}</span>` : ''}${canPlaySelected ? ` <kbd class="keycap keycap--on-primary" aria-hidden="true">P</kbd>` : ''}
                 </button>
                 <button
                   class="btn btn--sm"
@@ -606,7 +611,7 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
                   data-action="discard-selected"
                   data-suit="${selectedCard.suit}"
                 >
-                  Discard
+                  Discard <kbd class="keycap" aria-hidden="true">D</kbd>
                 </button>
                 <span class="turn-prompt turn-prompt--desktop" id="turn-prompt">${escapeHtml(prompt)}</span>
               `
@@ -695,8 +700,8 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand
                          <span class="hand-card__rank">${rankText}</span>
                          ${getSuitIconSvg(card.suit)}
                        </span>
-                       <span class="hand-card__key">${index + 1}</span>`
-                    : `<span class="hand-card__key">${index + 1}</span>
+                       ${canSelect ? `<span class="hand-card__key" aria-hidden="true">${index + 1}</span>` : ''}`
+                    : `${canSelect ? `<span class="hand-card__key" aria-hidden="true">${index + 1}</span>` : ''}
                        <span class="hand-card__rank">${rankText}</span>
                        ${getSuitIconSvg(card.suit)}
                        <span class="hand-card__suit">${suit.shortName}</span>`
@@ -1100,7 +1105,86 @@ function renderRulesModal() {
             <li>1 / 2 / 3 wagers multiply subtotal by <strong>×2 / ×3 / ×4</strong>.</li>
             <li>8+ cards in a suit (wagers count): <strong>+20</strong> after multiplication.</li>
           </ul>
-          <p class="muted">Round ends when the last deck card is drawn. Keys: 1–8 select, E play, D discard, Space draw.</p>
+          <p class="muted">Round ends when the last deck card is drawn. Press <kbd class="kbd kbd--inline">?</kbd> for keyboard shortcuts.</p>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn--primary" type="button" data-action="close-modal">Done</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderShortcutsModal() {
+  return `
+    <div class="modal-backdrop" id="modal-shortcuts" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="shortcuts-title" data-backdrop-dismiss="true">
+      <div class="modal-card modal-card--shortcuts">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title" id="shortcuts-title">Keyboard shortcuts</h2>
+            <p class="modal-subtitle">Press <kbd class="kbd kbd--inline">?</kbd> or <kbd class="kbd kbd--inline">Esc</kbd> to close</p>
+          </div>
+        </div>
+
+        <div class="shortcut-groups">
+          <div class="shortcut-group">
+            <span class="setup-label">Play phase</span>
+            <dl class="shortcut-list">
+              <div class="shortcut-row">
+                <dt>Select card in hand</dt>
+                <dd><kbd class="kbd">1</kbd><span class="shortcut-sep">–</span><kbd class="kbd">8</kbd></dd>
+              </div>
+              <div class="shortcut-row">
+                <dt>Move selection</dt>
+                <dd><kbd class="kbd">←</kbd><kbd class="kbd">→</kbd></dd>
+              </div>
+              <div class="shortcut-row">
+                <dt>Play to column</dt>
+                <dd><kbd class="kbd">P</kbd></dd>
+              </div>
+              <div class="shortcut-row">
+                <dt>Discard selected</dt>
+                <dd><kbd class="kbd">D</kbd></dd>
+              </div>
+              <div class="shortcut-row">
+                <dt>Clear selection</dt>
+                <dd><kbd class="kbd">Esc</kbd></dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="shortcut-group">
+            <span class="setup-label">Draw phase</span>
+            <dl class="shortcut-list">
+              <div class="shortcut-row">
+                <dt>Take from discard pile</dt>
+                <dd><kbd class="kbd">1</kbd><span class="shortcut-sep">–</span><kbd class="kbd">5</kbd></dd>
+              </div>
+              <div class="shortcut-row">
+                <dt>Draw from deck</dt>
+                <dd><kbd class="kbd">Space</kbd><span class="shortcut-sep">or</span><kbd class="kbd">6</kbd></dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="shortcut-group">
+            <span class="setup-label">General</span>
+            <dl class="shortcut-list">
+              <div class="shortcut-row">
+                <dt>Toggle hand sort</dt>
+                <dd><kbd class="kbd">S</kbd></dd>
+              </div>
+              <div class="shortcut-row">
+                <dt>Keyboard shortcuts</dt>
+                <dd><kbd class="kbd">?</kbd></dd>
+              </div>
+              <div class="shortcut-row">
+                <dt>Close dialog or preview</dt>
+                <dd><kbd class="kbd">Esc</kbd></dd>
+              </div>
+            </dl>
+          </div>
         </div>
 
         <div class="modal-footer">

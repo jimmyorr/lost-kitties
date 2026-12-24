@@ -776,6 +776,7 @@ input:focus-visible {
 }
 
 .deck-panel {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -783,6 +784,29 @@ input:focus-visible {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 6px;
+}
+
+.slot-key {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
 }
 
 .deck-card {
@@ -827,6 +851,43 @@ input:focus-visible {
   font-size: 0.68rem;
   font-weight: 600;
   opacity: 0.75;
+}
+
+.deck-card__key {
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent-ink) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-ink) 28%, transparent);
+  color: var(--accent-ink);
+  opacity: 0.9;
+}
+
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 5px;
+  min-width: 16px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  background: var(--surface-well);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.keycap--on-primary {
+  background: color-mix(in srgb, var(--accent-ink) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent-ink) 32%, transparent);
+  color: var(--accent-ink);
 }
 
 /* ==========================================================================
@@ -1230,6 +1291,76 @@ input:focus-visible {
   padding-left: 18px;
 }
 
+/* Keyboard shortcuts dialog */
+.modal-card--shortcuts {
+  max-width: 420px;
+}
+
+.shortcut-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.shortcut-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.shortcut-row dt {
+  margin: 0;
+}
+
+.shortcut-row dd {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.shortcut-sep {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  background: var(--surface-well);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.kbd--inline {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-size: 0.68rem;
+  vertical-align: 1px;
+}
+
 /* Suit color helpers */
 .suit--orange {
   --lane-color: var(--suit-orange);
@@ -1613,7 +1744,10 @@ input:focus-visible {
     transform: translateY(-5px);
   }
 
-  .hand-card__key {
+  .hand-card__key,
+  .slot-key,
+  .deck-card__key,
+  .keycap {
     display: none;
   }
 
@@ -1628,6 +1762,15 @@ input:focus-visible {
   .hand-card .suit-icon {
     width: 12px;
     height: 12px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .hand-card__key,
+  .slot-key,
+  .deck-card__key,
+  .keycap {
+    display: none;
   }
 }
 
@@ -1981,11 +2124,13 @@ input:focus-visible {
 }
 
 .deck-card--illustrated .deck-card__count,
-.deck-card--illustrated .deck-card__label {
+.deck-card--illustrated .deck-card__label,
+.deck-card--illustrated .deck-card__key {
   position: relative;
   z-index: 2;
   padding: 1px 7px;
   border-radius: 999px;
+  border: none;
   background: rgba(24, 24, 27, 0.78);
   color: #ffffff;
   text-shadow: none;
