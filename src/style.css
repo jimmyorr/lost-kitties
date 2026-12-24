@@ -889,8 +889,12 @@ input:focus-visible {
   width: 1.1em;
   height: 1.1em;
   margin-left: 1px;
-  margin-right: -0.12em;
   vertical-align: -0.18em;
+}
+
+/* The suit marks have blank space at their sides */
+.turn-prompt__then {
+  margin-left: -0.15em;
 }
 
 .play-preview {

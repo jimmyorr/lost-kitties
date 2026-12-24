@@ -88,7 +88,7 @@ function renderLastTurn(state) {
 
   const player = state.players[move.player];
   const verb = move.type === 'play' ? 'played' : 'discarded';
-  const took = draw.type === 'draw-discard' ? `, took ${renderCardRef(draw)}` : '';
+  const took = draw.type === 'draw-discard' ? `<span class="turn-prompt__then">, took</span> ${renderCardRef(draw)}` : '';
   return `
     <span class="turn-prompt turn-prompt--move" id="turn-prompt">
       <span class="turn-prompt__name">${escapeHtml(player.isAI ? 'AI' : player.name)}</span>
