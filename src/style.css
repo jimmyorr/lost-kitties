@@ -20,6 +20,10 @@
   --accent: #18181b;
   --accent-hover: #27272a;
   --accent-ink: #ffffff;
+  --seg-track: #ececef;
+  --seg-active: #ffffff;
+  --seg-active-ink: #18181b;
+  --seg-active-border: rgba(24, 24, 27, 0.08);
   --tag-ink: #ffffff;
   --backdrop: rgba(24, 24, 27, 0.44);
   --deck-low-on-active: #fecdd3;
@@ -80,6 +84,10 @@
   --accent: #f4f4f5;
   --accent-hover: #e4e4e7;
   --accent-ink: #111216;
+  --seg-track: #111217;
+  --seg-active: #2c303b;
+  --seg-active-ink: #f4f4f5;
+  --seg-active-border: rgba(255, 255, 255, 0.1);
   --tag-ink: #0e0f12;
   --backdrop: rgba(0, 0, 0, 0.64);
   --deck-low-on-active: #be123c;
@@ -3075,7 +3083,7 @@ input:focus-visible {
 }
 
 .landing .segmented {
-  background: var(--surface-well);
+  background: var(--seg-track);
   padding: 3px;
   border-radius: 9px;
   gap: 3px;
@@ -3087,6 +3095,7 @@ input:focus-visible {
   border: 1px solid transparent;
   background: transparent;
   color: var(--ink-secondary);
+  font-weight: 500;
   white-space: nowrap;
   transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
@@ -3096,10 +3105,11 @@ input:focus-visible {
 }
 
 .landing .seg-btn--active {
-  background: var(--accent);
-  border-color: transparent;
-  color: var(--accent-ink);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+  background: var(--seg-active);
+  border-color: var(--seg-active-border);
+  color: var(--seg-active-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .landing .text-input {
