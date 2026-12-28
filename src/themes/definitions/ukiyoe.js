@@ -2,7 +2,7 @@ export const ukiyoeTheme = {
   id: 'ukiyoe',
   name: 'Ukiyo-e Woodblock',
   shortName: 'Woodblock',
-  description: 'Sumi-ink on aged washi paper · lucky collar bell wagers',
+  description: 'Sumi-ink on aged washi paper · Edo still-life wagers',
   artStyle: 'image',
   wagerMode: 'single',
   cardBack: 'back.webp',

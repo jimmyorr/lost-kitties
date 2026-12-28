@@ -2,7 +2,7 @@ export const risographTheme = {
   id: 'risograph',
   name: 'Mid-Century Risograph',
   shortName: 'Risograph',
-  description: 'Geometric editorial prints · pawprint starburst wagers',
+  description: 'Geometric editorial soy-ink prints · bespoke emblem wagers',
   artStyle: 'image',
   wagerMode: 'single',
   cardBack: 'back.webp',

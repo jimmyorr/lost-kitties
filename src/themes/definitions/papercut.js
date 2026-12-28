@@ -2,7 +2,7 @@ export const papercutTheme = {
   id: 'papercut',
   name: 'Tactile Paper-Cut',
   shortName: 'Paper-Cut',
-  description: 'Layered indie paper craft · sunbeam cardboard box wagers',
+  description: 'Sculpted layered paper-cut shadowboxes · craft talisman wagers',
   artStyle: 'image',
   wagerMode: 'single',
   cardBack: 'back.webp',

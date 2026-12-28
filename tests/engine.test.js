@@ -367,6 +367,47 @@ describe('AI fairness (zero cheating) & decision quality', () => {
       assert.deepEqual(draw, { source: 'deck' });
     }
   });
+
+  it('never discards an immediately playable next card in a started expedition (Medium & Hard)', () => {
+    for (const difficulty of [AI_DIFFICULTIES.MEDIUM, AI_DIFFICULTIES.HARD]) {
+      const base = createMatch({ mode: GAME_MODES.AI, difficulty }, seededRng(42));
+      const pos = {
+        ...base,
+        activePlayer: 1,
+        phase: PHASES.PLAY,
+        players: [
+          base.players[0],
+          {
+            ...base.players[1],
+            hand: [
+              { id: 'orange-3', suit: 'orange', type: 'number', value: 3 },
+              { id: 'orange-7', suit: 'orange', type: 'number', value: 7 },
+              { id: 'orange-9', suit: 'orange', type: 'number', value: 9 },
+              { id: 'ragdoll-5', suit: 'ragdoll', type: 'number', value: 5 },
+              { id: 'ragdoll-8', suit: 'ragdoll', type: 'number', value: 8 },
+              { id: 'ragdoll-10', suit: 'ragdoll', type: 'number', value: 10 },
+              { id: 'tuxedo-6', suit: 'tuxedo', type: 'number', value: 6 },
+              { id: 'tuxedo-9', suit: 'tuxedo', type: 'number', value: 9 },
+            ],
+            expeditions: {
+              ...base.players[1].expeditions,
+              orange: [{ id: 'orange-2', suit: 'orange', type: 'number', value: 2 }],
+              ragdoll: [{ id: 'ragdoll-w1', suit: 'ragdoll', type: 'wager', value: 0, wagerIndex: 1 }],
+            },
+          },
+        ],
+      };
+
+      for (let seed = 1; seed <= 30; seed++) {
+        const move = chooseAIPlay(pos, seededRng(seed));
+        assert.notDeepEqual(
+          move,
+          { action: 'discard', cardId: 'orange-3' },
+          `${difficulty} AI (seed ${seed}) should never discard orange-3 on top of orange-2`
+        );
+      }
+    }
+  });
 });
 
 describe('Full simulated AI vs AI 3-round matches across all 3 levels', () => {

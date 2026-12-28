@@ -883,6 +883,38 @@ const MEDIUM_EVAL_OPTS = { useOppTracking: false, strictRisk: false };
 const HARD_EVAL_OPTS = { useOppTracking: true, strictRisk: true };
 
 /**
+ * A discard is strictly dominated by playing the exact same card when:
+ * - the expedition is already started (`me.count > 0`),
+ * - `card` is a playable number card (`!card.isWager && card.value > me.top`), and
+ * - zero playable cards exist strictly between `me.top` and `card.value` (zero skip cost:
+ *   e.g. playing 3 right on top of 2, or playing 4 on 2 when 3 is already played/buried).
+ * Playing gives guaranteed points + bonus progress without locking the suit or gifting the card.
+ */
+function isStrictlyDominatedDiscard(pos, card) {
+  if (card.isWager) return false;
+  const s = card.suitIdx;
+  const me = pos.myExp[s];
+  if (me.count === 0 || card.value <= me.top) return false;
+  if (card.value === me.top + 1) return true;
+
+  for (let i = 0; i < pos.myHand.length; i++) {
+    const c = pos.myHand[i];
+    if (c.suitIdx === s && !c.isWager && c.value > me.top && c.value < card.value) return false;
+  }
+  const unseenS = pos.unseenBySuit[s];
+  for (let i = 0; i < unseenS.length; i++) {
+    const c = unseenS[i];
+    if (!c.isWager && c.value > me.top && c.value < card.value) return false;
+  }
+  const discPile = pos.discards[s];
+  for (let i = 0; i < discPile.length; i++) {
+    const c = discPile[i];
+    if (!c.isWager && c.value > me.top && c.value < card.value) return false;
+  }
+  return true;
+}
+
+/**
  * Medium evaluates play/discard directly using unseen card counting, turn-budget awareness,
  * and opponent defense — WITHOUT joint play+draw lookahead, WITHOUT opponent hand tracking,
  * WITHOUT convexity risk aversion, and WITHOUT 2-ply opponent-response search.
@@ -893,7 +925,8 @@ function chooseMediumPlay(obs, rng) {
 
   for (const card of obs.myHand) {
     const myTop = basePos.myExp[card.suitIdx].top;
-    if (canPlayCardStats(card, myTop)) {
+    const canPlay = canPlayCardStats(card, myTop);
+    if (canPlay) {
       const afterPlay = applyMyPlayToPos(basePos, 'play', card);
       const afterDraw = applyMyDrawToPos(afterPlay, { source: 'deck', suit: null, suitIdx: -1 });
       let score = evaluatePosition(afterDraw, MEDIUM_EVAL_OPTS);
@@ -903,21 +936,33 @@ function chooseMediumPlay(obs, rng) {
         if (card.isWager && numSum < 15) score -= (15 - numSum) * 0.9;
         else if (!card.isWager && numSum < 13 && basePos.deckCount > 14) score -= (13 - numSum) * 0.5;
       }
-      candidates.push({ action: 'play', cardId: card.id, score });
+      candidates.push({ action: 'play', cardId: card.id, card, score });
     }
 
-    const afterDisc = applyMyPlayToPos(basePos, 'discard', card);
-    const afterDiscDraw = applyMyDrawToPos(afterDisc, { source: 'deck', suit: null, suitIdx: -1 });
-    const dScore = evaluatePosition(afterDiscDraw, MEDIUM_EVAL_OPTS);
-    candidates.push({ action: 'discard', cardId: card.id, score: dScore });
+    if (!canPlay || !isStrictlyDominatedDiscard(basePos, card)) {
+      const afterDisc = applyMyPlayToPos(basePos, 'discard', card);
+      const afterDiscDraw = applyMyDrawToPos(afterDisc, { source: 'deck', suit: null, suitIdx: -1 });
+      const dScore = evaluatePosition(afterDiscDraw, MEDIUM_EVAL_OPTS);
+      candidates.push({ action: 'discard', cardId: card.id, card, score: dScore });
+    }
   }
 
   candidates.sort((a, b) => b.score - a.score);
-  // Subtle human-like variance among close top choices
-  if (candidates.length > 1 && candidates[0].score - candidates[1].score < 4.5) {
-    const pick =
-      candidates[0].score + (rng() - 0.5) * 5.0 >= candidates[1].score + (rng() - 0.5) * 5.0 ? 0 : 1;
-    return { action: candidates[pick].action, cardId: candidates[pick].cardId };
+  // Subtle human-like variance among genuinely close strategic choices,
+  // never randomly downgrading a play into discarding a playable started-suit number card.
+  if (candidates.length > 1 && candidates[0].score - candidates[1].score < 2.2) {
+    const second = candidates[1];
+    const isBlunderDiscard =
+      candidates[0].action === 'play' &&
+      second.action === 'discard' &&
+      !second.card.isWager &&
+      basePos.myExp[second.card.suitIdx].count > 0 &&
+      canPlayCardStats(second.card, basePos.myExp[second.card.suitIdx].top);
+    if (!isBlunderDiscard) {
+      const pick =
+        candidates[0].score + (rng() - 0.5) * 2.4 >= second.score + (rng() - 0.5) * 2.4 ? 0 : 1;
+      return { action: candidates[pick].action, cardId: candidates[pick].cardId };
+    }
   }
   return { action: candidates[0].action, cardId: candidates[0].cardId };
 }
@@ -985,12 +1030,15 @@ function rankPlayCandidates(obs, evalOpts) {
 
   for (const card of obs.myHand) {
     const myTop = basePos.myExp[card.suitIdx].top;
-    if (canPlayCardStats(card, myTop)) {
+    const canPlay = canPlayCardStats(card, myTop);
+    if (canPlay) {
       const res = evaluateJointPlayMove(basePos, 'play', card, evalOpts, obs.consecutiveStallDraws);
       candidates.push({ action: 'play', cardId: card.id, card, score: res.score, bestDraw: res.bestDraw });
     }
-    const dRes = evaluateJointPlayMove(basePos, 'discard', card, evalOpts, obs.consecutiveStallDraws);
-    candidates.push({ action: 'discard', cardId: card.id, card, score: dRes.score, bestDraw: dRes.bestDraw });
+    if (!canPlay || !isStrictlyDominatedDiscard(basePos, card)) {
+      const dRes = evaluateJointPlayMove(basePos, 'discard', card, evalOpts, obs.consecutiveStallDraws);
+      candidates.push({ action: 'discard', cardId: card.id, card, score: dRes.score, bestDraw: dRes.bestDraw });
+    }
   }
 
   candidates.sort((a, b) => b.score - a.score);

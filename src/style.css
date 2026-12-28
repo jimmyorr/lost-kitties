@@ -3834,6 +3834,13 @@ button.preview-card {
   touch-action: pan-y;
 }
 
+.gallery-shell :is(button, [role='button']),
+.landing-shell :is(button, [role='button']),
+.modal-card :is(button, [role='button']),
+.lane-stack--cards :is(button, [role='button']) {
+  touch-action: pan-y;
+}
+
 .gal-page {
   max-width: 1200px;
   margin: 0 auto;
@@ -3923,8 +3930,14 @@ button.preview-card {
   border-radius: 10px;
   background: var(--seg-track);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
-  touch-action: pan-x;
+  touch-action: pan-x pan-y;
+}
+
+.gal-rail :is(button, [role='button']) {
+  touch-action: pan-x pan-y;
 }
 
 .gal-rail::-webkit-scrollbar {

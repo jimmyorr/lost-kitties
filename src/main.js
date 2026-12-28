@@ -1256,6 +1256,10 @@ function handleAction(action, data = {}) {
           uiState.gallerySuitFilter = 'all';
         }
         render();
+        const shell = appEl.querySelector('.gallery-shell');
+        if (shell) shell.scrollTop = 0;
+        const pill = appEl.querySelector(`[data-action="gallery-set-theme"][data-value="${CSS.escape(value)}"]`);
+        pill?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
       }
       break;
     }
@@ -1263,6 +1267,12 @@ function handleAction(action, data = {}) {
     case 'gallery-set-suit': {
       uiState.gallerySuitFilter = value || 'all';
       render();
+      const shell = appEl.querySelector('.gallery-shell');
+      if (shell) shell.scrollTop = 0;
+      const pill = appEl.querySelector(
+        `[data-action="gallery-set-suit"][data-value="${CSS.escape(uiState.gallerySuitFilter)}"]`
+      );
+      pill?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
       break;
     }
 

@@ -250,6 +250,11 @@ test('opening Card gallery from Settings during a game stays in-app and returns 
   await expect(page.locator('#gallery-screen')).toBeVisible();
   await expect(page.locator('#gallery-back-link')).toContainText('Game');
   expect(page.url()).not.toContain('from=');
+  await expect(page.locator('#gallery-screen .gal-rail .gal-pill').first()).toHaveCSS(
+    'touch-action',
+    'pan-x pan-y'
+  );
+  await expect(page.locator('#gallery-screen .gal-card').first()).toHaveCSS('touch-action', 'pan-y');
 
   await page.locator('#gallery-screen .gal-card').first().click();
   await expect(page.locator('#card-lightbox')).toBeVisible();

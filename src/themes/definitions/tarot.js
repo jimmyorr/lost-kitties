@@ -2,7 +2,7 @@ export const tarotTheme = {
   id: 'tarot',
   name: 'Art Nouveau Tarot',
   shortName: 'Art Nouveau',
-  description: 'Botanical parchment & gold ink · paw-shake wagers',
+  description: 'Botanical parchment & gold ink · celestial talisman wagers',
   artStyle: 'image',
   wagerMode: 'single',
   cardBack: 'back.webp',
