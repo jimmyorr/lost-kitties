@@ -28,6 +28,22 @@ function createServerSocketAdapter(socket, doInstance) {
   let closed = false;
   let buffer = Buffer.alloc(0);
 
+  const safeWrite = (frame) => {
+    if (socket.destroyed || socket.writableEnded) return;
+    try {
+      socket.write(frame);
+    } catch {
+      /* ignore write errors on resetting sockets */
+    }
+  };
+
+  const cleanup = () => {
+    if (closed) return;
+    closed = true;
+    doInstance._removeSocket(ws);
+    doInstance.webSocketClose(ws);
+  };
+
   const ws = {
     serializeAttachment(val) {
       attachment = JSON.parse(JSON.stringify(val));
@@ -38,7 +54,7 @@ function createServerSocketAdapter(socket, doInstance) {
     send(data) {
       if (closed || socket.destroyed) return;
       const buf = Buffer.from(String(data), 'utf8');
-      socket.write(encodeFrame(0x1, buf));
+      safeWrite(encodeFrame(0x1, buf));
     },
     close(code = 1000, reason = '') {
       if (closed) return;
@@ -47,13 +63,18 @@ function createServerSocketAdapter(socket, doInstance) {
       const payload = Buffer.alloc(2 + reasonBuf.length);
       payload.writeUInt16BE(code, 0);
       reasonBuf.copy(payload, 2);
-      if (!socket.destroyed) {
-        socket.write(encodeFrame(0x8, payload));
+      if (!socket.destroyed && !socket.writableEnded) {
+        safeWrite(encodeFrame(0x8, payload));
         socket.end();
       }
       doInstance._removeSocket(ws);
     },
   };
+
+  socket.on('error', () => {
+    cleanup();
+    if (!socket.destroyed) socket.destroy();
+  });
 
   socket.on('data', (chunk) => {
     buffer = Buffer.concat([buffer, chunk]);
@@ -87,15 +108,13 @@ function createServerSocketAdapter(socket, doInstance) {
 
       if (opcode === 0x8) {
         if (!closed) {
-          closed = true;
-          doInstance._removeSocket(ws);
-          doInstance.webSocketClose(ws);
-          socket.end();
+          cleanup();
+          if (!socket.destroyed) socket.end();
         }
         return;
       }
       if (opcode === 0x9) {
-        socket.write(encodeFrame(0xa, payload));
+        safeWrite(encodeFrame(0xa, payload));
         continue;
       }
       if (opcode === 0x1) {
@@ -104,13 +123,7 @@ function createServerSocketAdapter(socket, doInstance) {
     }
   });
 
-  socket.on('close', () => {
-    if (!closed) {
-      closed = true;
-      doInstance._removeSocket(ws);
-      doInstance.webSocketClose(ws);
-    }
-  });
+  socket.on('close', cleanup);
 
   return ws;
 }
@@ -196,6 +209,9 @@ export async function startLocalMpServer() {
   });
 
   server.on('upgrade', async (req, socket) => {
+    socket.on('error', () => {
+      if (!socket.destroyed) socket.destroy();
+    });
     const key = req.headers['sec-websocket-key'];
     const url = new URL(`http://127.0.0.1${req.url}`);
     const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
@@ -226,6 +242,7 @@ export async function startLocalMpServer() {
     url: `http://127.0.0.1:${port}`,
     close: async () => {
       for (const inst of instances.values()) inst.close();
+      server.closeAllConnections?.();
       await new Promise((resolve) => server.close(resolve));
     },
   };
