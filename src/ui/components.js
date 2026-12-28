@@ -960,6 +960,17 @@ function renderLandingFan(cardTheme) {
   `;
 }
 
+function formatResumeMeta(state) {
+  const p0 = state.players[0];
+  const p1 = state.players[1];
+  const roundPart = state.totalRounds > 1 ? `R${state.round}/${state.totalRounds}` : '1 round';
+  if (state.round > 1 || p0.matchScore !== 0 || p1.matchScore !== 0) {
+    return `${roundPart} · ${p0.name} ${p0.matchScore}–${p1.matchScore} ${p1.name}`;
+  }
+  const oppPart = state.mode === GAME_MODES.AI ? `vs. ${p1.name}` : `${p0.name} vs. ${p1.name}`;
+  return `${roundPart} · ${state.deck.length} left · ${oppPart}`;
+}
+
 function renderLandingScreen(state, ui, cardTheme) {
   const draft = ui.setupDraft;
   const canResume = ui.hasStartedGame && !ui.online && state.phase !== PHASES.MATCH_OVER;
@@ -980,12 +991,9 @@ function renderLandingScreen(state, ui, cardTheme) {
             <div class="resume-bar" id="resume-bar">
               <div class="resume-bar__info">
                 <span class="resume-bar__title">Match in progress</span>
-                <span class="resume-bar__meta">
-                  ${state.totalRounds > 1 ? `Round ${state.round}/${state.totalRounds}` : '1 round'} ·
-                  ${escapeHtml(state.players[0].name)} ${state.players[0].matchScore}–${state.players[1].matchScore} ${escapeHtml(state.players[1].name)}
-                </span>
+                <span class="resume-bar__meta">${escapeHtml(formatResumeMeta(state))}</span>
               </div>
-              <button class="btn btn--sm btn--primary" id="btn-resume-game" type="button" data-action="resume-game">Resume</button>
+              <button class="btn btn--sm resume-bar__btn" id="btn-resume-game" type="button" data-action="resume-game">Resume</button>
             </div>
           `
           : ''
@@ -1183,7 +1191,7 @@ function renderLandingScreen(state, ui, cardTheme) {
         <nav class="landing-links" aria-label="More options">
           <button class="landing-link" id="btn-landing-rules" type="button" data-action="open-rules">Rules</button>
           <a class="landing-link" href="gallery/">Card gallery</a>
-          <button class="landing-link" id="btn-landing-settings" type="button" data-action="open-settings">${escapeHtml(cardTheme.shortName)} art</button>
+          <button class="landing-link" id="btn-landing-settings" type="button" data-action="open-settings">Card art</button>
         </nav>
       </div>
     </main>
