@@ -1,0 +1,25 @@
+name = "lost-kitties-mp"
+main = "src/index.js"
+compatibility_date = "2026-12-27"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[observability.traces]
+enabled = true
+
+[durable_objects]
+bindings = [{ name = "ROOMS", class_name = "LostKittiesRoom" }]
+
+# SQLite-backed Durable Objects are included on the Cloudflare Workers Free plan
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LostKittiesRoom"]
+
+[vars]
+# Official site (plus localhost / 127.0.0.1, always allowed for local development)
+ALLOWED_ORIGINS = "https://lost.cowneck.com,https://jimmyorr.github.io"

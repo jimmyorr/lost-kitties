@@ -9,25 +9,33 @@ import {
   writeSave,
 } from './helpers.js';
 
-test('reloading before Start still shows setup', async ({ page }) => {
+test('reloading before Start still shows the landing screen', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#modal-setup')).toBeVisible();
+  await expect(page.locator('#landing-screen')).toBeVisible();
+  await expect(page.locator('.landing-fan .fan-card')).toHaveCount(5);
   await page.reload();
-  await expect(page.locator('#modal-setup')).toBeVisible();
+  await expect(page.locator('#landing-screen')).toBeVisible();
 });
 
-test('a started match survives a reload', async ({ page }) => {
+test('a started match survives a reload and can be resumed from the landing screen', async ({ page }) => {
   await startPassAndPlay(page);
   const before = await readSave(page);
   await page.reload();
-  await expect(page.locator('#modal-setup')).toHaveCount(0);
+  await expect(page.locator('#landing-screen')).toHaveCount(0);
+  expect(await readSave(page)).toEqual(before);
+
+  await page.locator('#btn-new-game').click();
+  await expect(page.locator('#landing-screen')).toBeVisible();
+  await expect(page.locator('#btn-resume-game')).toBeVisible();
+  await page.locator('#btn-resume-game').click();
+  await expect(page.locator('#landing-screen')).toHaveCount(0);
   expect(await readSave(page)).toEqual(before);
 });
 
-test('a damaged save falls back to setup', async ({ page }) => {
+test('a damaged save falls back to the landing screen', async ({ page }) => {
   await page.goto('/');
   await writeSave(page, { players: [{}, {}], discards: {} });
-  await expect(page.locator('#modal-setup')).toBeVisible();
+  await expect(page.locator('#landing-screen')).toBeVisible();
   await page.locator('#btn-start-match').click();
   await expect(page.locator('button.hand-card')).toHaveCount(8);
 });
@@ -40,6 +48,38 @@ test('typed player names survive other setup changes', async ({ page }) => {
   await expect(page.locator('#input-p1-name')).toHaveValue('Miso');
   await page.locator('#btn-start-match').click();
   await expect(page.locator('#pass-title')).toHaveText('Pass to Miso');
+});
+
+test('undo takes back a play or discard before drawing and disappears after drawing', async ({ page }) => {
+  await startPassAndPlay(page);
+  const firstCard = page.locator('button.hand-card').first();
+  const cardId = await firstCard.getAttribute('data-card-id');
+
+  // Play to expedition, then undo via button
+  await firstCard.click();
+  await page.locator('#btn-quick-play').click();
+  await expect(page.locator('#btn-undo')).toBeVisible();
+  await expect(page.locator('button.hand-card')).toHaveCount(7);
+
+  await page.locator('#btn-undo').click();
+  await expect(page.locator('#btn-undo')).toHaveCount(0);
+  await expect(page.locator('button.hand-card')).toHaveCount(8);
+  await expect(page.locator(`#hand-card-${cardId}`)).toHaveAttribute('aria-pressed', 'true');
+  expect(await eventTypes(page)).toEqual([]);
+
+  // Discard, then undo via keyboard U
+  await page.keyboard.press('d');
+  await expect(page.locator('#btn-undo')).toBeVisible();
+  await page.keyboard.press('u');
+  await expect(page.locator('#btn-undo')).toHaveCount(0);
+  await expect(page.locator('button.hand-card')).toHaveCount(8);
+  expect(await eventTypes(page)).toEqual([]);
+
+  // Discard and draw -> undo is no longer available
+  await page.keyboard.press('d');
+  await page.keyboard.press('Space');
+  await expect(page.locator('#btn-undo')).toHaveCount(0);
+  expect(await eventTypes(page)).toEqual(['discard', 'draw-deck']);
 });
 
 test('a round ends in the summary and the next one deals', async ({ page }) => {

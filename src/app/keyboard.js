@@ -26,6 +26,7 @@ export function resolveShortcut(event, context) {
     discards,
     justDiscardedSuit = null,
     deckCount = 1,
+    canUndo = false,
     controlFocused,
   } = context;
 
@@ -50,6 +51,9 @@ export function resolveShortcut(event, context) {
   }
 
   if (phase === PHASES.DRAW) {
+    if ((letter === 'u' || letter === 'z') && canUndo) {
+      return { action: 'undo-play' };
+    }
     if (key >= '1' && key <= '5') {
       const suit = SUIT_IDS[Number(key) - 1];
       if (discards && canDrawFromDiscard({ phase, discards, justDiscardedSuit }, suit)) {

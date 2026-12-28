@@ -28,13 +28,19 @@ export function createFocusKeeper(root) {
     const active = root.contains(document.activeElement) ? document.activeElement : null;
     const activeId = active?.id || null;
     const previousId = getTopDialog()?.id || null;
+    const hadBoard = Boolean(root.querySelector('.app-shell'));
 
     update();
 
     const dialog = getTopDialog();
     const dialogId = dialog?.id || null;
+    const hasBoard = Boolean(root.querySelector('.app-shell'));
 
     if (dialogId === previousId) {
+      if (!hadBoard && hasBoard && !dialog) {
+        focusNextStep();
+        return;
+      }
       if (!active) return;
       if (active === dialog || isFocusable(active)) {
         if (document.activeElement !== active) focus(active);

@@ -257,6 +257,7 @@ export function dealRound(state, rng = Math.random, sortBy = 'suit') {
     justDiscardedSuit: null,
     justDiscardedCardId: null,
     lastBoardMove: null,
+    pendingUndo: null,
     lastAction: {
       type: 'deal',
       round: state.round,
@@ -316,6 +317,13 @@ export function playCardToExpedition(state, cardId) {
     phase: PHASES.DRAW,
     justDiscardedSuit: null,
     justDiscardedCardId: null,
+    pendingUndo: {
+      player: playerIdx,
+      action: 'play',
+      card,
+      prevLastBoardMove: state.lastBoardMove ?? null,
+      prevLastAction: state.lastAction ?? null,
+    },
     lastBoardMove: {
       destination: 'expedition',
       player: playerIdx,
@@ -377,6 +385,13 @@ export function discardCard(state, cardId) {
     phase: PHASES.DRAW,
     justDiscardedSuit: card.suit,
     justDiscardedCardId: card.id,
+    pendingUndo: {
+      player: playerIdx,
+      action: 'discard',
+      card,
+      prevLastBoardMove: state.lastBoardMove ?? null,
+      prevLastAction: state.lastAction ?? null,
+    },
     lastBoardMove: {
       destination: 'discard',
       player: playerIdx,
@@ -391,6 +406,86 @@ export function discardCard(state, cardId) {
       destination: 'discard',
       text: `${player.name} discarded ${formatCardLabel(card)}.`,
     },
+  };
+}
+
+/**
+ * Whether the active player can undo their play/discard before drawing a card.
+ * No hidden information has been revealed yet during PHASES.DRAW.
+ */
+export function canUndoPlay(state) {
+  if (!state || state.phase !== PHASES.DRAW) return false;
+  const pending = state.pendingUndo;
+  if (!pending || pending.player !== state.activePlayer) return false;
+  const card = pending.card;
+  if (!card || !card.id || !card.suit) return false;
+
+  if (pending.action === 'play') {
+    const exp = state.players?.[state.activePlayer]?.expeditions?.[card.suit];
+    return Array.isArray(exp) && exp.length > 0 && exp[exp.length - 1]?.id === card.id;
+  }
+  if (pending.action === 'discard') {
+    const pile = state.discards?.[card.suit];
+    return Array.isArray(pile) && pile.length > 0 && pile[pile.length - 1]?.id === card.id;
+  }
+  return false;
+}
+
+/**
+ * Take back the active player's play or discard before they draw a card.
+ */
+export function undoPlay(state, sortBy = 'suit') {
+  if (!canUndoPlay(state)) {
+    throw new Error('Cannot undo right now');
+  }
+
+  const playerIdx = state.activePlayer;
+  const player = state.players[playerIdx];
+  const { action, card, prevLastBoardMove, prevLastAction } = state.pendingUndo;
+  const restoredHand = sortHand([...player.hand, card], sortBy);
+
+  let nextPlayers;
+  let nextDiscards = state.discards;
+
+  if (action === 'play') {
+    const nextExpeditions = {
+      ...player.expeditions,
+      [card.suit]: player.expeditions[card.suit].slice(0, -1),
+    };
+    nextPlayers = state.players.map((p, i) =>
+      i === playerIdx ? { ...p, hand: restoredHand, expeditions: nextExpeditions } : p
+    );
+  } else {
+    nextDiscards = {
+      ...state.discards,
+      [card.suit]: state.discards[card.suit].slice(0, -1),
+    };
+    nextPlayers = state.players.map((p, i) =>
+      i === playerIdx ? { ...p, hand: restoredHand } : p
+    );
+  }
+
+  const prevEvents = Array.isArray(state.roundEvents) ? state.roundEvents : [];
+  const lastEvent = prevEvents[prevEvents.length - 1];
+  const nextEvents =
+    lastEvent &&
+    lastEvent.player === playerIdx &&
+    lastEvent.type === action &&
+    lastEvent.cardId === card.id
+      ? prevEvents.slice(0, -1)
+      : prevEvents;
+
+  return {
+    ...state,
+    players: nextPlayers,
+    discards: nextDiscards,
+    roundEvents: nextEvents,
+    phase: PHASES.PLAY,
+    justDiscardedSuit: null,
+    justDiscardedCardId: null,
+    pendingUndo: null,
+    lastBoardMove: prevLastBoardMove ?? null,
+    lastAction: prevLastAction ?? null,
   };
 }
 
@@ -485,6 +580,7 @@ function finishDraw(state, drawnCard, nextDeck, nextDiscards, source, suit, sort
     players: nextPlayers,
     justDiscardedSuit: null,
     justDiscardedCardId: null,
+    pendingUndo: null,
     lastAction: {
       type: 'draw',
       player: playerIdx,

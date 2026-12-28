@@ -121,6 +121,17 @@ describe('Keyboard shortcuts', () => {
     assert.equal(resolveShortcut({ key: ' ' }, { ...draw, controlFocused: true }), null);
     assert.equal(resolveShortcut({ key: ' ' }, context()), null);
     assert.equal(resolveShortcut({ key: '6' }, { ...draw, deckCount: 0 }), null);
+
+    // U and Z undo only during draw phase when canUndo is true
+    assert.equal(resolveShortcut({ key: 'u' }, draw), null);
+    assert.equal(resolveShortcut({ key: 'z' }, draw), null);
+    assert.deepEqual(resolveShortcut({ key: 'u' }, { ...draw, canUndo: true }), {
+      action: 'undo-play',
+    });
+    assert.deepEqual(resolveShortcut({ key: 'Z' }, { ...draw, canUndo: true }), {
+      action: 'undo-play',
+    });
+    assert.equal(resolveShortcut({ key: 'u' }, context({ canUndo: true })), null);
   });
 
   it('toggles sort with S during human turns and toggles shortcuts dialog with ?', () => {

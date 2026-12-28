@@ -71,6 +71,11 @@ export function playBonusSound() {
   notes.forEach((n, i) => playTone(n, 0.18, 'triangle', 0.07, i * 0.07));
 }
 
+export function playUndoSound() {
+  playTone(460, 0.06, 'triangle', 0.045, 0);
+  playTone(340, 0.07, 'sine', 0.04, 0.035);
+}
+
 export function playRoundEndSound() {
   const notes = [392.0, 493.88, 587.33, 783.99];
   notes.forEach((n, i) => playTone(n, 0.24, 'sine', 0.07, i * 0.09));

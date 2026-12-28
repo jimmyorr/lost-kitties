@@ -16,6 +16,8 @@ import {
   canPlayToExpedition,
   playCardToExpedition,
   discardCard,
+  canUndoPlay,
+  undoPlay,
   canDrawFromDiscard,
   drawFromDeck,
   drawFromDiscard,
@@ -185,6 +187,41 @@ describe('Ascending order, lastBoardMove & same-turn discard lock', () => {
     // Player 0's fair observation now publicly knows Player 1 took `card` from discard
     const obsForP0 = createAIObservation(state, 0);
     assert.equal(obsForP0.knownOppHand.some((c) => c.id === card.id), true);
+  });
+
+  it('undoes a play or discard before drawing, restoring hand, piles, events, and lock state', () => {
+    const start = createMatch({ mode: GAME_MODES.PASS_AND_PLAY }, seededRng(13));
+    assert.equal(canUndoPlay(start), false);
+
+    // Undo an expedition play
+    const cardA = start.players[0].hand[0];
+    const afterPlay = playCardToExpedition(start, cardA.id);
+    assert.equal(canUndoPlay(afterPlay), true);
+    const undonePlay = undoPlay(afterPlay);
+    assert.equal(undonePlay.phase, PHASES.PLAY);
+    assert.equal(canUndoPlay(undonePlay), false);
+    assert.deepEqual(undonePlay.players[0].hand, start.players[0].hand);
+    assert.deepEqual(undonePlay.players[0].expeditions, start.players[0].expeditions);
+    assert.deepEqual(undonePlay.roundEvents, start.roundEvents);
+    assert.equal(undonePlay.lastBoardMove, start.lastBoardMove);
+    assert.deepEqual(undonePlay.lastAction, start.lastAction);
+
+    // Undo a discard (and verify discard lock clears)
+    const afterDiscard = discardCard(undonePlay, cardA.id);
+    assert.equal(afterDiscard.justDiscardedSuit, cardA.suit);
+    assert.equal(canUndoPlay(afterDiscard), true);
+    const undoneDiscard = undoPlay(afterDiscard);
+    assert.equal(undoneDiscard.phase, PHASES.PLAY);
+    assert.equal(undoneDiscard.justDiscardedSuit, null);
+    assert.equal(undoneDiscard.justDiscardedCardId, null);
+    assert.deepEqual(undoneDiscard.discards, start.discards);
+    assert.deepEqual(undoneDiscard.players[0].hand, start.players[0].hand);
+    assert.deepEqual(undoneDiscard.roundEvents, start.roundEvents);
+
+    // Once a card is drawn, undo is no longer allowed
+    const afterDraw = drawFromDeck(afterDiscard);
+    assert.equal(canUndoPlay(afterDraw), false);
+    assert.throws(() => undoPlay(afterDraw), /Cannot undo/);
   });
 });
 

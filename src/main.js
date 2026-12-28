@@ -10,6 +10,8 @@ import {
   createMatch,
   playCardToExpedition,
   discardCard,
+  canUndoPlay,
+  undoPlay,
   drawFromDeck,
   drawFromDiscard,
   startNextRound,
@@ -24,6 +26,7 @@ import {
   playExpeditionSound,
   playDiscardSound,
   playDrawSound,
+  playUndoSound,
   playBonusSound,
   playRoundEndSound,
 } from './utils/sound.js';
@@ -39,12 +42,27 @@ import { loadPrefs, savePrefs, loadSavedState, saveState } from './app/storage.j
 import { attachKeyboard } from './app/keyboard.js';
 import { attachGestures } from './app/gestures.js';
 import { setupOffline } from './app/offline.js';
+import { normalizeRoomCode } from './mp/protocol.js';
+import { buildInviteUrl, parseDevServerOverride, parseRoomLink } from './mp/url.js';
+import {
+  RoomConnection,
+  checkOnlineRoom,
+  createOnlineRoom,
+  loadLastOnlineRoom,
+  loadSavedPlayerName,
+  resolveServerUrl,
+  saveLastOnlineRoom,
+  savePlayerName,
+  saveRoomToken,
+} from './mp/client.js';
 
 const appEl = document.querySelector('#app');
 const keepFocus = createFocusKeeper(appEl);
 trackInputMode();
 
 let aiTimerIds = [];
+let copiedTimerId = null;
+let pendingOnlineUndoCardId = null;
 
 const savedPrefs = loadPrefs();
 const saved = loadSavedState();
@@ -77,14 +95,17 @@ function applyCardTheme(cardTheme) {
 applyTheme(initialTheme);
 applyCardTheme(initialCardTheme);
 
-let gameState = saved || createMatch({
-  mode: GAME_MODES.AI,
-  difficulty: AI_DIFFICULTIES.MEDIUM,
-  totalRounds: 3,
-  sortBy: initialSortBy,
-});
+let localGameState =
+  saved ||
+  createMatch({
+    mode: GAME_MODES.AI,
+    difficulty: AI_DIFFICULTIES.MEDIUM,
+    totalRounds: 3,
+    sortBy: initialSortBy,
+  });
 
 const uiState = {
+  screen: saved ? 'game' : 'landing',
   selectedCardId: null,
   justDrawnCardId: null,
   inspectedCard: null,
@@ -96,15 +117,49 @@ const uiState = {
   aiThinking: false,
   peekingBoard: false,
   hasStartedGame: Boolean(saved),
-  modal: saved ? null : 'setup',
+  modal: null,
+  mpBusy: null,
+  mpError: '',
+  mpJoinCode: '',
+  lastOnlineRoom: loadLastOnlineRoom(),
+  lobbyNameDraft: null,
+  online: null,
   setupDraft: {
-    mode: gameState.mode || GAME_MODES.AI,
-    difficulty: normalizeDifficulty(gameState.difficulty),
-    totalRounds: gameState.totalRounds || 3,
-    p1Name: gameState.mode === GAME_MODES.PASS_AND_PLAY ? gameState.players[0].name : 'Player 1',
-    p2Name: gameState.mode === GAME_MODES.PASS_AND_PLAY ? gameState.players[1].name : 'Player 2',
+    mode: localGameState.mode || GAME_MODES.AI,
+    difficulty: normalizeDifficulty(localGameState.difficulty),
+    totalRounds: localGameState.totalRounds || 3,
+    p1Name:
+      localGameState.mode === GAME_MODES.PASS_AND_PLAY
+        ? localGameState.players[0].name
+        : 'Player 1',
+    p2Name:
+      localGameState.mode === GAME_MODES.PASS_AND_PLAY
+        ? localGameState.players[1].name
+        : 'Player 2',
+    onlineName: loadSavedPlayerName(),
   },
 };
+
+function getActiveGameState() {
+  if (uiState.online?.room?.state) {
+    return uiState.online.room.state;
+  }
+  return localGameState;
+}
+
+function isOnlineActive() {
+  return Boolean(uiState.online);
+}
+
+function isMyOnlineTurn(state = getActiveGameState()) {
+  const room = uiState.online?.room;
+  if (!room || !state || room.mySeat === null) return false;
+  return (
+    state.activePlayer === room.mySeat &&
+    !state.players[room.mySeat]?.isAI &&
+    (state.phase === PHASES.PLAY || state.phase === PHASES.DRAW)
+  );
+}
 
 function persistPrefs() {
   savePrefs({
@@ -131,38 +186,73 @@ function clearAITimers() {
   uiState.aiThinking = false;
 }
 
+function sortMyOnlineHand(room) {
+  if (!room?.state || room.mySeat === null) return room;
+  const seat = room.mySeat;
+  const players = room.state.players.map((p, idx) =>
+    idx === seat ? { ...p, hand: sortHand(p.hand, uiState.sortBy) } : p
+  );
+  return {
+    ...room,
+    state: {
+      ...room.state,
+      players,
+    },
+  };
+}
+
+function syncRoomUrl(code) {
+  try {
+    const url = new URL(window.location.href);
+    const devServer = parseDevServerOverride(url.hash, url.search, url.hostname);
+    url.hash = '';
+    url.search = '';
+    if (code) url.searchParams.set('room', code);
+    if (devServer) url.searchParams.set('server', devServer);
+    window.history.replaceState(null, '', url.toString());
+  } catch {
+    /* ignore history errors */
+  }
+}
+
 function render() {
-  keepFocus(() => morphHtml(appEl, renderApp(gameState, uiState)));
-  // Until a match is started, the board behind the setup dialog is only a backdrop.
-  if (uiState.hasStartedGame) saveState(gameState);
+  const state = getActiveGameState();
+  keepFocus(() => morphHtml(appEl, renderApp(state, uiState)));
+  // Only persist local solo / pass-and-play matches.
+  if (uiState.hasStartedGame && !uiState.online) saveState(localGameState);
 }
 
 function isOverlayBlockingAI() {
-  return Boolean(uiState.modal || uiState.inspectedCard);
+  return Boolean(uiState.modal || uiState.inspectedCard || uiState.screen !== 'game');
+}
+
+function isRoundFinished(state = getActiveGameState()) {
+  return state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER;
 }
 
 function scheduleAIDraw(delay = 620) {
   const t2 = setTimeout(() => {
     if (
+      uiState.online ||
       isOverlayBlockingAI() ||
-      gameState.phase !== PHASES.DRAW ||
-      !gameState.players[gameState.activePlayer].isAI
+      localGameState.phase !== PHASES.DRAW ||
+      !localGameState.players[localGameState.activePlayer].isAI
     ) {
       uiState.aiThinking = false;
       render();
       return;
     }
 
-    const drawDecision = chooseAIDraw(gameState);
+    const drawDecision = chooseAIDraw(localGameState);
     if (drawDecision.source === 'discard') {
-      gameState = drawFromDiscard(gameState, drawDecision.suit, uiState.sortBy);
+      localGameState = drawFromDiscard(localGameState, drawDecision.suit, uiState.sortBy);
     } else {
-      gameState = drawFromDeck(gameState, uiState.sortBy);
+      localGameState = drawFromDeck(localGameState, uiState.sortBy);
     }
     playDrawSound();
     uiState.aiThinking = false;
 
-    if (isRoundFinished()) {
+    if (isRoundFinished(localGameState)) {
       uiState.peekingBoard = false;
       playRoundEndSound();
     }
@@ -173,17 +263,17 @@ function scheduleAIDraw(delay = 620) {
 }
 
 function maybeScheduleAITurn() {
+  if (uiState.online) return;
   if (isOverlayBlockingAI()) return;
-  if (gameState.phase !== PHASES.PLAY && gameState.phase !== PHASES.DRAW) return;
-  const active = gameState.players[gameState.activePlayer];
+  if (localGameState.phase !== PHASES.PLAY && localGameState.phase !== PHASES.DRAW) return;
+  const active = localGameState.players[localGameState.activePlayer];
   if (!active || !active.isAI) return;
   if (uiState.aiThinking) return;
 
   uiState.aiThinking = true;
   render();
 
-  // Resume cleanly if reloaded or unpaused mid-turn during AI's DRAW phase
-  if (gameState.phase === PHASES.DRAW) {
+  if (localGameState.phase === PHASES.DRAW) {
     scheduleAIDraw(450);
     return;
   }
@@ -193,22 +283,23 @@ function maybeScheduleAITurn() {
 
   const t1 = setTimeout(() => {
     if (
+      uiState.online ||
       isOverlayBlockingAI() ||
-      gameState.phase !== PHASES.PLAY ||
-      !gameState.players[gameState.activePlayer].isAI
+      localGameState.phase !== PHASES.PLAY ||
+      !localGameState.players[localGameState.activePlayer].isAI
     ) {
       uiState.aiThinking = false;
       render();
       return;
     }
 
-    const decision = chooseAIPlay(gameState);
+    const decision = chooseAIPlay(localGameState);
     if (decision.action === 'play') {
-      gameState = playCardToExpedition(gameState, decision.cardId);
-      if (gameState.lastAction?.reachedBonus) playBonusSound();
+      localGameState = playCardToExpedition(localGameState, decision.cardId);
+      if (localGameState.lastAction?.reachedBonus) playBonusSound();
       else playExpeditionSound();
     } else {
-      gameState = discardCard(gameState, decision.cardId);
+      localGameState = discardCard(localGameState, decision.cardId);
       playDiscardSound();
     }
     render();
@@ -216,6 +307,236 @@ function maybeScheduleAITurn() {
   }, playDelay);
 
   aiTimerIds.push(t1);
+}
+
+function handleOnlineRoomUpdate(incomingRoom) {
+  if (!uiState.online) return;
+  const prevRoom = uiState.online.room;
+  const prevState = prevRoom?.state || null;
+  const nextRoom = sortMyOnlineHand(incomingRoom);
+  const nextState = nextRoom.state || null;
+
+  uiState.online.room = nextRoom;
+  uiState.online.error = '';
+
+  if (nextRoom.mySeat !== null) {
+    const seatName = nextRoom.seats[nextRoom.mySeat]?.name || '';
+    const lastInfo = { code: nextRoom.code, name: seatName };
+    saveLastOnlineRoom(lastInfo);
+    uiState.lastOnlineRoom = lastInfo;
+    if (uiState.lobbyNameDraft === null) {
+      uiState.lobbyNameDraft = seatName;
+    }
+  }
+
+  const nextScreen = nextRoom.started ? 'game' : 'lobby';
+  if (uiState.screen !== nextScreen) {
+    uiState.selectedCardId = null;
+    uiState.justDrawnCardId = null;
+    uiState.peekSuit = null;
+    uiState.peekingBoard = false;
+    uiState.screen = nextScreen;
+  }
+
+  // Trigger subtle audio and selection cues on new authoritative state transitions.
+  if (nextState && (!prevRoom || nextRoom.seq > prevRoom.seq)) {
+    const isFinished = isRoundFinished(nextState);
+    const wasFinished = prevState ? isRoundFinished(prevState) : false;
+
+    if (isFinished && !wasFinished) {
+      uiState.peekingBoard = false;
+      uiState.selectedCardId = null;
+      playRoundEndSound();
+    } else if (
+      prevState &&
+      prevState.phase === PHASES.DRAW &&
+      nextState.phase === PHASES.PLAY &&
+      nextState.activePlayer === prevState.activePlayer
+    ) {
+      // Pre-draw undo landed
+      playUndoSound();
+      if (nextRoom.mySeat === nextState.activePlayer && pendingOnlineUndoCardId) {
+        uiState.selectedCardId = pendingOnlineUndoCardId;
+      }
+      pendingOnlineUndoCardId = null;
+    } else if (nextState.lastAction?.type === 'play') {
+      if (nextState.lastAction.reachedBonus) playBonusSound();
+      else playExpeditionSound();
+    } else if (nextState.lastAction?.type === 'discard') {
+      playDiscardSound();
+    } else if (nextState.lastAction?.type === 'draw') {
+      playDrawSound();
+      if (nextState.lastAction.player === nextRoom.mySeat && nextState.lastAction.drawnCardId) {
+        uiState.justDrawnCardId = nextState.lastAction.drawnCardId;
+      } else {
+        uiState.justDrawnCardId = null;
+      }
+    } else if (nextState.lastAction?.type === 'deal' && !prevState) {
+      playDrawSound();
+    }
+  }
+
+  // Clear stale card selection if it's no longer our PLAY turn or card left hand.
+  if (nextState && (!isMyOnlineTurn(nextState) || nextState.phase !== PHASES.PLAY)) {
+    uiState.selectedCardId = null;
+  }
+
+  render();
+}
+
+function connectToOnlineRoom(code, { name = '', serverUrl = resolveServerUrl(), spectate = false } = {}) {
+  disconnectOnline({ keepUrl: true });
+  clearAITimers();
+
+  const cleanCode = normalizeRoomCode(code);
+  if (!cleanCode) return;
+
+  const trimmedName = (name || uiState.setupDraft.onlineName || '').trim();
+  if (trimmedName) {
+    uiState.setupDraft.onlineName = trimmedName;
+    savePlayerName(trimmedName);
+  }
+
+  uiState.mpBusy = null;
+  uiState.mpError = '';
+  uiState.modal = null;
+  uiState.selectedCardId = null;
+  uiState.justDrawnCardId = null;
+  uiState.peekSuit = null;
+  uiState.peekingBoard = false;
+  uiState.lobbyNameDraft = trimmedName || null;
+
+  const onlineState = {
+    code: cleanCode,
+    serverUrl,
+    status: 'connecting',
+    room: null,
+    error: '',
+    notice: '',
+    copied: false,
+    conn: null,
+  };
+  uiState.online = onlineState;
+  uiState.screen = 'lobby';
+  syncRoomUrl(cleanCode);
+
+  onlineState.conn = new RoomConnection(
+    serverUrl,
+    cleanCode,
+    trimmedName,
+    {
+      onStatus(status) {
+        if (uiState.online !== onlineState) return;
+        onlineState.status = status;
+        render();
+      },
+      onRoom(room) {
+        if (uiState.online !== onlineState) return;
+        handleOnlineRoomUpdate(room);
+      },
+      onError(message) {
+        if (uiState.online !== onlineState) return;
+        onlineState.error = message;
+        render();
+      },
+      onNotice(message) {
+        if (uiState.online !== onlineState) return;
+        onlineState.notice = message;
+        render();
+      },
+      onNotFound(missingCode) {
+        if (uiState.online !== onlineState) return;
+        saveRoomToken(missingCode, null, serverUrl);
+        if (uiState.lastOnlineRoom?.code === missingCode) {
+          saveLastOnlineRoom(null);
+          uiState.lastOnlineRoom = null;
+        }
+        disconnectOnline();
+        uiState.setupDraft.mode = 'online';
+        uiState.mpError = `Room ${missingCode} was not found or has expired.`;
+        uiState.screen = 'landing';
+        render();
+      },
+    },
+    { spectate }
+  );
+
+  render();
+}
+
+function disconnectOnline({ keepUrl = false, sendLeave = false } = {}) {
+  const online = uiState.online;
+  if (copiedTimerId) {
+    clearTimeout(copiedTimerId);
+    copiedTimerId = null;
+  }
+  pendingOnlineUndoCardId = null;
+  if (online) {
+    if (sendLeave && online.room && !online.room.started && online.room.mySeat === 1) {
+      online.conn?.send({ type: 'leave' });
+      saveRoomToken(online.code, null, online.serverUrl);
+    }
+    uiState.online = null;
+    online.conn?.close();
+  }
+  uiState.lobbyNameDraft = null;
+  if (!keepUrl) syncRoomUrl(null);
+}
+
+async function handleCreateOnlineRoom() {
+  if (uiState.mpBusy) return;
+  const nameInput = document.querySelector('#input-online-name');
+  const name = (nameInput ? nameInput.value : uiState.setupDraft.onlineName || '').trim();
+  if (name) {
+    uiState.setupDraft.onlineName = name;
+    savePlayerName(name);
+  }
+  const serverUrl = resolveServerUrl();
+  uiState.mpBusy = 'create';
+  uiState.mpError = '';
+  render();
+
+  try {
+    const code = await createOnlineRoom(serverUrl, {
+      totalRounds: uiState.setupDraft.totalRounds,
+      seats: [{ kind: 'human', name: name || 'Player 1' }, { kind: 'human' }],
+    });
+    connectToOnlineRoom(code, { name, serverUrl });
+  } catch (err) {
+    uiState.mpBusy = null;
+    uiState.mpError = err?.message || 'Could not create room.';
+    render();
+  }
+}
+
+async function handleJoinOnlineRoom(rawCode, { spectate = false } = {}) {
+  if (uiState.mpBusy) return;
+  const code = normalizeRoomCode(rawCode || uiState.mpJoinCode || '');
+  if (!code) {
+    uiState.mpError = 'Enter a valid room code (e.g. ABCD).';
+    render();
+    return;
+  }
+  const nameInput = document.querySelector('#input-online-name');
+  const name = (nameInput ? nameInput.value : uiState.setupDraft.onlineName || '').trim();
+  if (name) {
+    uiState.setupDraft.onlineName = name;
+    savePlayerName(name);
+  }
+  const serverUrl = resolveServerUrl();
+  uiState.mpBusy = 'join';
+  uiState.mpError = '';
+  render();
+
+  try {
+    await checkOnlineRoom(serverUrl, code);
+    uiState.mpJoinCode = '';
+    connectToOnlineRoom(code, { name, serverUrl, spectate });
+  } catch (err) {
+    uiState.mpBusy = null;
+    uiState.mpError = err?.message || `Room ${code} not found.`;
+    render();
+  }
 }
 
 function openCardLightbox(card) {
@@ -245,7 +566,7 @@ function closeDismissibleModal() {
     uiState.modal === 'rules' ||
     uiState.modal === 'settings' ||
     uiState.modal === 'shortcuts' ||
-    (uiState.modal === 'setup' && uiState.hasStartedGame)
+    uiState.modal === 'confirm-leave'
   ) {
     uiState.modal = null;
     render();
@@ -253,15 +574,11 @@ function closeDismissibleModal() {
   }
 }
 
-function isRoundFinished() {
-  return gameState.phase === PHASES.ROUND_OVER || gameState.phase === PHASES.MATCH_OVER;
-}
-
 function finishHumanDraw(nextState) {
-  gameState = nextState;
-  uiState.justDrawnCardId = gameState.lastAction?.drawnCardId || null;
+  localGameState = nextState;
+  uiState.justDrawnCardId = localGameState.lastAction?.drawnCardId || null;
   playDrawSound();
-  if (isRoundFinished()) {
+  if (isRoundFinished(localGameState)) {
     uiState.peekingBoard = false;
     playRoundEndSound();
   }
@@ -269,10 +586,27 @@ function finishHumanDraw(nextState) {
   maybeScheduleAITurn();
 }
 
+function commitLobbyRename() {
+  if (!uiState.online?.room || uiState.online.room.started || uiState.online.room.mySeat === null) {
+    return;
+  }
+  const input = document.querySelector('#input-lobby-name');
+  const nextName = (input ? input.value : uiState.lobbyNameDraft ?? '').trim();
+  if (!nextName) return;
+  savePlayerName(nextName);
+  uiState.setupDraft.onlineName = nextName;
+  uiState.lobbyNameDraft = nextName;
+  const currentName = uiState.online.room.seats[uiState.online.room.mySeat]?.name;
+  if (nextName !== currentName) {
+    uiState.online.conn?.send({ type: 'rename', name: nextName });
+  }
+}
+
 /**
  * Run a UI action. `data` carries the control's dataset: suit, cardId and value.
  */
-function handleAction(action, { suit, cardId, value } = {}) {
+function handleAction(action, data = {}) {
+  const { suit, cardId, value } = data;
 
   // Close peek popover on unrelated interactions
   if (action !== 'toggle-peek' && uiState.peekSuit) {
@@ -280,15 +614,28 @@ function handleAction(action, { suit, cardId, value } = {}) {
   }
 
   switch (action) {
+    case 'inspect-card': {
+      const inspectType = data.inspectType === 'wager' ? 'wager' : 'number';
+      openCardLightbox({
+        suit: data.inspectSuit || suit,
+        type: inspectType,
+        value: Number(data.inspectValue) || 0,
+        wagerIndex: Number(data.inspectWagerIndex) || undefined,
+      });
+      break;
+    }
+
     case 'select-card': {
-      if (
-        gameState.phase !== PHASES.PLAY ||
-        gameState.players[gameState.activePlayer].isAI ||
-        gameState.awaitingPass ||
-        !uiState.hasStartedGame
-      ) {
-        return;
-      }
+      const state = getActiveGameState();
+      const canAct = isOnlineActive()
+        ? isMyOnlineTurn(state) && state.phase === PHASES.PLAY
+        : uiState.screen === 'game' &&
+          state.phase === PHASES.PLAY &&
+          !state.players[state.activePlayer].isAI &&
+          !state.awaitingPass &&
+          uiState.hasStartedGame;
+      if (!canAct) return;
+
       uiState.selectedCardId = uiState.selectedCardId === cardId ? null : cardId;
       uiState.justDrawnCardId = null;
       playSelectSound();
@@ -297,42 +644,95 @@ function handleAction(action, { suit, cardId, value } = {}) {
     }
 
     case 'play-expedition': {
-      if (!uiState.selectedCardId || gameState.phase !== PHASES.PLAY) return;
-      const active = gameState.players[gameState.activePlayer];
+      const state = getActiveGameState();
+      if (!uiState.selectedCardId || state.phase !== PHASES.PLAY) return;
+      if (isOnlineActive() && !isMyOnlineTurn(state)) return;
+
+      const active = state.players[state.activePlayer];
       const card = active.hand.find((c) => c.id === uiState.selectedCardId);
       if (!card || card.suit !== suit) return;
       if (!canPlayToExpedition(card, active.expeditions[suit])) return;
 
-      gameState = playCardToExpedition(gameState, card.id);
+      if (isOnlineActive()) {
+        uiState.selectedCardId = null;
+        uiState.online.conn?.send({ type: 'action', action: { type: 'play', cardId: card.id } });
+        render();
+        return;
+      }
+
+      localGameState = playCardToExpedition(localGameState, card.id);
       uiState.selectedCardId = null;
-      if (gameState.lastAction?.reachedBonus) playBonusSound();
+      if (localGameState.lastAction?.reachedBonus) playBonusSound();
       else playExpeditionSound();
       render();
       break;
     }
 
     case 'discard-selected': {
-      if (!uiState.selectedCardId || gameState.phase !== PHASES.PLAY) return;
-      const active = gameState.players[gameState.activePlayer];
+      const state = getActiveGameState();
+      if (!uiState.selectedCardId || state.phase !== PHASES.PLAY) return;
+      if (isOnlineActive() && !isMyOnlineTurn(state)) return;
+
+      const active = state.players[state.activePlayer];
       const card = active.hand.find((c) => c.id === uiState.selectedCardId);
       if (!card || card.suit !== suit) return;
 
-      gameState = discardCard(gameState, card.id);
+      if (isOnlineActive()) {
+        uiState.selectedCardId = null;
+        uiState.online.conn?.send({ type: 'action', action: { type: 'discard', cardId: card.id } });
+        render();
+        return;
+      }
+
+      localGameState = discardCard(localGameState, card.id);
       uiState.selectedCardId = null;
       playDiscardSound();
       render();
       break;
     }
 
+    case 'undo-play': {
+      const state = getActiveGameState();
+      if (!canUndoPlay(state)) return;
+      if (isOnlineActive()) {
+        if (!isMyOnlineTurn(state)) return;
+        pendingOnlineUndoCardId = state.pendingUndo?.card?.id || null;
+        uiState.online.conn?.send({ type: 'action', action: { type: 'undo' } });
+        return;
+      }
+      if (localGameState.players[localGameState.activePlayer].isAI) return;
+      const undoneCardId = localGameState.pendingUndo?.card?.id || null;
+      localGameState = undoPlay(localGameState, uiState.sortBy);
+      uiState.selectedCardId = undoneCardId;
+      uiState.justDrawnCardId = null;
+      playUndoSound();
+      render();
+      break;
+    }
+
     case 'draw-deck': {
-      if (gameState.phase !== PHASES.DRAW || gameState.players[gameState.activePlayer].isAI) return;
-      finishHumanDraw(drawFromDeck(gameState, uiState.sortBy));
+      const state = getActiveGameState();
+      if (state.phase !== PHASES.DRAW) return;
+      if (isOnlineActive()) {
+        if (!isMyOnlineTurn(state)) return;
+        uiState.online.conn?.send({ type: 'action', action: { type: 'draw-deck' } });
+        return;
+      }
+      if (localGameState.players[localGameState.activePlayer].isAI) return;
+      finishHumanDraw(drawFromDeck(localGameState, uiState.sortBy));
       break;
     }
 
     case 'draw-discard': {
-      if (gameState.phase !== PHASES.DRAW || gameState.players[gameState.activePlayer].isAI) return;
-      finishHumanDraw(drawFromDiscard(gameState, suit, uiState.sortBy));
+      const state = getActiveGameState();
+      if (state.phase !== PHASES.DRAW) return;
+      if (isOnlineActive()) {
+        if (!isMyOnlineTurn(state)) return;
+        uiState.online.conn?.send({ type: 'action', action: { type: 'draw-discard', suit } });
+        return;
+      }
+      if (localGameState.players[localGameState.activePlayer].isAI) return;
+      finishHumanDraw(drawFromDiscard(localGameState, suit, uiState.sortBy));
       break;
     }
 
@@ -343,7 +743,6 @@ function handleAction(action, { suit, cardId, value } = {}) {
     }
 
     case 'close-peek': {
-      // Already closed above
       render();
       break;
     }
@@ -357,13 +756,17 @@ function handleAction(action, { suit, cardId, value } = {}) {
     case 'toggle-sort': {
       uiState.sortBy = uiState.sortBy === 'suit' ? 'value' : 'suit';
       persistPrefs();
-      gameState = {
-        ...gameState,
-        players: gameState.players.map((p) => ({
-          ...p,
-          hand: sortHand(p.hand, uiState.sortBy),
-        })),
-      };
+      if (uiState.online?.room) {
+        uiState.online.room = sortMyOnlineHand(uiState.online.room);
+      } else {
+        localGameState = {
+          ...localGameState,
+          players: localGameState.players.map((p) => ({
+            ...p,
+            hand: sortHand(p.hand, uiState.sortBy),
+          })),
+        };
+      }
       playSelectSound();
       render();
       break;
@@ -436,17 +839,31 @@ function handleAction(action, { suit, cardId, value } = {}) {
       break;
     }
 
+    case 'open-landing':
     case 'open-setup': {
       clearAITimers();
-      uiState.setupDraft.mode = gameState.mode || GAME_MODES.AI;
-      uiState.setupDraft.difficulty = normalizeDifficulty(gameState.difficulty);
-      uiState.setupDraft.totalRounds = gameState.totalRounds || 3;
-      if (gameState.mode === GAME_MODES.PASS_AND_PLAY) {
-        uiState.setupDraft.p1Name = gameState.players[0].name;
-        uiState.setupDraft.p2Name = gameState.players[1].name;
+      uiState.modal = null;
+      uiState.mpError = '';
+      if (uiState.setupDraft.mode !== 'online') {
+        uiState.setupDraft.mode = localGameState.mode || GAME_MODES.AI;
       }
-      uiState.modal = 'setup';
+      uiState.setupDraft.difficulty = normalizeDifficulty(localGameState.difficulty);
+      uiState.setupDraft.totalRounds = localGameState.totalRounds || 3;
+      if (localGameState.mode === GAME_MODES.PASS_AND_PLAY) {
+        uiState.setupDraft.p1Name = localGameState.players[0].name;
+        uiState.setupDraft.p2Name = localGameState.players[1].name;
+      }
+      uiState.screen = 'landing';
       render();
+      break;
+    }
+
+    case 'resume-game': {
+      if (!uiState.hasStartedGame || uiState.online) return;
+      uiState.modal = null;
+      uiState.screen = 'game';
+      render();
+      maybeScheduleAITurn();
       break;
     }
 
@@ -474,6 +891,7 @@ function handleAction(action, { suit, cardId, value } = {}) {
 
     case 'setup-mode': {
       uiState.setupDraft.mode = value;
+      uiState.mpError = '';
       render();
       break;
     }
@@ -504,8 +922,8 @@ function handleAction(action, { suit, cardId, value } = {}) {
           ? [draft.p1Name, draft.p2Name]
           : ['You', getAIPlayerName(difficulty)];
 
-      gameState = createMatch({
-        mode: draft.mode,
+      localGameState = createMatch({
+        mode: draft.mode === GAME_MODES.PASS_AND_PLAY ? GAME_MODES.PASS_AND_PLAY : GAME_MODES.AI,
         difficulty,
         totalRounds: draft.totalRounds,
         playerNames,
@@ -518,6 +936,7 @@ function handleAction(action, { suit, cardId, value } = {}) {
       uiState.peekingBoard = false;
       uiState.hasStartedGame = true;
       uiState.modal = null;
+      uiState.screen = 'game';
       playDrawSound();
       render();
       maybeScheduleAITurn();
@@ -525,7 +944,7 @@ function handleAction(action, { suit, cardId, value } = {}) {
     }
 
     case 'reveal-hand': {
-      gameState = { ...gameState, awaitingPass: false };
+      localGameState = { ...localGameState, awaitingPass: false };
       uiState.selectedCardId = null;
       uiState.justDrawnCardId = null;
       playSelectSound();
@@ -535,7 +954,7 @@ function handleAction(action, { suit, cardId, value } = {}) {
 
     case 'next-round': {
       clearAITimers();
-      gameState = startNextRound(gameState, Math.random, uiState.sortBy);
+      localGameState = startNextRound(localGameState, Math.random, uiState.sortBy);
       uiState.selectedCardId = null;
       uiState.justDrawnCardId = null;
       uiState.peekSuit = null;
@@ -546,22 +965,183 @@ function handleAction(action, { suit, cardId, value } = {}) {
       break;
     }
 
+    // Online multiplayer actions
+    case 'mp-create': {
+      handleCreateOnlineRoom();
+      break;
+    }
+
+    case 'mp-join': {
+      handleJoinOnlineRoom(uiState.mpJoinCode, { spectate: false });
+      break;
+    }
+
+    case 'mp-rejoin': {
+      if (uiState.lastOnlineRoom?.code) {
+        handleJoinOnlineRoom(uiState.lastOnlineRoom.code, { spectate: false });
+      }
+      break;
+    }
+
+    case 'mp-copy': {
+      const code = uiState.online?.code;
+      if (!code) return;
+      const inviteUrl = buildInviteUrl(code);
+      navigator.clipboard?.writeText?.(inviteUrl).catch(() => {});
+      uiState.online.copied = true;
+      if (copiedTimerId) clearTimeout(copiedTimerId);
+      copiedTimerId = setTimeout(() => {
+        copiedTimerId = null;
+        if (uiState.online) {
+          uiState.online.copied = false;
+          render();
+        }
+      }, 1800);
+      render();
+      break;
+    }
+
+    case 'mp-rounds': {
+      if (!uiState.online?.room?.isHost) return;
+      uiState.online.conn?.send({ type: 'config', totalRounds: Number(value) });
+      break;
+    }
+
+    case 'mp-seat2': {
+      if (!uiState.online?.room?.isHost) return;
+      const seat0 = uiState.online.room.seats[0];
+      const nextSeat2 =
+        value === 'human'
+          ? { kind: 'human' }
+          : { kind: 'bot', difficulty: normalizeDifficulty(value) };
+      uiState.online.conn?.send({
+        type: 'config',
+        seats: [{ kind: 'human', name: seat0?.name }, nextSeat2],
+      });
+      break;
+    }
+
+    case 'mp-take-seat': {
+      if (!uiState.online?.conn) return;
+      uiState.online.conn.takeSeat(Number(value));
+      break;
+    }
+
+    case 'mp-start': {
+      if (!uiState.online?.room?.isHost) return;
+      commitLobbyRename();
+      uiState.online.conn?.send({ type: 'start' });
+      break;
+    }
+
+    case 'mp-next-round': {
+      if (!uiState.online?.conn) return;
+      uiState.online.conn.send({ type: 'next-round', ready: value !== 'cancel' });
+      break;
+    }
+
+    case 'mp-rematch': {
+      if (!uiState.online?.conn) return;
+      uiState.online.conn.send({ type: 'rematch', ready: value !== 'cancel' });
+      break;
+    }
+
+    case 'mp-lobby': {
+      if (!uiState.online?.room?.isHost) return;
+      uiState.online.conn?.send({ type: 'lobby' });
+      break;
+    }
+
+    case 'mp-retry': {
+      uiState.online?.conn?.retryNow();
+      break;
+    }
+
+    case 'mp-dismiss-error': {
+      if (uiState.online) {
+        uiState.online.error = '';
+        render();
+      }
+      break;
+    }
+
+    case 'mp-leave-prompt': {
+      if (!uiState.online) return;
+      const state = uiState.online.room?.state;
+      const inProgress =
+        state &&
+        uiState.online.room.mySeat !== null &&
+        state.phase !== PHASES.MATCH_OVER;
+      if (inProgress) {
+        uiState.modal = 'confirm-leave';
+        render();
+      } else {
+        handleAction('mp-leave');
+      }
+      break;
+    }
+
+    case 'mp-leave': {
+      disconnectOnline({ sendLeave: true });
+      uiState.modal = null;
+      uiState.setupDraft.mode = 'online';
+      uiState.screen = 'landing';
+      render();
+      break;
+    }
+
     default:
       break;
   }
 }
 
-// Keep typed player names in setupDraft across modal re-renders
+// Keep typed names & room code synced cleanly across re-renders
 appEl.addEventListener('input', (event) => {
-  if (event.target.id === 'input-p1-name') {
-    uiState.setupDraft.p1Name = event.target.value;
-  } else if (event.target.id === 'input-p2-name') {
-    uiState.setupDraft.p2Name = event.target.value;
+  const { id, value } = event.target;
+  if (id === 'input-p1-name') {
+    uiState.setupDraft.p1Name = value;
+  } else if (id === 'input-p2-name') {
+    uiState.setupDraft.p2Name = value;
+  } else if (id === 'input-online-name') {
+    uiState.setupDraft.onlineName = value;
+  } else if (id === 'input-room-code') {
+    uiState.mpJoinCode = value;
+    uiState.mpError = '';
+    const joinBtn = document.querySelector('#btn-join-room');
+    if (joinBtn) {
+      joinBtn.disabled = Boolean(uiState.mpBusy) || !normalizeRoomCode(value);
+    }
+  } else if (id === 'input-lobby-name') {
+    uiState.lobbyNameDraft = value;
   }
 });
 
+appEl.addEventListener('change', (event) => {
+  if (event.target.id === 'input-lobby-name') {
+    commitLobbyRename();
+  }
+});
+
+appEl.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') return;
+  if (event.target.id === 'input-room-code') {
+    event.preventDefault();
+    handleJoinOnlineRoom(event.target.value, { spectate: false });
+  } else if (event.target.id === 'input-lobby-name') {
+    event.preventDefault();
+    commitLobbyRename();
+    event.target.blur();
+  }
+});
+
+window.addEventListener('online', () => {
+  if (uiState.screen === 'landing') render();
+});
+window.addEventListener('offline', () => {
+  if (uiState.screen === 'landing') render();
+});
+
 function handleTap(targetEl) {
-  // Click directly on dismissible modal backdrop
   if (targetEl.matches('[data-backdrop-dismiss="true"]')) {
     closeDismissibleModal();
     return;
@@ -579,24 +1159,37 @@ function handleTap(targetEl) {
 }
 
 function getKeyboardContext() {
-  const active = gameState.players[gameState.activePlayer];
-  const showSummary = isRoundFinished() && !uiState.modal && !uiState.peekingBoard;
+  const state = getActiveGameState();
+  const showSummary =
+    uiState.screen === 'game' &&
+    isRoundFinished(state) &&
+    !uiState.modal &&
+    !uiState.peekingBoard;
+
   let overlay = null;
   if (uiState.inspectedCard) overlay = 'lightbox';
   else if (uiState.modal === 'shortcuts') overlay = 'shortcuts';
   else if (uiState.modal) overlay = 'modal';
-  else if (gameState.awaitingPass) overlay = 'pass';
+  else if (uiState.screen !== 'game') overlay = 'landing';
+  else if (!isOnlineActive() && state.awaitingPass) overlay = 'pass';
   else if (showSummary) overlay = 'summary';
+
+  const myTurn = isOnlineActive()
+    ? isMyOnlineTurn(state)
+    : uiState.screen === 'game' &&
+      !state.awaitingPass &&
+      !state.players[state.activePlayer].isAI;
 
   return {
     overlay,
     peekOpen: Boolean(uiState.peekSuit),
-    player: gameState.awaitingPass || active.isAI ? null : active,
-    phase: gameState.phase,
+    player: myTurn ? state.players[state.activePlayer] : null,
+    phase: state.phase,
     selectedCardId: uiState.selectedCardId,
-    discards: gameState.discards,
-    justDiscardedSuit: gameState.justDiscardedSuit,
-    deckCount: gameState.deck.length,
+    discards: state.discards,
+    justDiscardedSuit: state.justDiscardedSuit,
+    deckCount: state.deck.length,
+    canUndo: myTurn && canUndoPlay(state),
   };
 }
 
@@ -608,6 +1201,19 @@ attachGestures({
 });
 attachKeyboard({ getContext: getKeyboardContext, onAction: handleAction });
 
-render();
+const roomLink = parseRoomLink(
+  window.location.hash,
+  window.location.search,
+  window.location.hostname
+);
+
+if (roomLink) {
+  connectToOnlineRoom(roomLink.room, {
+    serverUrl: resolveServerUrl(roomLink.server || ''),
+  });
+} else {
+  render();
+  maybeScheduleAITurn();
+}
+
 document.documentElement.classList.remove('booting');
-maybeScheduleAITurn();

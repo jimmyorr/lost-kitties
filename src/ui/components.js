@@ -9,6 +9,7 @@ import {
 import {
   canPlayToExpedition,
   canDrawFromDiscard,
+  canUndoPlay,
   scorePlayerExpeditions,
   previewPlayDelta,
 } from '../game/engine.js';
@@ -19,6 +20,16 @@ import {
   resolveCardArt,
   resolveCardBack,
 } from '../themes/index.js';
+import { normalizeRoomCode } from '../mp/protocol.js';
+import { isBrowserOnline } from '../mp/client.js';
+
+const LANDING_FAN_CARDS = [
+  { id: 'orange-2', suit: 'orange', type: 'number', value: 2 },
+  { id: 'void-w1', suit: 'void', type: 'wager', value: 0, wagerIndex: 1 },
+  { id: 'tuxedo-7', suit: 'tuxedo', type: 'number', value: 7 },
+  { id: 'calico-5', suit: 'calico', type: 'number', value: 5 },
+  { id: 'ragdoll-10', suit: 'ragdoll', type: 'number', value: 10 },
+];
 
 function escapeHtml(str) {
   return String(str)
@@ -71,6 +82,27 @@ function formatSigned(n) {
   return String(n);
 }
 
+function settingsIconSvg() {
+  return `
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+    </svg>
+  `;
+}
+
+function renderSuitHairline() {
+  return `
+    <div class="suit-hairline" aria-hidden="true">
+      <i class="suit-hairline__seg suit--orange"></i>
+      <i class="suit-hairline__seg suit--void"></i>
+      <i class="suit-hairline__seg suit--tuxedo"></i>
+      <i class="suit-hairline__seg suit--calico"></i>
+      <i class="suit-hairline__seg suit--ragdoll"></i>
+    </div>
+  `;
+}
+
 /** A card as its rank and suit mark, with the suit's name for screen readers. */
 function renderCardRef(event) {
   const rank = event.cardType === 'wager' ? '×' : event.value;
@@ -100,20 +132,72 @@ function renderLastTurn(state) {
 /**
  * Determine which player sits at the bottom ("viewer") vs top ("opponent").
  */
-export function getPerspective(state) {
+export function getPerspective(state, ui = null) {
+  if (ui?.online?.room) {
+    const mySeat = ui.online.room.mySeat;
+    const bottomIdx = mySeat === 1 ? 1 : 0;
+    return { bottomIdx, topIdx: 1 - bottomIdx };
+  }
   const bottomIdx = state.mode === GAME_MODES.PASS_AND_PLAY ? state.activePlayer : 0;
   const topIdx = 1 - bottomIdx;
   return { bottomIdx, topIdx };
 }
 
+function resolveActiveScreen(ui) {
+  if (ui.screen) return ui.screen;
+  if (ui.online) {
+    return ui.online.room?.started ? 'game' : 'lobby';
+  }
+  return ui.hasStartedGame ? 'game' : 'landing';
+}
+
+function renderDialogs(state, ui, cardTheme, { showPassCurtain = false, showSummary = false } = {}) {
+  return `
+    <div class="dialog-layer" ${ui.inspectedCard ? 'inert' : ''}>
+      ${ui.modal === 'settings' ? renderSettingsModal(ui) : ''}
+      ${ui.modal === 'rules' ? renderRulesModal() : ''}
+      ${ui.modal === 'shortcuts' ? renderShortcutsModal() : ''}
+      ${ui.modal === 'confirm-leave' ? renderConfirmLeaveModal(ui) : ''}
+      ${showPassCurtain ? renderPassCurtain(state) : ''}
+      ${showSummary ? renderRoundSummaryModal(state, ui) : ''}
+    </div>
+    ${ui.inspectedCard ? renderCardLightbox(ui.inspectedCard, cardTheme) : ''}
+  `;
+}
+
 /**
- * Render the minimal Lost Kitties app shell.
+ * Render the Lost Kitties app (landing screen, online lobby, or active game board).
  */
 export function renderApp(state, ui) {
-  const { bottomIdx, topIdx } = getPerspective(state);
+  const cardTheme = getCardTheme(ui.cardTheme);
+  const screen = resolveActiveScreen(ui);
+  const hasModal = Boolean(ui.modal || ui.inspectedCard);
+
+  if (screen === 'landing') {
+    return `
+      <div class="landing-shell" ${hasModal ? 'inert' : ''}>
+        ${renderLandingScreen(state, ui, cardTheme)}
+      </div>
+      ${renderDialogs(state, ui, cardTheme)}
+    `;
+  }
+
+  if (screen === 'lobby') {
+    return `
+      <div class="landing-shell" ${hasModal ? 'inert' : ''}>
+        ${renderLobbyScreen(ui)}
+      </div>
+      ${renderDialogs(state, ui, cardTheme)}
+    `;
+  }
+
+  const isOnline = Boolean(ui.online?.room);
+  const mySeat = isOnline ? ui.online.room.mySeat : null;
+  const isSpectator = isOnline && mySeat === null;
+  const { bottomIdx, topIdx } = getPerspective(state, ui);
   const bottomPlayer = state.players[bottomIdx];
   const topPlayer = state.players[topIdx];
-  const cardTheme = getCardTheme(ui.cardTheme);
+
   // The other player's latest card flashes so their move is easy to spot.
   const flashCardId =
     !state.awaitingPass && state.lastBoardMove?.player === topIdx
@@ -123,30 +207,35 @@ export function renderApp(state, ui) {
   const bottomRoundScore = scorePlayerExpeditions(bottomPlayer.expeditions);
   const topRoundScore = scorePlayerExpeditions(topPlayer.expeditions);
 
-  const isHumanTurn =
-    !state.players[state.activePlayer].isAI &&
-    !state.awaitingPass &&
-    (state.phase === PHASES.PLAY || state.phase === PHASES.DRAW);
+  const isHumanTurn = isOnline
+    ? mySeat !== null &&
+      state.activePlayer === mySeat &&
+      !state.players[mySeat].isAI &&
+      (state.phase === PHASES.PLAY || state.phase === PHASES.DRAW)
+    : !state.players[state.activePlayer].isAI &&
+      !state.awaitingPass &&
+      (state.phase === PHASES.PLAY || state.phase === PHASES.DRAW);
 
   const selectedCard =
     isHumanTurn && state.phase === PHASES.PLAY && ui.selectedCardId
       ? bottomPlayer.hand.find((c) => c.id === ui.selectedCardId) || null
       : null;
 
-  const hideHand = Boolean(state.awaitingPass || !ui.hasStartedGame);
+  const hideHand = isOnline ? isSpectator : Boolean(state.awaitingPass || !ui.hasStartedGame);
   const showSummary =
     (state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER) &&
     !ui.modal &&
     !ui.peekingBoard;
-  const showPassCurtain = state.awaitingPass && !ui.modal;
+  const showPassCurtain = !isOnline && state.awaitingPass && !ui.modal;
   const hasOverlay = Boolean(ui.modal || showPassCurtain || showSummary || ui.inspectedCard);
 
   return `
     <div class="app-shell" ${hasOverlay ? 'inert' : ''}>
       ${renderTopHud(state, ui)}
+      ${isOnline ? renderOnlineNetBanner(ui) : ''}
 
       <main class="board" aria-label="Game board">
-        ${renderMobileOppBar(topPlayer, topRoundScore.total, ui)}
+        ${renderMobileOppBar(topPlayer, topRoundScore.total, ui, topIdx)}
 
         <section class="board-grid" aria-label="Expeditions and discard piles">
           <!-- Opponent expeditions -->
@@ -164,7 +253,7 @@ export function renderApp(state, ui) {
               cardTheme,
             })
           ).join('')}
-          ${renderSidePanel(topPlayer, topRoundScore.total, true, ui)}
+          ${renderSidePanel(topPlayer, topRoundScore.total, true, ui, topIdx, isSpectator)}
 
           <!-- Center discard piles -->
           ${SUIT_IDS.map((suitId, idx) =>
@@ -196,7 +285,7 @@ export function renderApp(state, ui) {
               cardTheme,
             })
           ).join('')}
-          ${renderSidePanel(bottomPlayer, bottomRoundScore.total, false, ui)}
+          ${renderSidePanel(bottomPlayer, bottomRoundScore.total, false, ui, bottomIdx, isSpectator)}
         </section>
 
         ${renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundScore.total, isHumanTurn, ui, cardTheme)}
@@ -204,15 +293,7 @@ export function renderApp(state, ui) {
       </main>
     </div>
 
-    <div class="dialog-layer" ${ui.inspectedCard ? 'inert' : ''}>
-      ${ui.modal === 'setup' ? renderSetupModal(ui, state) : ''}
-      ${ui.modal === 'settings' ? renderSettingsModal(ui) : ''}
-      ${ui.modal === 'rules' ? renderRulesModal() : ''}
-      ${ui.modal === 'shortcuts' ? renderShortcutsModal() : ''}
-      ${showPassCurtain ? renderPassCurtain(state) : ''}
-      ${showSummary ? renderRoundSummaryModal(state) : ''}
-    </div>
-    ${ui.inspectedCard ? renderCardLightbox(ui.inspectedCard, cardTheme) : ''}
+    ${renderDialogs(state, ui, cardTheme, { showPassCurtain, showSummary })}
   `;
 }
 
@@ -223,12 +304,23 @@ function renderTopHud(state, ui) {
   const isFinished = state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER;
   const scoreboardClass =
     state.totalRounds === 1 ? 'scoreboard scoreboard--single-round' : 'scoreboard';
+  const online = ui.online;
 
   return `
     <header class="top-hud">
       <div class="hud-left">
-        <span class="brand-title">Lost Kitties</span>
+        <button class="brand-btn" type="button" data-action="${online ? 'mp-leave-prompt' : 'open-landing'}" title="${online ? 'Leave online room' : 'Home screen'}">
+          <span class="brand-title">Lost Kitties</span>
+        </button>
         <span class="round-badge" id="round-indicator">${roundLabel}</span>
+        ${
+          online
+            ? `<button class="room-pill" id="hud-room-badge" type="button" data-action="mp-copy" title="Copy room invite link">
+                <span class="mp-dot mp-dot--${escapeHtml(online.status || 'connecting')}"></span>
+                <span>${online.copied ? 'Copied!' : escapeHtml(online.code)}</span>
+              </button>`
+            : ''
+        }
         <div class="${scoreboardClass}" aria-label="Match score">
           <span class="score-entry score-entry--p0 ${!isFinished && state.activePlayer === 0 ? 'score-entry--active' : ''}" title="${escapeHtml(p0.name)}">
             <span class="score-name">${escapeHtml(p0.name)}</span>
@@ -245,25 +337,63 @@ function renderTopHud(state, ui) {
       <div class="hud-actions">
         <button class="btn btn--sm btn--ghost" id="btn-rules" data-action="open-rules" type="button">Rules</button>
         <button class="btn btn--sm btn--ghost btn--icon" id="btn-settings" data-action="open-settings" type="button" aria-label="Settings" title="Settings">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
-          </svg>
+          ${settingsIconSvg()}
         </button>
-        <button class="btn btn--sm" id="btn-new-game" data-action="open-setup" type="button">New</button>
+        ${
+          online
+            ? `<button class="btn btn--sm" id="btn-leave-online" data-action="mp-leave-prompt" type="button">Leave</button>`
+            : `<button class="btn btn--sm" id="btn-new-game" data-action="open-landing" type="button">Menu</button>`
+        }
       </div>
     </header>
   `;
 }
 
-function renderMobileOppBar(player, roundTotal, ui) {
+function renderOnlineNetBanner(ui) {
+  const online = ui.online;
+  if (!online) return '';
+  if (online.error) {
+    return `
+      <div class="net-banner net-banner--error" role="alert">
+        <span>${escapeHtml(online.error)}</span>
+        <button class="btn btn--xs" type="button" data-action="mp-dismiss-error">Dismiss</button>
+      </div>
+    `;
+  }
+  if (online.status === 'connected') return '';
+  const text =
+    online.status === 'offline'
+      ? 'Offline — waiting for connection…'
+      : online.status === 'reconnecting'
+        ? 'Connection lost — reconnecting…'
+        : 'Connecting to room…';
+  return `
+    <div class="net-banner" role="status" aria-live="polite">
+      <span><span class="mp-dot mp-dot--${escapeHtml(online.status || 'connecting')}"></span> ${escapeHtml(text)}</span>
+      ${
+        online.status === 'reconnecting'
+          ? `<button class="btn btn--xs" type="button" data-action="mp-retry">Retry</button>`
+          : ''
+      }
+    </div>
+  `;
+}
+
+function renderMobileOppBar(player, roundTotal, ui, oppIdx = 1) {
   const scoreClass =
     roundTotal > 0 ? 'val--pos' : roundTotal < 0 ? 'val--neg' : '';
+  const seat = ui.online?.room?.seats?.[oppIdx];
+  const away = Boolean(seat && seat.kind === 'human' && !seat.connected);
+  const metaHtml = ui.aiThinking
+    ? '<span class="thinking-dot">Thinking…</span>'
+    : away
+      ? '<span class="opp-bar__away">Away</span>'
+      : `<span>${player.hand.length} cards</span>`;
   return `
     <div class="opp-bar" aria-label="Opponent status">
       <span class="opp-bar__name">${escapeHtml(player.name)}</span>
       <span class="opp-bar__meta">
-        ${ui.aiThinking ? '<span class="thinking-dot">Thinking…</span>' : `<span>${player.hand.length} cards</span>`}
+        ${metaHtml}
         <span class="opp-bar__score ${scoreClass}">${formatSigned(roundTotal)}</span>
       </span>
     </div>
@@ -527,19 +657,32 @@ function renderDeckPile(state, canDraw, cardTheme) {
   `;
 }
 
-function renderSidePanel(player, roundTotal, isOpponent, ui) {
+function renderSidePanel(player, roundTotal, isOpponent, ui, playerIdx = 0, isSpectator = false) {
   const scoreClass =
     roundTotal > 0 ? 'val--pos' : roundTotal < 0 ? 'val--neg' : '';
+  const seat = ui.online?.room?.seats?.[playerIdx];
+  const away = Boolean(seat && seat.kind === 'human' && !seat.connected);
+  const label = isSpectator
+    ? `Player ${playerIdx + 1}`
+    : isOpponent
+      ? 'Opponent'
+      : 'You';
 
   return `
     <aside class="side-panel ${isOpponent ? 'side-panel--opponent' : 'side-panel--player'}">
-      <span class="side-panel__label">${isOpponent ? 'Opponent' : 'You'}</span>
+      <span class="side-panel__label">${label}</span>
       <span class="side-panel__name">${escapeHtml(player.name)}</span>
       <span class="side-panel__score ${scoreClass}">${formatSigned(roundTotal)}</span>
 
       ${
-        isOpponent
-          ? `<span class="side-panel__meta">${ui.aiThinking ? 'Thinking…' : `${player.hand.length} cards`}</span>`
+        isOpponent || isSpectator
+          ? `<span class="side-panel__meta">${
+              isOpponent && ui.aiThinking
+                ? 'Thinking…'
+                : away
+                  ? 'Away'
+                  : `${player.hand.length} cards`
+            }</span>`
           : `<button class="btn btn--sm btn--ghost" id="btn-sort-hand" data-action="toggle-sort" type="button">
               Sort: ${ui.sortBy === 'suit' ? 'Suit' : 'Rank'} <kbd class="keycap" aria-hidden="true">S</kbd>
             </button>`
@@ -549,21 +692,34 @@ function renderSidePanel(player, roundTotal, isOpponent, ui) {
 }
 
 function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHumanTurn, ui, cardTheme) {
-  const activeIsAI = state.players[state.activePlayer].isAI;
+  const activePlayer = state.players[state.activePlayer];
+  const activeIsAI = activePlayer.isAI;
+  const isOnline = Boolean(ui.online?.room);
+  const mySeat = isOnline ? ui.online.room.mySeat : null;
+  const isSpectator = isOnline && mySeat === null;
+  const waitingForOnlineOpponent = isOnline && !isSpectator && !isHumanTurn;
+  const activeSeat = isOnline ? ui.online.room.seats?.[state.activePlayer] : null;
+  const activeAway = Boolean(activeSeat && activeSeat.kind === 'human' && !activeSeat.connected);
+
   const canPlaySelected =
     selectedCard && canPlayToExpedition(selectedCard, bottomPlayer.expeditions[selectedCard.suit]);
   const delta = canPlaySelected
     ? previewPlayDelta(selectedCard, bottomPlayer.expeditions[selectedCard.suit])
     : null;
   const canDraw = isHumanTurn && state.phase === PHASES.DRAW && state.deck.length > 0;
+  const canUndo = isHumanTurn && canUndoPlay(state);
   const hasDrawableDiscard = canDraw && SUIT_IDS.some((s) => canDrawFromDiscard(state, s));
   const isFinished = state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER;
 
   let prompt = '';
   if (isFinished) {
     prompt = state.phase === PHASES.MATCH_OVER ? 'Match complete.' : `Round ${state.round} complete.`;
+  } else if (isSpectator) {
+    prompt = `Watching · ${activePlayer.name}'s turn.`;
   } else if (activeIsAI) {
-    prompt = 'AI thinking…';
+    prompt = isOnline ? `${activePlayer.name} thinking…` : 'AI thinking…';
+  } else if (waitingForOnlineOpponent) {
+    prompt = activeAway ? `${activePlayer.name} is away…` : `Waiting for ${activePlayer.name}…`;
   } else if (state.phase === PHASES.PLAY) {
     if (selectedCard) {
       const suit = SUITS[selectedCard.suit];
@@ -580,7 +736,12 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
   }
 
   const showLastTurn =
-    !isFinished && !activeIsAI && state.phase === PHASES.PLAY && !selectedCard;
+    !isFinished &&
+    !activeIsAI &&
+    !waitingForOnlineOpponent &&
+    !isSpectator &&
+    state.phase === PHASES.PLAY &&
+    !selectedCard;
   const promptHtml =
     (showLastTurn && renderLastTurn(state)) ||
     `<span class="turn-prompt" id="turn-prompt">${escapeHtml(prompt)}</span>`;
@@ -615,7 +776,20 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
                 </button>
                 <span class="turn-prompt turn-prompt--desktop" id="turn-prompt">${escapeHtml(prompt)}</span>
               `
-              : promptHtml
+              : canUndo
+                ? `
+                  <button
+                    class="btn btn--sm btn--undo"
+                    id="btn-undo"
+                    type="button"
+                    data-action="undo-play"
+                    aria-label="Undo play or discard before drawing"
+                  >
+                    Undo <kbd class="keycap" aria-hidden="true">U</kbd>
+                  </button>
+                  <span class="turn-prompt" id="turn-prompt">${escapeHtml(prompt)}</span>
+                `
+                : promptHtml
         }
       </div>
 
@@ -715,23 +889,117 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand
   `;
 }
 
-function renderSetupModal(ui, state) {
+function renderLandingMasthead(subtitle = 'Five suits · Two players') {
+  return `
+    <header class="landing-hero">
+      <div class="landing-hero__main">
+        <div class="landing-brand">
+          <img class="landing-crest" src="favicon.svg" alt="" width="44" height="44" />
+          <div class="landing-titles">
+            <h1 class="landing-title">Lost Kitties</h1>
+            <p class="landing-subtitle">${escapeHtml(subtitle)}</p>
+          </div>
+        </div>
+        <button
+          class="btn btn--sm btn--ghost btn--icon landing-settings-btn"
+          id="btn-settings"
+          data-action="open-settings"
+          type="button"
+          aria-label="Settings"
+          title="Settings"
+        >
+          ${settingsIconSvg()}
+        </button>
+      </div>
+      ${renderSuitHairline()}
+    </header>
+  `;
+}
+
+function renderLandingFan(cardTheme) {
+  return `
+    <div class="landing-fan" data-card-theme="${escapeHtml(cardTheme.id)}" aria-label="${escapeHtml(cardTheme.name)} card showcase">
+      ${LANDING_FAN_CARDS.map((card, i) => {
+        const suit = SUITS[card.suit];
+        const rankText = card.type === 'wager' ? '×' : String(card.value);
+        const art = resolveCardArt(cardTheme, card, suit);
+        const classes = [
+          'fan-card',
+          `fan-card--${i}`,
+          `suit--${card.suit}`,
+          card.type === 'wager' ? 'fan-card--wager' : '',
+          art ? 'fan-card--illustrated' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return `
+          <button
+            class="${classes}"
+            type="button"
+            data-action="inspect-card"
+            data-suit="${card.suit}"
+            data-card-id="${card.id}"
+            ${cardInspectAttrs(card)}
+            aria-label="Preview ${suit.name} ${card.type === 'wager' ? 'wager' : card.value}"
+          >
+            ${
+              art
+                ? `${renderCardArtLayer(art)}
+                   <span class="fan-card__index">
+                     <span class="fan-card__rank">${rankText}</span>
+                     ${getSuitIconSvg(card.suit)}
+                   </span>`
+                : `<span class="fan-card__rank">${rankText}</span>
+                   ${getSuitIconSvg(card.suit)}
+                   <span class="fan-card__suit">${suit.shortName}</span>`
+            }
+          </button>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderLandingScreen(state, ui, cardTheme) {
   const draft = ui.setupDraft;
-  const dismissible = ui.hasStartedGame;
+  const canResume = ui.hasStartedGame && !ui.online && state.phase !== PHASES.MATCH_OVER;
+  const onlineAvailable = isBrowserOnline();
+  const busy = Boolean(ui.mpBusy);
+  const lastRoom = ui.lastOnlineRoom;
+  const joinCode = ui.mpJoinCode || '';
+  const canJoin = onlineAvailable && !busy && Boolean(normalizeRoomCode(joinCode));
 
   return `
-    <div class="modal-backdrop" id="modal-setup" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="setup-title" ${dismissible ? 'data-backdrop-dismiss="true"' : ''}>
-      <div class="modal-card">
-        <div class="modal-header">
-          <h2 class="modal-title" id="setup-title">New game</h2>
-        </div>
+    <main class="landing" id="landing-screen" aria-label="Lost Kitties home">
+      ${renderLandingMasthead('Five suits · Two players')}
+      ${renderLandingFan(cardTheme)}
 
+      ${
+        canResume
+          ? `
+            <div class="resume-bar" id="resume-bar">
+              <div class="resume-bar__info">
+                <span class="resume-bar__title">Match in progress</span>
+                <span class="resume-bar__meta">
+                  ${state.totalRounds > 1 ? `Round ${state.round}/${state.totalRounds}` : '1 round'} ·
+                  ${escapeHtml(state.players[0].name)} ${state.players[0].matchScore}–${state.players[1].matchScore} ${escapeHtml(state.players[1].name)}
+                </span>
+              </div>
+              <button class="btn btn--sm btn--primary" id="btn-resume-game" type="button" data-action="resume-game">Resume</button>
+            </div>
+          `
+          : ''
+      }
+
+      <section class="landing-card" aria-label="Game setup">
         <div class="setup-section">
           <span class="setup-label">Mode</span>
-          <div class="segmented">
+          <div class="segmented segmented--3" role="tablist" aria-label="Game mode">
             <button
               class="seg-btn ${draft.mode === GAME_MODES.AI ? 'seg-btn--active' : ''}"
               type="button"
+              role="tab"
+              aria-selected="${draft.mode === GAME_MODES.AI}"
               data-action="setup-mode"
               data-value="${GAME_MODES.AI}"
               id="opt-mode-ai"
@@ -741,11 +1009,24 @@ function renderSetupModal(ui, state) {
             <button
               class="seg-btn ${draft.mode === GAME_MODES.PASS_AND_PLAY ? 'seg-btn--active' : ''}"
               type="button"
+              role="tab"
+              aria-selected="${draft.mode === GAME_MODES.PASS_AND_PLAY}"
               data-action="setup-mode"
               data-value="${GAME_MODES.PASS_AND_PLAY}"
               id="opt-mode-pnp"
             >
               Pass &amp; play
+            </button>
+            <button
+              class="seg-btn ${draft.mode === 'online' ? 'seg-btn--active' : ''}"
+              type="button"
+              role="tab"
+              aria-selected="${draft.mode === 'online'}"
+              data-action="setup-mode"
+              data-value="online"
+              id="opt-mode-online"
+            >
+              Online
             </button>
           </div>
         </div>
@@ -772,18 +1053,47 @@ function renderSetupModal(ui, state) {
                 </div>
               </div>
             `
-            : `
-              <div class="setup-section">
-                <span class="setup-label">Players</span>
-                <div class="name-inputs">
-                  <input class="text-input" id="input-p1-name" type="text" maxlength="20" value="${escapeHtml(draft.p1Name)}" placeholder="Player 1" aria-label="Player 1 name" />
-                  <input class="text-input" id="input-p2-name" type="text" maxlength="20" value="${escapeHtml(draft.p2Name)}" placeholder="Player 2" aria-label="Player 2 name" />
+            : draft.mode === GAME_MODES.PASS_AND_PLAY
+              ? `
+                <div class="setup-section">
+                  <span class="setup-label">Players</span>
+                  <div class="name-inputs">
+                    <input class="text-input" id="input-p1-name" type="text" maxlength="20" value="${escapeHtml(draft.p1Name)}" placeholder="Player 1" aria-label="Player 1 name" />
+                    <input class="text-input" id="input-p2-name" type="text" maxlength="20" value="${escapeHtml(draft.p2Name)}" placeholder="Player 2" aria-label="Player 2 name" />
+                  </div>
                 </div>
-              </div>
-            `
+              `
+              : `
+                ${
+                  lastRoom
+                    ? `
+                      <div class="rejoin-bar" id="rejoin-bar">
+                        <div class="resume-bar__info">
+                          <span class="resume-bar__title">Recent room <strong>${escapeHtml(lastRoom.code)}</strong></span>
+                          <span class="resume-bar__meta">Reclaim your seat${lastRoom.name ? ` as ${escapeHtml(lastRoom.name)}` : ''}</span>
+                        </div>
+                        <button class="btn btn--sm" id="btn-rejoin-room" type="button" data-action="mp-rejoin" ${busy || !onlineAvailable ? 'disabled' : ''}>Rejoin</button>
+                      </div>
+                    `
+                    : ''
+                }
+                <div class="setup-section">
+                  <label class="setup-label" for="input-online-name">Your name</label>
+                  <input
+                    class="text-input"
+                    id="input-online-name"
+                    type="text"
+                    maxlength="20"
+                    value="${escapeHtml(draft.onlineName || '')}"
+                    placeholder="Player 1"
+                    autocomplete="off"
+                    autocapitalize="words"
+                  />
+                </div>
+              `
         }
 
-        <div class="setup-section">
+        <div class="setup-section setup-section--last">
           <span class="setup-label">Rounds</span>
           <div class="segmented">
             <button
@@ -805,15 +1115,295 @@ function renderSetupModal(ui, state) {
           </div>
         </div>
 
+        ${
+          draft.mode === 'online'
+            ? `
+              <div class="online-panel">
+                <button
+                  class="btn btn--primary landing-cta"
+                  id="btn-create-room"
+                  type="button"
+                  data-action="mp-create"
+                  ${busy || !onlineAvailable ? 'disabled' : ''}
+                >
+                  ${busy === 'create' ? 'Creating room…' : 'Create room'}
+                </button>
+
+                <div class="online-divider"><span>or join by code</span></div>
+
+                <div class="join-row">
+                  <input
+                    class="text-input code-input"
+                    id="input-room-code"
+                    type="text"
+                    maxlength="12"
+                    value="${escapeHtml(joinCode)}"
+                    placeholder="Room code"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    enterkeyhint="go"
+                    aria-label="Room code"
+                    ${onlineAvailable ? '' : 'disabled'}
+                  />
+                  <button
+                    class="btn"
+                    id="btn-join-room"
+                    type="button"
+                    data-action="mp-join"
+                    ${canJoin ? '' : 'disabled'}
+                  >
+                    ${busy === 'join' ? 'Joining…' : 'Join'}
+                  </button>
+                </div>
+
+                ${
+                  !onlineAvailable
+                    ? `<p class="mp-note">Offline — Solo vs. AI and Pass &amp; play still work.</p>`
+                    : ''
+                }
+                ${ui.mpError ? `<p class="mp-err" id="mp-error" role="alert">${escapeHtml(ui.mpError)}</p>` : ''}
+              </div>
+            `
+            : ''
+        }
+      </section>
+
+      <div class="landing-foot">
+        ${
+          draft.mode !== 'online'
+            ? `
+              <button class="btn btn--primary landing-cta" id="btn-start-match" type="button" data-action="start-match">
+                Start game
+              </button>
+            `
+            : ''
+        }
+        <nav class="landing-links" aria-label="More options">
+          <button class="landing-link" id="btn-landing-rules" type="button" data-action="open-rules">Rules</button>
+          <a class="landing-link" href="gallery/">Card gallery</a>
+          <button class="landing-link" id="btn-landing-settings" type="button" data-action="open-settings">${escapeHtml(cardTheme.shortName)} art</button>
+        </nav>
+      </div>
+    </main>
+  `;
+}
+
+function renderLobbyScreen(ui) {
+  const online = ui.online;
+  const room = online?.room;
+  const code = room?.code || online?.code || '----';
+  const status = online?.status || 'connecting';
+  const statusLabels = {
+    connecting: 'Connecting…',
+    connected: 'Connected',
+    reconnecting: 'Reconnecting…',
+    offline: 'Offline',
+    closed: 'Disconnected',
+  };
+  const isHost = Boolean(room?.isHost);
+  const mySeat = room?.mySeat ?? null;
+  const seat2 = room?.seats?.[1];
+  const seat2Mode = seat2?.kind === 'bot' ? seat2.difficulty || 'medium' : 'human';
+  const openHumanSeat = room?.seats?.findIndex((s) => s.kind === 'human' && !s.claimed) ?? -1;
+  const spectators = Array.isArray(room?.spectators) ? room.spectators : [];
+
+  return `
+    <main class="landing lobby" id="lobby-screen" aria-label="Online room lobby">
+      ${renderLandingMasthead('Online multiplayer')}
+
+      <div class="mp-meta">
+        <span class="mp-code" id="mp-room-code">Room ${escapeHtml(code)}</span>
+        <button class="btn btn--sm" id="btn-copy-invite" type="button" data-action="mp-copy">
+          ${online?.copied ? 'Copied!' : 'Copy invite link'}
+        </button>
+        <span class="mp-status">
+          <span class="mp-dot mp-dot--${escapeHtml(status)}"></span>
+          <span>${escapeHtml(statusLabels[status] || status)}</span>
+        </span>
+      </div>
+
+      ${online?.error ? `<p class="mp-err" id="mp-lobby-error" role="alert">${escapeHtml(online.error)}</p>` : ''}
+      ${online?.notice ? `<p class="mp-note" id="mp-lobby-notice" role="status">${escapeHtml(online.notice)}</p>` : ''}
+
+      ${
+        !room
+          ? `
+            <section class="landing-card">
+              <p class="mp-waiting">
+                ${status === 'offline' ? 'Offline — waiting for connection…' : `Joining room ${escapeHtml(code)}…`}
+              </p>
+            </section>
+            <div class="landing-foot">
+              <button class="btn" id="btn-mp-leave" type="button" data-action="mp-leave">Leave room</button>
+            </div>
+          `
+          : `
+            <section class="landing-card">
+              ${
+                mySeat !== null
+                  ? `
+                    <div class="setup-section">
+                      <label class="setup-label" for="input-lobby-name">Your name</label>
+                      <input
+                        class="text-input"
+                        id="input-lobby-name"
+                        type="text"
+                        maxlength="20"
+                        value="${escapeHtml(ui.lobbyNameDraft ?? room.seats[mySeat]?.name ?? '')}"
+                        placeholder="Player ${mySeat + 1}"
+                        autocomplete="off"
+                        autocapitalize="words"
+                      />
+                    </div>
+                  `
+                  : `
+                    <div class="spectator-banner">
+                      <span>Room is full — you are watching.</span>
+                      ${
+                        openHumanSeat >= 0
+                          ? `<button class="btn btn--sm btn--primary" type="button" data-action="mp-take-seat" data-value="${openHumanSeat}">Take seat</button>`
+                          : ''
+                      }
+                    </div>
+                  `
+              }
+
+              <div class="setup-section">
+                <span class="setup-label">Rounds</span>
+                ${
+                  isHost
+                    ? `
+                      <div class="segmented">
+                        <button
+                          class="seg-btn ${room.totalRounds === 3 ? 'seg-btn--active' : ''}"
+                          type="button"
+                          data-action="mp-rounds"
+                          data-value="3"
+                        >
+                          3 rounds
+                        </button>
+                        <button
+                          class="seg-btn ${room.totalRounds === 1 ? 'seg-btn--active' : ''}"
+                          type="button"
+                          data-action="mp-rounds"
+                          data-value="1"
+                        >
+                          1 round
+                        </button>
+                      </div>
+                    `
+                    : `<div class="lobby-readonly">${room.totalRounds === 1 ? '1 round' : '3 rounds'}</div>`
+                }
+              </div>
+
+              <div class="setup-section setup-section--last">
+                <span class="setup-label">Players</span>
+                <div class="seat-list">
+                  ${room.seats
+                    .map((seat, idx) => {
+                      const isMe = mySeat === idx;
+                      const stateText =
+                        seat.kind === 'bot'
+                          ? 'AI'
+                          : !seat.claimed
+                            ? 'Waiting for player…'
+                            : seat.connected
+                              ? 'Online'
+                              : 'Away';
+                      const dotClass =
+                        seat.kind === 'bot'
+                          ? 'connected'
+                          : !seat.claimed
+                            ? 'connecting'
+                            : seat.connected
+                              ? 'connected'
+                              : 'reconnecting';
+                      return `
+                        <div class="seat-row" data-seat="${idx}">
+                          <div class="seat-row__main">
+                            <span class="seat-row__name">${escapeHtml(seat.name)}</span>
+                            <span class="seat-row__tags">
+                              ${idx === 0 ? '<span class="seat-tag">Host</span>' : ''}
+                              ${isMe ? '<span class="seat-tag seat-tag--you">You</span>' : ''}
+                            </span>
+                          </div>
+                          <span class="seat-row__status">
+                            <span class="mp-dot mp-dot--${dotClass}"></span>
+                            <span>${escapeHtml(stateText)}</span>
+                          </span>
+                        </div>
+                      `;
+                    })
+                    .join('')}
+                </div>
+
+                ${
+                  isHost
+                    ? `
+                      <div class="lobby-seat2">
+                        <span class="setup-label">Seat 2 opponent</span>
+                        <div class="segmented segmented--4">
+                          <button class="seg-btn seg-btn--compact ${seat2Mode === 'human' ? 'seg-btn--active' : ''}" type="button" data-action="mp-seat2" data-value="human">Human</button>
+                          <button class="seg-btn seg-btn--compact ${seat2Mode === 'easy' ? 'seg-btn--active' : ''}" type="button" data-action="mp-seat2" data-value="easy">Easy AI</button>
+                          <button class="seg-btn seg-btn--compact ${seat2Mode === 'medium' ? 'seg-btn--active' : ''}" type="button" data-action="mp-seat2" data-value="medium">Med AI</button>
+                          <button class="seg-btn seg-btn--compact ${seat2Mode === 'hard' ? 'seg-btn--active' : ''}" type="button" data-action="mp-seat2" data-value="hard">Hard AI</button>
+                        </div>
+                      </div>
+                    `
+                    : ''
+                }
+
+                ${
+                  spectators.length > 0
+                    ? `<p class="mp-note">Watching: ${escapeHtml(spectators.join(', '))}</p>`
+                    : ''
+                }
+              </div>
+            </section>
+
+            <div class="landing-foot">
+              ${
+                isHost
+                  ? `
+                    <button
+                      class="btn btn--primary landing-cta"
+                      id="btn-mp-start"
+                      type="button"
+                      data-action="mp-start"
+                      ${room.canStart ? '' : 'disabled'}
+                    >
+                      ${room.canStart ? 'Start game' : 'Waiting for player…'}
+                    </button>
+                  `
+                  : `<p class="lobby-wait" role="status">Waiting for ${escapeHtml(room.seats[0]?.name || 'host')} to start…</p>`
+              }
+              <nav class="landing-links" aria-label="Lobby actions">
+                <button class="landing-link" id="btn-mp-leave" type="button" data-action="mp-leave">Leave room</button>
+                <button class="landing-link" type="button" data-action="open-rules">Rules</button>
+              </nav>
+            </div>
+          `
+      }
+    </main>
+  `;
+}
+
+function renderConfirmLeaveModal(ui) {
+  const code = ui.online?.code || '';
+  return `
+    <div class="modal-backdrop" id="modal-confirm-leave" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="leave-title" data-backdrop-dismiss="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title" id="leave-title">Leave room ${escapeHtml(code)}?</h2>
+            <p class="modal-subtitle">Your seat stays saved on this device, so you can rejoin later.</p>
+          </div>
+        </div>
         <div class="modal-footer">
-          ${
-            dismissible
-              ? `<button class="btn" type="button" data-action="close-modal">${state.phase === PHASES.MATCH_OVER ? 'Cancel' : 'Resume'}</button>`
-              : ''
-          }
-          <button class="btn btn--primary" id="btn-start-match" type="button" data-action="start-match">
-            Start
-          </button>
+          <button class="btn" type="button" data-action="close-modal">Stay</button>
+          <button class="btn btn--primary" id="btn-confirm-leave" type="button" data-action="mp-leave">Leave room</button>
         </div>
       </div>
     </div>
@@ -973,11 +1563,17 @@ function renderPassCurtain(state) {
   `;
 }
 
-function renderRoundSummaryModal(state) {
+function renderRoundSummaryModal(state, ui = null) {
   const latest = state.roundHistory[state.roundHistory.length - 1];
   const p0 = state.players[0];
   const p1 = state.players[1];
   const isMatchOver = state.phase === PHASES.MATCH_OVER;
+  const onlineRoom = ui?.online?.room || null;
+  const isOnline = Boolean(onlineRoom);
+  const mySeat = isOnline ? onlineRoom.mySeat : null;
+  const readyVotes = isOnline ? onlineRoom.readyVotes || [] : [];
+  const readyVoters = isOnline ? onlineRoom.readyVoters || [] : [];
+  const iAmReady = mySeat !== null && readyVotes.includes(mySeat);
 
   const verbFor = (name, secondPerson, thirdPerson) =>
     name.trim().toLowerCase() === 'you' ? secondPerson : thirdPerson;
@@ -991,6 +1587,49 @@ function renderRoundSummaryModal(state) {
     if (latest.scores[0] > latest.scores[1]) headline = `${p0.name} ${verbFor(p0.name, 'lead', 'leads')} round ${latest.round}`;
     else if (latest.scores[1] > latest.scores[0]) headline = `${p1.name} ${verbFor(p1.name, 'lead', 'leads')} round ${latest.round}`;
     else headline = `Round ${latest.round} tied`;
+  }
+
+  let footerButtons;
+  if (!isOnline) {
+    footerButtons = `
+      <button class="btn" id="btn-peek-board" type="button" data-action="peek-board">View board</button>
+      ${
+        isMatchOver
+          ? `<button class="btn btn--primary" id="btn-play-again" type="button" data-action="open-landing">New game</button>`
+          : `<button class="btn btn--primary" id="btn-next-round" type="button" data-action="next-round">Round ${state.round + 1}</button>`
+      }
+    `;
+  } else if (mySeat === null) {
+    footerButtons = `
+      <button class="btn" id="btn-peek-board" type="button" data-action="peek-board">View board</button>
+      <button class="btn" id="btn-leave-online-summary" type="button" data-action="mp-leave">Leave room</button>
+    `;
+  } else {
+    const waitingCount = readyVoters.length;
+    const readySuffix = waitingCount > 1 && readyVotes.length > 0 ? ` (${readyVotes.length}/${waitingCount})` : '';
+    const primaryAction = isMatchOver ? 'mp-rematch' : 'mp-next-round';
+    const primaryLabel = iAmReady
+      ? `Waiting…${readySuffix}`
+      : isMatchOver
+        ? `Rematch${readySuffix}`
+        : `Round ${state.round + 1}${readySuffix}`;
+    footerButtons = `
+      <button class="btn" id="btn-peek-board" type="button" data-action="peek-board">View board</button>
+      ${
+        isMatchOver && onlineRoom.isHost
+          ? `<button class="btn" id="btn-mp-lobby" type="button" data-action="mp-lobby">Lobby</button>`
+          : ''
+      }
+      <button
+        class="btn ${iAmReady ? '' : 'btn--primary'}"
+        id="${isMatchOver ? 'btn-play-again' : 'btn-next-round'}"
+        type="button"
+        data-action="${primaryAction}"
+        data-value="${iAmReady ? 'cancel' : 'ready'}"
+      >
+        ${escapeHtml(primaryLabel)}
+      </button>
+    `;
   }
 
   return `
@@ -1064,12 +1703,7 @@ function renderRoundSummaryModal(state) {
         </table>
 
         <div class="modal-footer">
-          <button class="btn" id="btn-peek-board" type="button" data-action="peek-board">View board</button>
-          ${
-            isMatchOver
-              ? `<button class="btn btn--primary" id="btn-play-again" type="button" data-action="open-setup">New game</button>`
-              : `<button class="btn btn--primary" id="btn-next-round" type="button" data-action="next-round">Round ${state.round + 1}</button>`
-          }
+          ${footerButtons}
         </div>
       </div>
     </div>
@@ -1097,7 +1731,7 @@ function renderRulesModal() {
           <p><strong>Turn:</strong></p>
           <ul>
             <li>Play one card to your matching column in <strong>strictly ascending order</strong> (wagers before numbers), or discard it to the center.</li>
-            <li>Draw one card from the deck or any discard pile (except the one you just discarded to).</li>
+            <li>Draw one card from the deck or any discard pile (except the one you just discarded to). You can undo your play or discard before drawing.</li>
           </ul>
           <p><strong>Scoring:</strong></p>
           <ul>
@@ -1164,6 +1798,10 @@ function renderShortcutsModal() {
               <div class="shortcut-row">
                 <dt>Draw from deck</dt>
                 <dd><kbd class="kbd">Space</kbd><span class="shortcut-sep">or</span><kbd class="kbd">6</kbd></dd>
+              </div>
+              <div class="shortcut-row">
+                <dt>Undo play or discard</dt>
+                <dd><kbd class="kbd">U</kbd><span class="shortcut-sep">or</span><kbd class="kbd">Z</kbd></dd>
               </div>
             </dl>
           </div>
