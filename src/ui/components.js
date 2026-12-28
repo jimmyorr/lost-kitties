@@ -889,7 +889,7 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand
   `;
 }
 
-function renderLandingMasthead(subtitle = 'Five suits · Two players') {
+function renderLandingMasthead(subtitle = '') {
   return `
     <header class="landing-hero">
       <div class="landing-hero__main">
@@ -897,7 +897,7 @@ function renderLandingMasthead(subtitle = 'Five suits · Two players') {
           <img class="landing-crest" src="favicon.svg" alt="" width="44" height="44" />
           <div class="landing-titles">
             <h1 class="landing-title">Lost Kitties</h1>
-            <p class="landing-subtitle">${escapeHtml(subtitle)}</p>
+            ${subtitle ? `<p class="landing-subtitle">${escapeHtml(subtitle)}</p>` : ''}
           </div>
         </div>
         <button
@@ -982,7 +982,7 @@ function renderLandingScreen(state, ui, cardTheme) {
 
   return `
     <main class="landing" id="landing-screen" aria-label="Lost Kitties home">
-      ${renderLandingMasthead('Five suits · Two players')}
+      ${renderLandingMasthead()}
       ${renderLandingFan(cardTheme)}
 
       ${
@@ -1190,8 +1190,7 @@ function renderLandingScreen(state, ui, cardTheme) {
         }
         <nav class="landing-links" aria-label="More options">
           <button class="landing-link" id="btn-landing-rules" type="button" data-action="open-rules">Rules</button>
-          <a class="landing-link" href="gallery/">Card gallery</a>
-          <button class="landing-link" id="btn-landing-settings" type="button" data-action="open-settings">Card art</button>
+          <a class="landing-link" id="link-landing-gallery" href="gallery/?from=menu${cardTheme.artStyle === 'image' ? `&theme=${encodeURIComponent(cardTheme.id)}` : ''}">Card gallery</a>
         </nav>
       </div>
     </main>
@@ -1470,7 +1469,15 @@ function renderSettingsModal(ui) {
         </div>
 
         <div class="setup-section">
-          <span class="setup-label">Card art</span>
+          <div class="setup-label-row">
+            <span class="setup-label">Card art</span>
+            <a
+              class="setup-inline-link"
+              href="gallery/?from=${ui.screen === 'game' ? 'game' : 'menu'}${activeCardTheme.artStyle === 'image' ? `&theme=${encodeURIComponent(activeCardTheme.id)}` : ''}"
+            >
+              Browse gallery →
+            </a>
+          </div>
           <div class="${gridClass}" role="group" aria-label="Card art theme">
             ${cardThemes
               .map(

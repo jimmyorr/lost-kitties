@@ -1,10 +1,15 @@
 import './style.css';
 import { getSuitIconSvg } from '../art/suitIcons.js';
-import { hasCardTheme } from '../themes/index.js';
+import {
+  hasCardTheme,
+  hasSelectableCardTheme,
+  normalizeCardThemeId,
+} from '../themes/index.js';
 import { DEFAULT_GALLERY_THEME_ID, buildGalleryModel } from './data.js';
 
 const PREFS_KEY = 'lost-kitties-prefs-v1';
 const VALID_VIEWS = new Set(['square', 'portrait', 'raw']);
+const VALID_ORIGINS = new Set(['menu', 'game']);
 
 const rootEl = document.querySelector('#gallery-app');
 
@@ -16,42 +21,68 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function readInitialDarkMode() {
-  return document.documentElement.classList.contains('dark-mode');
+function readPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
 }
 
-function applyDarkMode(isDark) {
+function saveActiveCardTheme(themeId) {
+  try {
+    const prefs = readPrefs();
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs, cardTheme: themeId }));
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+const colorSchemeQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
+
+function syncAppearanceFromPrefs() {
+  const prefs = readPrefs();
+  const theme = prefs.theme === 'light' || prefs.theme === 'dark' ? prefs.theme : 'system';
+  const isDark =
+    theme === 'dark' || (theme !== 'light' && Boolean(colorSchemeQuery?.matches));
   document.documentElement.classList.toggle('dark-mode', isDark);
   document.documentElement.classList.toggle('light-mode', !isDark);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
     meta.setAttribute('content', isDark ? '#0e0f12' : '#f4f4f5');
   }
-  try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    localStorage.setItem(
-      PREFS_KEY,
-      JSON.stringify({ ...(parsed && typeof parsed === 'object' ? parsed : {}), theme: isDark ? 'dark' : 'light' })
-    );
-  } catch {
-    /* ignore storage errors */
-  }
 }
 
-function readUrlState() {
+syncAppearanceFromPrefs();
+colorSchemeQuery?.addEventListener?.('change', syncAppearanceFromPrefs);
+
+function readInitialState() {
   const params = new URLSearchParams(window.location.search);
+  const prefs = readPrefs();
+  const activeCardTheme = normalizeCardThemeId(prefs.cardTheme);
+  const isDebug = params.get('debug') === '1';
   const rawTheme = params.get('theme');
   const rawView = params.get('view');
   const rawSuit = params.get('suit');
   const rawMissing = params.get('missing');
+  const rawFrom = params.get('from');
+
+  const defaultThemeId =
+    activeCardTheme !== 'minimal' && hasCardTheme(activeCardTheme)
+      ? activeCardTheme
+      : DEFAULT_GALLERY_THEME_ID;
+  const defaultView = isDebug ? 'square' : 'portrait';
 
   return {
-    themeId: rawTheme && hasCardTheme(rawTheme) ? rawTheme : DEFAULT_GALLERY_THEME_ID,
-    view: rawView && VALID_VIEWS.has(rawView) ? rawView : 'square',
+    themeId: rawTheme && hasCardTheme(rawTheme) ? rawTheme : defaultThemeId,
+    activeCardTheme,
+    view: rawView && VALID_VIEWS.has(rawView) ? rawView : defaultView,
     suitFilter: rawSuit || 'all',
     showMissing: rawMissing === '1',
-    isDark: readInitialDarkMode(),
+    from: rawFrom && VALID_ORIGINS.has(rawFrom) ? rawFrom : null,
+    isDebug,
     lightboxId: null,
     lightboxView: null,
   };
@@ -61,10 +92,18 @@ function syncUrlState() {
   try {
     const url = new URL(window.location.href);
     url.searchParams.set('theme', state.themeId);
-    url.searchParams.set('view', state.view);
+    if (state.isDebug) {
+      url.searchParams.set('debug', '1');
+      url.searchParams.set('view', state.view);
+    } else {
+      url.searchParams.delete('debug');
+      url.searchParams.delete('view');
+    }
+    if (state.from) url.searchParams.set('from', state.from);
+    else url.searchParams.delete('from');
     if (state.suitFilter === 'all') url.searchParams.delete('suit');
     else url.searchParams.set('suit', state.suitFilter);
-    if (state.showMissing) url.searchParams.set('missing', '1');
+    if (state.isDebug && state.showMissing) url.searchParams.set('missing', '1');
     else url.searchParams.delete('missing');
     window.history.replaceState(null, '', url.toString());
   } catch {
@@ -72,7 +111,23 @@ function syncUrlState() {
   }
 }
 
-const state = readUrlState();
+const state = readInitialState();
+
+function getBackDestination() {
+  if (state.from === 'menu') {
+    return { href: '../?menu=1', label: 'Menu' };
+  }
+  if (state.from === 'game') {
+    return { href: '../', label: 'Game' };
+  }
+  return { href: '../', label: 'Lost Kitties' };
+}
+
+function getVisibleBacks(model) {
+  if (state.isDebug) return model.cardBacks;
+  if (model.cardBack) return [model.cardBack];
+  return model.cardBacks;
+}
 
 function getVisibleItems(model) {
   const isPartial = model.theme.artStyle === 'image' && !model.coverage.isComplete;
@@ -86,8 +141,9 @@ function getVisibleItems(model) {
     }
   }
 
-  if (model.cardBacks.length > 0 && (state.suitFilter === 'all' || state.suitFilter === 'back')) {
-    items.push(...model.cardBacks);
+  const backs = getVisibleBacks(model);
+  if (backs.length > 0 && (state.suitFilter === 'all' || state.suitFilter === 'back')) {
+    items.push(...backs);
   }
 
   return items;
@@ -148,6 +204,19 @@ function renderCardVisual(item, viewMode) {
     `;
   }
 
+  const metaHtml = state.isDebug
+    ? `
+      <div class="gallery-slot__meta">
+        <span>${escapeHtml(item.shortLabel)}</span>
+        ${
+          !isBack && isIllustrated && viewMode === 'square'
+            ? `<span class="gallery-slot__focal" title="CSS object-position focal point">${escapeHtml(item.focalPoint)}</span>`
+            : ''
+        }
+      </div>
+    `
+    : '';
+
   return `
     <div class="gallery-slot">
       <button
@@ -159,14 +228,7 @@ function renderCardVisual(item, viewMode) {
       >
         ${innerHtml}
       </button>
-      <div class="gallery-slot__meta">
-        <span>${escapeHtml(item.shortLabel)}</span>
-        ${
-          !isBack && isIllustrated && viewMode === 'square'
-            ? `<span class="gallery-slot__focal" title="CSS object-position focal point">${escapeHtml(item.focalPoint)}</span>`
-            : ''
-        }
-      </div>
+      ${metaHtml}
     </div>
   `;
 }
@@ -193,6 +255,17 @@ function preloadAdjacent(visibleItems, idx) {
 }
 
 function createLightboxShell() {
+  const viewButtonsHtml = state.isDebug
+    ? `
+      <button class="lightbox__pill" type="button" data-action="set-lightbox-view" data-value="portrait">2:3 Card</button>
+      <button class="lightbox__pill" type="button" data-action="set-lightbox-view" data-value="square">1:1 Square</button>
+      <button class="lightbox__pill" type="button" data-action="set-lightbox-view" data-value="raw">Raw Art</button>
+    `
+    : `
+      <button class="lightbox__pill" type="button" data-action="set-lightbox-view" data-value="portrait">Card</button>
+      <button class="lightbox__pill" type="button" data-action="set-lightbox-view" data-value="raw">Art only</button>
+    `;
+
   lightboxRoot.innerHTML = `
     <div
       class="lightbox"
@@ -205,9 +278,7 @@ function createLightboxShell() {
         <span class="lightbox__counter" data-lb-counter></span>
         <div class="lightbox__actions">
           <div class="lightbox__actions" data-lb-view-pills>
-            <button class="lightbox__pill" type="button" data-action="set-lightbox-view" data-value="portrait">2:3 Card</button>
-            <button class="lightbox__pill" type="button" data-action="set-lightbox-view" data-value="square">1:1 Square</button>
-            <button class="lightbox__pill" type="button" data-action="set-lightbox-view" data-value="raw">Raw Art</button>
+            ${viewButtonsHtml}
           </div>
           <button class="lightbox__close" type="button" data-action="close-lightbox" aria-label="Close viewer">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -330,12 +401,21 @@ function renderLightbox(model = buildGalleryModel(state.themeId)) {
     `;
   }
 
-  lbEl.querySelector('[data-lb-caption]').textContent = item.title;
-  lbEl.querySelector('[data-lb-debug]').innerHTML = `
-    ${item.assetPath ? `<code>${escapeHtml(item.assetPath)}</code>` : ''}
-    ${!isBack && isIllustrated ? `<code>focal: ${escapeHtml(item.focalPoint)}</code>` : ''}
-    <code>${item.hasArt ? escapeHtml(item.dimensionsLabel || '400×600 (2:3)') : 'minimal fallback'}</code>
-  `;
+  const captionText = isBack && !state.isDebug ? `${model.theme.name} · Card back` : item.title;
+  lbEl.querySelector('[data-lb-caption]').textContent = captionText;
+
+  const debugEl = lbEl.querySelector('[data-lb-debug]');
+  if (state.isDebug) {
+    debugEl.style.display = '';
+    debugEl.innerHTML = `
+      ${item.assetPath ? `<code>${escapeHtml(item.assetPath)}</code>` : ''}
+      ${!isBack && isIllustrated ? `<code>focal: ${escapeHtml(item.focalPoint)}</code>` : ''}
+      <code>${item.hasArt ? escapeHtml(item.dimensionsLabel || '400×600 (2:3)') : 'minimal fallback'}</code>
+    `;
+  } else {
+    debugEl.style.display = 'none';
+    debugEl.innerHTML = '';
+  }
 
   preloadAdjacent(visibleItems, idx);
 }
@@ -343,14 +423,19 @@ function renderLightbox(model = buildGalleryModel(state.themeId)) {
 function renderPage() {
   const model = buildGalleryModel(state.themeId);
   const isPartial = model.theme.artStyle === 'image' && !model.coverage.isComplete;
-  const gridModifier = state.view === 'square' ? '' : 'card-grid--portrait';
+  const viewMode = state.isDebug ? state.view : 'portrait';
+  const gridModifier = viewMode === 'square' ? '' : 'card-grid--portrait';
+  const back = getBackDestination();
+  const isCurrentActiveDeck = state.activeCardTheme === model.theme.id;
+  const canSelectDeck = hasSelectableCardTheme(model.theme.id);
 
   const sectionsHtml = model.groups
     .filter((group) => state.suitFilter === 'all' || state.suitFilter === group.suitId)
     .map((group) => {
-      const groupItems = isPartial && !state.showMissing
-        ? group.items.filter((item) => item.hasArt)
-        : group.items;
+      const groupItems =
+        isPartial && !state.showMissing
+          ? group.items.filter((item) => item.hasArt)
+          : group.items;
 
       if (groupItems.length === 0) return '';
 
@@ -362,16 +447,20 @@ function renderPage() {
               <span>${escapeHtml(group.suit.name)}</span>
               <span class="suit-section__breed">· ${escapeHtml(group.suit.breedName)}</span>
             </h2>
-            <span class="suit-section__count">
-              ${
-                model.theme.artStyle === 'minimal'
-                  ? `${group.totalCount} cards`
-                  : `${group.illustratedCount}/${group.totalCount} illustrated`
-              }
-            </span>
+            ${
+              state.isDebug
+                ? `<span class="suit-section__count">
+                    ${
+                      model.theme.artStyle === 'minimal'
+                        ? `${group.totalCount} cards`
+                        : `${group.illustratedCount}/${group.totalCount} illustrated`
+                    }
+                  </span>`
+                : ''
+            }
           </div>
           <div class="card-grid ${gridModifier}">
-            ${groupItems.map((item) => renderCardVisual(item, state.view)).join('')}
+            ${groupItems.map((item) => renderCardVisual(item, viewMode)).join('')}
           </div>
         </section>
       `;
@@ -379,18 +468,30 @@ function renderPage() {
     .filter(Boolean)
     .join('');
 
+  const visibleBacks = getVisibleBacks(model);
   const cardBackHtml =
-    model.cardBacks.length > 0 && (state.suitFilter === 'all' || state.suitFilter === 'back')
+    visibleBacks.length > 0 && (state.suitFilter === 'all' || state.suitFilter === 'back')
       ? `
         <section class="suit-section">
           <div class="suit-section__header">
             <h2 class="suit-section__title">
-              <span>Card Backs</span>
+              <span>${state.isDebug ? 'Card backs' : 'Card back'}</span>
             </h2>
-            <span class="suit-section__count">Deck &amp; hidden hand (1:1) · Portrait (2:3)</span>
+            ${
+              state.isDebug
+                ? '<span class="suit-section__count">Deck &amp; hidden hand (1:1) · Portrait (2:3)</span>'
+                : ''
+            }
           </div>
           <div class="card-grid card-grid--back">
-            ${model.cardBacks.map((back) => renderCardVisual(back, back.backVariant === 'square' ? 'square' : 'portrait')).join('')}
+            ${visibleBacks
+              .map((cardBack) =>
+                renderCardVisual(
+                  cardBack,
+                  cardBack.backVariant === 'square' ? 'square' : 'portrait'
+                )
+              )
+              .join('')}
           </div>
         </section>
       `
@@ -401,40 +502,55 @@ function renderPage() {
       ? 'Procedural minimal typography'
       : `${model.coverage.illustratedCount}/${model.coverage.totalSlots} card faces${model.cardBacks.length > 0 ? ` + ${model.cardBacks.length === 2 ? 'card backs' : 'card back'}` : ''}`;
 
+  const deckActionHtml = canSelectDeck
+    ? isCurrentActiveDeck
+      ? `<span class="deck-status-pill" id="gallery-active-deck" role="status">
+           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+             <polyline points="20 6 9 17 4 12" />
+           </svg>
+           <span>Active deck</span>
+         </span>`
+      : `<button class="use-deck-btn" id="btn-use-deck" type="button" data-action="use-deck">Use this deck</button>`
+    : '';
+
   pageRoot.innerHTML = `
     <div class="gallery-page" data-card-theme="${escapeHtml(model.theme.id)}">
       <header class="gallery-header">
-        <div class="gallery-header__left">
-          <a class="back-link" href="../">← Game</a>
-          <div class="gallery-title-wrap">
-            <h1 class="gallery-title">Lost Kitties · Card Gallery</h1>
-            <p class="gallery-subtitle">${escapeHtml(model.theme.name)}${model.theme.description ? ` — ${escapeHtml(model.theme.description)}` : ''}</p>
+        <div class="gallery-header__bar">
+          <a class="back-link" id="gallery-back-link" href="${escapeHtml(back.href)}">
+            <span aria-hidden="true">←</span>
+            <span>${escapeHtml(back.label)}</span>
+          </a>
+          <div class="gallery-header__action">
+            ${deckActionHtml}
           </div>
         </div>
-        <div class="gallery-header__right">
-          <button class="mode-btn" type="button" data-action="toggle-dark">
-            ${state.isDark ? 'Light mode' : 'Dark mode'}
-          </button>
+        <div class="gallery-title-wrap">
+          <h1 class="gallery-title">Card gallery</h1>
+          <p class="gallery-subtitle">${escapeHtml(model.theme.name)}${model.theme.description ? ` — ${escapeHtml(model.theme.description)}` : ''}</p>
         </div>
       </header>
 
       <div class="controls-bar">
         <div class="controls-row">
-          <div class="pill-group" role="group" aria-label="Card theme">
+          <div class="pill-group" role="group" aria-label="Card deck">
             ${model.themes
               .map(({ theme, coverage }) => {
                 const countLabel =
-                  theme.artStyle === 'minimal'
-                    ? ''
-                    : `<span class="pill__count">${coverage.illustratedCount}/${coverage.totalSlots}</span>`;
+                  state.isDebug && theme.artStyle !== 'minimal'
+                    ? `<span class="pill__count">${coverage.illustratedCount}/${coverage.totalSlots}</span>`
+                    : '';
+                const isSelected = theme.id === model.theme.id;
+                const isActiveDeck = theme.id === state.activeCardTheme;
                 return `
                   <button
-                    class="pill ${theme.id === model.theme.id ? 'pill--active' : ''}"
+                    class="pill ${isSelected ? 'pill--active' : ''}"
                     type="button"
                     data-action="set-theme"
                     data-value="${escapeHtml(theme.id)}"
-                    aria-pressed="${theme.id === model.theme.id}"
+                    aria-pressed="${isSelected}"
                   >
+                    ${isActiveDeck ? '<span class="pill__dot" aria-hidden="true"></span>' : ''}
                     <span>${escapeHtml(theme.shortName)}</span>
                     ${countLabel}
                   </button>
@@ -443,11 +559,17 @@ function renderPage() {
               .join('')}
           </div>
 
-          <div class="segmented" role="group" aria-label="Card view mode">
-            <button class="seg-btn ${state.view === 'square' ? 'seg-btn--active' : ''}" type="button" data-action="set-view" data-value="square">1:1 Square</button>
-            <button class="seg-btn ${state.view === 'portrait' ? 'seg-btn--active' : ''}" type="button" data-action="set-view" data-value="portrait">2:3 Card</button>
-            <button class="seg-btn ${state.view === 'raw' ? 'seg-btn--active' : ''}" type="button" data-action="set-view" data-value="raw">Raw Art</button>
-          </div>
+          ${
+            state.isDebug
+              ? `
+                <div class="segmented" role="group" aria-label="Card view mode">
+                  <button class="seg-btn ${state.view === 'square' ? 'seg-btn--active' : ''}" type="button" data-action="set-view" data-value="square">1:1 Square</button>
+                  <button class="seg-btn ${state.view === 'portrait' ? 'seg-btn--active' : ''}" type="button" data-action="set-view" data-value="portrait">2:3 Card</button>
+                  <button class="seg-btn ${state.view === 'raw' ? 'seg-btn--active' : ''}" type="button" data-action="set-view" data-value="raw">Raw Art</button>
+                </div>
+              `
+              : ''
+          }
         </div>
 
         <div class="controls-row">
@@ -475,16 +597,22 @@ function renderPage() {
             }
           </div>
 
-          <div class="theme-meta-note">
-            <span class="status-badge ${model.coverage.isComplete ? 'status-badge--complete' : ''}">
-              ${escapeHtml(coverageText)}
-            </span>
-            ${
-              isPartial
-                ? `<button class="pill ${state.showMissing ? 'pill--active' : ''}" type="button" data-action="toggle-missing">${state.showMissing ? 'Showing all 50 slots' : 'Show missing slots'}</button>`
-                : ''
-            }
-          </div>
+          ${
+            state.isDebug
+              ? `
+                <div class="theme-meta-note">
+                  <span class="status-badge ${model.coverage.isComplete ? 'status-badge--complete' : ''}">
+                    ${escapeHtml(coverageText)}
+                  </span>
+                  ${
+                    isPartial
+                      ? `<button class="pill ${state.showMissing ? 'pill--active' : ''}" type="button" data-action="toggle-missing">${state.showMissing ? 'Showing all 50 slots' : 'Show missing slots'}</button>`
+                      : ''
+                  }
+                </div>
+              `
+              : ''
+          }
         </div>
       </div>
 
@@ -537,6 +665,13 @@ rootEl.addEventListener('click', (event) => {
         renderPage();
       }
       break;
+    case 'use-deck':
+      if (hasSelectableCardTheme(state.themeId)) {
+        state.activeCardTheme = state.themeId;
+        saveActiveCardTheme(state.themeId);
+        renderPage();
+      }
+      break;
     case 'set-view':
       if (value && VALID_VIEWS.has(value)) {
         state.view = value;
@@ -552,11 +687,6 @@ rootEl.addEventListener('click', (event) => {
     case 'toggle-missing':
       state.showMissing = !state.showMissing;
       syncUrlState();
-      renderPage();
-      break;
-    case 'toggle-dark':
-      state.isDark = !state.isDark;
-      applyDarkMode(state.isDark);
       renderPage();
       break;
     case 'open-lightbox':
@@ -599,9 +729,10 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     stepLightbox(1);
   } else if (event.key.toLowerCase() === 'v') {
-    const order = ['portrait', 'square', 'raw'];
+    const order = state.isDebug ? ['portrait', 'square', 'raw'] : ['portrait', 'raw'];
     const current = state.lightboxView || (state.view === 'raw' ? 'raw' : 'portrait');
-    state.lightboxView = order[(order.indexOf(current) + 1) % order.length];
+    const currentIdx = order.indexOf(current);
+    state.lightboxView = order[(currentIdx + 1) % order.length];
     renderLightbox();
   }
 });

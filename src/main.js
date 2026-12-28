@@ -104,8 +104,20 @@ let localGameState =
     sortBy: initialSortBy,
   });
 
+const initialParams = new URLSearchParams(window.location.search);
+const openMenuOnBoot = initialParams.get('menu') === '1';
+if (openMenuOnBoot) {
+  try {
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete('menu');
+    window.history.replaceState(null, '', cleanUrl.toString());
+  } catch {
+    /* ignore history errors */
+  }
+}
+
 const uiState = {
-  screen: saved ? 'game' : 'landing',
+  screen: saved && !openMenuOnBoot ? 'game' : 'landing',
   selectedCardId: null,
   justDrawnCardId: null,
   inspectedCard: null,

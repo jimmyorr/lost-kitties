@@ -215,3 +215,24 @@ test.describe('touch', () => {
     await expect(page.locator('button.hand-card').nth(1)).toHaveCSS('outline-style', 'solid');
   });
 });
+
+test('opening Card gallery from the main menu returns to the main menu and applies a chosen deck', async ({
+  page,
+}) => {
+  await startSolo(page);
+  await page.locator('#btn-new-game').click();
+  await expect(page.locator('#landing-screen')).toBeVisible();
+  await expect(page.locator('#btn-resume-game')).toBeVisible();
+
+  await page.locator('#link-landing-gallery').click();
+  await expect(page.locator('#gallery-back-link')).toContainText('Menu');
+  await expect(page.locator('#btn-use-deck')).toBeVisible();
+
+  await page.locator('#btn-use-deck').click();
+  await expect(page.locator('#gallery-active-deck')).toContainText('Active deck');
+
+  await page.locator('#gallery-back-link').click();
+  await expect(page.locator('#landing-screen')).toBeVisible();
+  await expect(page.locator('#btn-resume-game')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.dataset.cardTheme)).toBe('watercolor');
+});

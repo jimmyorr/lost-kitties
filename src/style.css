@@ -1175,6 +1175,31 @@ input:focus-visible {
   margin-bottom: 5px;
 }
 
+.setup-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.setup-label-row .setup-label {
+  margin-bottom: 0;
+}
+
+.setup-inline-link {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  text-decoration: none;
+}
+
+.setup-inline-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .segmented {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

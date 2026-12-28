@@ -3,11 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Lost Kitties — Card Art Gallery</title>
+    <title>Lost Kitties — Card gallery</title>
     <meta
       name="description"
-      content="Interactive card art gallery and theme previewer for Lost Kitties."
+      content="Browse all illustrated cat card decks for Lost Kitties."
     />
+    <meta name="format-detection" content="telephone=no" />
     <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
     <meta name="theme-color" content="#f4f4f5" />
     <script>
@@ -38,6 +39,7 @@
     </script>
   </head>
   <body>
+    <div class="top-bar-bg" aria-hidden="true"></div>
     <div id="gallery-app"></div>
     <script type="module" src="/src/gallery/main.js"></script>
   </body>
