@@ -75,6 +75,36 @@ test.describe('returning player', () => {
       await expectVersion(page, '2');
     });
   }
+
+  test('notifies an open app when a new version is deployed and reloads into it', async ({
+    page,
+    server,
+  }) => {
+    await visitAndSave(page, server);
+    server.deploy();
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    const toast = page.locator('.pwa-update');
+    await expect(toast).toBeVisible();
+    await expect(toast).toContainText('Update ready');
+    await toast.getByRole('button', { name: 'Reload' }).click();
+    await expectVersion(page, '2');
+  });
+
+  test('does not show an update prompt if the new version fails to download', async ({
+    page,
+    server,
+  }) => {
+    await visitAndSave(page, server);
+    server.deploy();
+    server.setFault((path) => (isAsset(path) ? 'cut' : null));
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForTimeout(800);
+    await expect(page.locator('.pwa-update')).toHaveCount(0);
+
+    server.setFault('drop');
+    await open(page, server);
+    await expectVersion(page, '1');
+  });
 });
 
 test.describe('first visit', () => {

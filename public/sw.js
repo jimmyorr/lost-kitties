@@ -49,10 +49,17 @@ async function fetchIntoCache(cache, url, init = {}) {
   }
 }
 
+function sameAssetSet(a, b) {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every((url) => set.has(url));
+}
+
 /**
  * Save a version of the app from its index.html response.
  * The saved page is replaced only once every script and style it needs is cached, so an
  * interrupted download leaves the previous version working.
+ * Returns true when an existing cached version was replaced by a different asset set.
  */
 async function saveVersion(cache, response) {
   if (!response.ok || response.type !== 'basic') throw new Error('Could not load the page');
@@ -69,6 +76,7 @@ async function saveVersion(cache, response) {
 
   const previous = await cache.match(INDEX_URL, { ignoreVary: true });
   const previousAssets = previous ? extractAssetUrls(await previous.text()) : [];
+  const changed = Boolean(previous && !sameAssetSet(assetUrls, previousAssets));
   // Not the original headers: they can describe a compressed body, and this one is plain text.
   const headers = { 'content-type': 'text/html; charset=utf-8' };
   await cache.put(INDEX_URL, new Response(html, { headers }));
@@ -81,6 +89,37 @@ async function saveVersion(cache, response) {
       .filter(({ url }) => new URL(url).pathname.includes('/assets/') && !keep.has(url))
       .map((request) => cache.delete(request))
   );
+
+  return changed;
+}
+
+async function notifyUpdateReady() {
+  const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: false });
+  for (const client of clients) {
+    client.postMessage({ type: 'update-ready' });
+  }
+}
+
+let pendingUpdateCheck = null;
+
+/** Check the network for a newer app shell, cache it atomically, and notify open tabs. */
+function checkForUpdate() {
+  if (pendingUpdateCheck) return pendingUpdateCheck;
+  pendingUpdateCheck = (async () => {
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      const response = await fetch(INDEX_URL, { cache: 'no-cache' });
+      const changed = await saveVersion(cache, response);
+      if (changed) {
+        await notifyUpdateReady();
+      }
+    } catch {
+      /* offline or incomplete download — keep current version untouched */
+    } finally {
+      pendingUpdateCheck = null;
+    }
+  })();
+  return pendingUpdateCheck;
 }
 
 /** The saved page, or null unless every script and style it needs is saved too. */
@@ -135,6 +174,8 @@ self.addEventListener('message', (event) => {
     const { urls } = event.data;
     artQueue = artQueue.then(() => cacheArt(urls)).catch(() => {});
     event.waitUntil(artQueue);
+  } else if (event.data?.type === 'check-update') {
+    event.waitUntil(checkForUpdate());
   }
 });
 
@@ -159,7 +200,7 @@ self.addEventListener('activate', (event) => {
 
 /**
  * Open the newest version when it can be fetched and saved quickly, and otherwise the saved one.
- * A slower download carries on in the background for the next visit.
+ * A slower download carries on in the background for the next visit (and notifies once ready).
  */
 async function openApp(event) {
   const cache = await caches.open(CACHE_NAME);
@@ -180,14 +221,26 @@ async function openApp(event) {
     }
   }
 
+  let servedSaved = false;
   const update = network
     .then((response) => saveVersion(cache, response))
-    .then(() => true)
+    .then((changed) => {
+      if (changed && servedSaved) {
+        return delay(300)
+          .then(() => notifyUpdateReady())
+          .then(() => true);
+      }
+      return true;
+    })
     .catch(() => false);
   event.waitUntil(update);
 
   const updated = await Promise.race([update, delay(NAVIGATION_WAIT_MS)]);
-  return (updated && (await cache.match(INDEX_URL, { ignoreVary: true }))) || saved;
+  if (updated) {
+    return (await cache.match(INDEX_URL, { ignoreVary: true })) || saved;
+  }
+  servedSaved = true;
+  return saved;
 }
 
 async function cacheFirst(request) {

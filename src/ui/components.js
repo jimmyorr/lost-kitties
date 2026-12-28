@@ -1224,7 +1224,10 @@ function renderLobbyScreen(ui) {
       <div class="mp-meta">
         <span class="mp-code" id="mp-room-code">Room ${escapeHtml(code)}</span>
         <button class="btn btn--sm" id="btn-copy-invite" type="button" data-action="mp-copy">
-          ${online?.copied ? 'Copied!' : 'Copy invite link'}
+          <span class="mp-copy-labels">
+            <span class="${online?.copied ? 'is-hidden' : ''}">Copy invite link</span>
+            <span class="${online?.copied ? '' : 'is-hidden'}" aria-hidden="${online?.copied ? 'false' : 'true'}">Copied!</span>
+          </span>
         </button>
         <span class="mp-status">
           <span class="mp-dot mp-dot--${escapeHtml(status)}"></span>

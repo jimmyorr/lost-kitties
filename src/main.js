@@ -41,7 +41,7 @@ import { createFocusKeeper, trackInputMode } from './ui/focus.js';
 import { loadPrefs, savePrefs, loadSavedState, saveState } from './app/storage.js';
 import { attachKeyboard } from './app/keyboard.js';
 import { attachGestures } from './app/gestures.js';
-import { setupOffline } from './app/offline.js';
+import { setupOffline, setWakeLockActive } from './app/offline.js';
 import { normalizeRoomCode } from './mp/protocol.js';
 import { buildInviteUrl, parseDevServerOverride, parseRoomLink } from './mp/url.js';
 import {
@@ -215,11 +215,22 @@ function syncRoomUrl(code) {
   }
 }
 
+const BASE_DOCUMENT_TITLE = 'Lost Kitties';
+
 function render() {
   const state = getActiveGameState();
   keepFocus(() => morphHtml(appEl, renderApp(state, uiState)));
   // Only persist local solo / pass-and-play matches.
   if (uiState.hasStartedGame && !uiState.online) saveState(localGameState);
+  const keepAwake =
+    uiState.screen === 'game' &&
+    state.phase !== PHASES.MATCH_OVER &&
+    (isOnlineActive() || uiState.hasStartedGame);
+  setWakeLockActive(keepAwake);
+  document.title =
+    uiState.screen === 'game' && isOnlineActive() && isMyOnlineTurn(state)
+      ? `● Your turn — ${BASE_DOCUMENT_TITLE}`
+      : BASE_DOCUMENT_TITLE;
 }
 
 function isOverlayBlockingAI() {
@@ -987,7 +998,26 @@ function handleAction(action, data = {}) {
       const code = uiState.online?.code;
       if (!code) return;
       const inviteUrl = buildInviteUrl(code);
-      navigator.clipboard?.writeText?.(inviteUrl).catch(() => {});
+      const copyFallback = () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = inviteUrl;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand?.('copy');
+          ta.remove();
+        } catch {
+          /* ignore clipboard fallback errors */
+        }
+      };
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(inviteUrl).catch(copyFallback);
+      } else {
+        copyFallback();
+      }
       uiState.online.copied = true;
       if (copiedTimerId) clearTimeout(copiedTimerId);
       copiedTimerId = setTimeout(() => {
@@ -1135,10 +1165,23 @@ appEl.addEventListener('keydown', (event) => {
 });
 
 window.addEventListener('online', () => {
+  if (uiState.mpError) uiState.mpError = '';
   if (uiState.screen === 'landing') render();
 });
 window.addEventListener('offline', () => {
   if (uiState.screen === 'landing') render();
+});
+window.addEventListener('hashchange', () => {
+  const nextLink = parseRoomLink(
+    window.location.hash,
+    window.location.search,
+    window.location.hostname
+  );
+  if (nextLink && nextLink.room !== uiState.online?.code) {
+    connectToOnlineRoom(nextLink.room, {
+      serverUrl: resolveServerUrl(nextLink.server || ''),
+    });
+  }
 });
 
 function handleTap(targetEl) {
