@@ -37,8 +37,18 @@ export function resolveShortcut(event, context) {
   }
 
   if (overlay) {
+    if (overlay === 'lightbox') {
+      if (key === 'Escape') return { action: 'close-card-lightbox' };
+      if (key === 'ArrowLeft' && context.lightboxNavigable) return { action: 'lightbox-prev' };
+      if (key === 'ArrowRight' && context.lightboxNavigable) return { action: 'lightbox-next' };
+      if (key.toLowerCase() === 'v') return { action: 'toggle-lightbox-raw' };
+      return null;
+    }
+    if (overlay === 'pass') {
+      if ((key === 'Enter' || key === ' ') && !controlFocused) return { action: 'reveal-hand' };
+      return null;
+    }
     if (key !== 'Escape') return null;
-    if (overlay === 'lightbox') return { action: 'close-card-lightbox' };
     if (overlay === 'modal' || overlay === 'shortcuts') return { action: 'close-modal' };
     return null;
   }

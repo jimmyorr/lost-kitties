@@ -236,3 +236,30 @@ test('opening Card gallery from the main menu returns to the main menu and appli
   await expect(page.locator('#btn-resume-game')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.dataset.cardTheme)).toBe('watercolor');
 });
+
+test('opening Card gallery from Settings during a game stays in-app and returns to the game', async ({
+  page,
+}) => {
+  await startSolo(page);
+  await page.evaluate(() => {
+    window.__inAppMarker = true;
+  });
+
+  await page.locator('#btn-settings').click();
+  await page.locator('[data-action="open-gallery"]').click();
+  await expect(page.locator('#gallery-screen')).toBeVisible();
+  await expect(page.locator('#gallery-back-link')).toContainText('Game');
+  expect(page.url()).not.toContain('from=');
+
+  await page.locator('#gallery-screen .gal-card').first().click();
+  await expect(page.locator('#card-lightbox')).toBeVisible();
+  await page.locator('[data-action="set-lightbox-raw"][data-value="1"]').click();
+  await expect(page.locator('#card-lightbox .card-lightbox__index')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#card-lightbox')).toHaveCount(0);
+
+  await page.locator('#gallery-back-link').click();
+  await expect(page.locator('button.hand-card').first()).toBeVisible();
+  expect(await page.evaluate(() => window.__inAppMarker)).toBe(true);
+});
+

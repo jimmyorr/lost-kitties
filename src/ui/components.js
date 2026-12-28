@@ -17,9 +17,11 @@ import { getSuitIconSvg } from '../art/suitIcons.js';
 import {
   getSelectableCardThemes,
   getCardTheme,
+  hasSelectableCardTheme,
   resolveCardArt,
   resolveCardBack,
 } from '../themes/index.js';
+import { buildGalleryModel, DEFAULT_GALLERY_THEME_ID } from '../gallery/data.js';
 import { normalizeRoomCode } from '../mp/protocol.js';
 import { isBrowserOnline } from '../mp/client.js';
 
@@ -29,6 +31,14 @@ const LANDING_FAN_CARDS = [
   { id: 'tuxedo-7', suit: 'tuxedo', type: 'number', value: 7 },
   { id: 'calico-5', suit: 'calico', type: 'number', value: 5 },
   { id: 'ragdoll-10', suit: 'ragdoll', type: 'number', value: 10 },
+];
+
+const SETTINGS_PREVIEW_CARDS = [
+  { id: 'prev-orange-w1', suit: 'orange', type: 'wager', value: 0, wagerIndex: 1 },
+  { id: 'prev-void-3', suit: 'void', type: 'number', value: 3 },
+  { id: 'prev-tuxedo-6', suit: 'tuxedo', type: 'number', value: 6 },
+  { id: 'prev-calico-8', suit: 'calico', type: 'number', value: 8 },
+  { id: 'prev-ragdoll-10', suit: 'ragdoll', type: 'number', value: 10 },
 ];
 
 function escapeHtml(str) {
@@ -152,6 +162,7 @@ function resolveActiveScreen(ui) {
 }
 
 function renderDialogs(state, ui, cardTheme, { showPassCurtain = false, showSummary = false } = {}) {
+  const lightboxTheme = ui.inspectedThemeId ? getCardTheme(ui.inspectedThemeId) : cardTheme;
   return `
     <div class="dialog-layer" ${ui.inspectedCard ? 'inert' : ''}>
       ${ui.modal === 'settings' ? renderSettingsModal(ui) : ''}
@@ -161,12 +172,20 @@ function renderDialogs(state, ui, cardTheme, { showPassCurtain = false, showSumm
       ${showPassCurtain ? renderPassCurtain(state) : ''}
       ${showSummary ? renderRoundSummaryModal(state, ui) : ''}
     </div>
-    ${ui.inspectedCard ? renderCardLightbox(ui.inspectedCard, cardTheme) : ''}
+    ${
+      ui.inspectedCard
+        ? renderCardLightbox(ui.inspectedCard, lightboxTheme, {
+            rawArt: Boolean(ui.lightboxRawArt),
+            navIndex: ui.lightboxNav ? ui.lightboxNav.index : null,
+            navTotal: ui.lightboxNav ? ui.lightboxNav.total : null,
+          })
+        : ''
+    }
   `;
 }
 
 /**
- * Render the Lost Kitties app (landing screen, online lobby, or active game board).
+ * Render the Lost Kitties app (landing screen, online lobby, card gallery, or active game board).
  */
 export function renderApp(state, ui) {
   const cardTheme = getCardTheme(ui.cardTheme);
@@ -191,6 +210,15 @@ export function renderApp(state, ui) {
     `;
   }
 
+  if (screen === 'gallery') {
+    return `
+      <div class="gallery-shell" ${hasModal ? 'inert' : ''}>
+        ${renderGalleryScreen(ui)}
+      </div>
+      ${renderDialogs(state, ui, cardTheme)}
+    `;
+  }
+
   const isOnline = Boolean(ui.online?.room);
   const mySeat = isOnline ? ui.online.room.mySeat : null;
   const isSpectator = isOnline && mySeat === null;
@@ -207,6 +235,10 @@ export function renderApp(state, ui) {
   const bottomRoundScore = scorePlayerExpeditions(bottomPlayer.expeditions);
   const topRoundScore = scorePlayerExpeditions(topPlayer.expeditions);
 
+  const isFinished = state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER;
+  const isTopActive = !isFinished && state.activePlayer === topIdx;
+  const isBottomActive = !isFinished && state.activePlayer === bottomIdx;
+
   const isHumanTurn = isOnline
     ? mySeat !== null &&
       state.activePlayer === mySeat &&
@@ -222,10 +254,7 @@ export function renderApp(state, ui) {
       : null;
 
   const hideHand = isOnline ? isSpectator : Boolean(state.awaitingPass || !ui.hasStartedGame);
-  const showSummary =
-    (state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER) &&
-    !ui.modal &&
-    !ui.peekingBoard;
+  const showSummary = isFinished && !ui.modal && !ui.peekingBoard;
   const showPassCurtain = !isOnline && state.awaitingPass && !ui.modal;
   const hasOverlay = Boolean(ui.modal || showPassCurtain || showSummary || ui.inspectedCard);
 
@@ -235,7 +264,7 @@ export function renderApp(state, ui) {
       ${isOnline ? renderOnlineNetBanner(ui) : ''}
 
       <main class="board" aria-label="Game board">
-        ${renderMobileOppBar(topPlayer, topRoundScore.total, ui, topIdx)}
+        ${renderMobileOppBar(topPlayer, topRoundScore.total, ui, topIdx, isTopActive)}
 
         <section class="board-grid" aria-label="Expeditions and discard piles">
           <!-- Opponent expeditions -->
@@ -253,7 +282,7 @@ export function renderApp(state, ui) {
               cardTheme,
             })
           ).join('')}
-          ${renderSidePanel(topPlayer, topRoundScore.total, true, ui, topIdx, isSpectator)}
+          ${renderSidePanel(topPlayer, topRoundScore.total, true, ui, topIdx, isSpectator, isTopActive)}
 
           <!-- Center discard piles -->
           ${SUIT_IDS.map((suitId, idx) =>
@@ -285,7 +314,7 @@ export function renderApp(state, ui) {
               cardTheme,
             })
           ).join('')}
-          ${renderSidePanel(bottomPlayer, bottomRoundScore.total, false, ui, bottomIdx, isSpectator)}
+          ${renderSidePanel(bottomPlayer, bottomRoundScore.total, false, ui, bottomIdx, isSpectator, isBottomActive)}
         </section>
 
         ${renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundScore.total, isHumanTurn, ui, cardTheme)}
@@ -302,8 +331,14 @@ function renderTopHud(state, ui) {
   const p1 = state.players[1];
   const roundLabel = state.totalRounds > 1 ? `R${state.round}/${state.totalRounds}` : '1R';
   const isFinished = state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER;
-  const scoreboardClass =
-    state.totalRounds === 1 ? 'scoreboard scoreboard--single-round' : 'scoreboard';
+  const isRound1Zero = state.round === 1 && p0.matchScore === 0 && p1.matchScore === 0;
+  const scoreboardClass = [
+    'scoreboard',
+    state.totalRounds === 1 ? 'scoreboard--single-round' : '',
+    isRound1Zero ? 'scoreboard--r1-zero' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   const online = ui.online;
 
   return `
@@ -379,7 +414,7 @@ function renderOnlineNetBanner(ui) {
   `;
 }
 
-function renderMobileOppBar(player, roundTotal, ui, oppIdx = 1) {
+function renderMobileOppBar(player, roundTotal, ui, oppIdx = 1, isActive = false) {
   const scoreClass =
     roundTotal > 0 ? 'val--pos' : roundTotal < 0 ? 'val--neg' : '';
   const seat = ui.online?.room?.seats?.[oppIdx];
@@ -390,8 +425,11 @@ function renderMobileOppBar(player, roundTotal, ui, oppIdx = 1) {
       ? '<span class="opp-bar__away">Away</span>'
       : `<span>${player.hand.length} cards</span>`;
   return `
-    <div class="opp-bar" aria-label="Opponent status">
-      <span class="opp-bar__name">${escapeHtml(player.name)}</span>
+    <div class="opp-bar ${isActive ? 'opp-bar--active' : ''}" aria-label="Opponent status">
+      <span class="opp-bar__name">
+        ${isActive ? '<span class="turn-dot" aria-hidden="true"></span>' : ''}
+        <span>${escapeHtml(player.name)}</span>
+      </span>
       <span class="opp-bar__meta">
         ${metaHtml}
         <span class="opp-bar__score ${scoreClass}">${formatSigned(roundTotal)}</span>
@@ -475,7 +513,7 @@ function renderExpeditionColumn({
       <div class="${stackClass}"${stackStyle}>
         ${
           cards.length === 0
-            ? `<div class="lane-empty">${canPlayHere ? 'Play' : ''}</div>`
+            ? `<div class="lane-empty">${canPlayHere ? '<span class="slot-tag slot-tag--play">Play</span>' : ''}</div>`
             : useStackedCards
               ? cards
                   .map((card, idx) =>
@@ -489,6 +527,7 @@ function renderExpeditionColumn({
                   .join('')
         }
       </div>
+      ${canPlayHere && cards.length > 0 ? '<span class="slot-tag slot-tag--play slot-tag--col">Play</span>' : ''}
     </div>
   `;
 }
@@ -534,6 +573,7 @@ function renderDiscardSlot({ suitId, suitIndex, pile, state, selectedCard, isHum
   const isDrawable = isHumanTurn && state.phase === PHASES.DRAW && canDrawFromDiscard(state, suitId);
   const isLocked =
     isHumanTurn && state.phase === PHASES.DRAW && pile.length > 0 && state.justDiscardedSuit === suitId;
+  const canSafelyTapToPeek = pile.length > 1 && !isDiscardTarget && !isDrawable;
   const isRecentDiscard =
     Boolean(topCard) &&
     state.lastBoardMove?.destination === 'discard' &&
@@ -547,6 +587,7 @@ function renderDiscardSlot({ suitId, suitIndex, pile, state, selectedCard, isHum
     isDiscardTarget ? 'discard-slot--target' : '',
     isDrawable ? 'discard-slot--drawable' : '',
     isLocked ? 'discard-slot--locked' : '',
+    canSafelyTapToPeek ? 'discard-slot--peekable' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -556,6 +597,8 @@ function renderDiscardSlot({ suitId, suitIndex, pile, state, selectedCard, isHum
     interactiveAttrs = `data-action="discard-selected" data-suit="${suitId}" role="button" tabindex="0" aria-label="Discard selected card to ${suit.name}"`;
   } else if (isDrawable) {
     interactiveAttrs = `data-action="draw-discard" data-suit="${suitId}" role="button" tabindex="0" aria-label="Draw top card from ${suit.name} discard"`;
+  } else if (canSafelyTapToPeek) {
+    interactiveAttrs = `data-action="toggle-peek" data-suit="${suitId}" role="button" tabindex="0" aria-label="View ${pile.length} discarded ${suit.shortName} cards"`;
   }
 
   return `
@@ -657,20 +700,31 @@ function renderDeckPile(state, canDraw, cardTheme) {
   `;
 }
 
-function renderSidePanel(player, roundTotal, isOpponent, ui, playerIdx = 0, isSpectator = false) {
+function renderSidePanel(player, roundTotal, isOpponent, ui, playerIdx = 0, isSpectator = false, isActive = false) {
   const scoreClass =
     roundTotal > 0 ? 'val--pos' : roundTotal < 0 ? 'val--neg' : '';
   const seat = ui.online?.room?.seats?.[playerIdx];
   const away = Boolean(seat && seat.kind === 'human' && !seat.connected);
   const label = isSpectator
-    ? `Player ${playerIdx + 1}`
+    ? isActive
+      ? 'Acting'
+      : `Player ${playerIdx + 1}`
     : isOpponent
-      ? 'Opponent'
-      : 'You';
+      ? isActive
+        ? 'Their turn'
+        : 'Opponent'
+      : isActive
+        ? 'Your turn'
+        : player.name.trim().toLowerCase() === 'you'
+          ? 'Round'
+          : 'You';
 
   return `
-    <aside class="side-panel ${isOpponent ? 'side-panel--opponent' : 'side-panel--player'}">
-      <span class="side-panel__label">${label}</span>
+    <aside class="side-panel ${isOpponent ? 'side-panel--opponent' : 'side-panel--player'} ${isActive ? 'side-panel--active' : ''}">
+      <span class="side-panel__label">
+        ${isActive ? '<span class="turn-dot" aria-hidden="true"></span>' : ''}
+        <span>${label}</span>
+      </span>
       <span class="side-panel__name">${escapeHtml(player.name)}</span>
       <span class="side-panel__score ${scoreClass}">${formatSigned(roundTotal)}</span>
 
@@ -712,6 +766,7 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
   const isFinished = state.phase === PHASES.ROUND_OVER || state.phase === PHASES.MATCH_OVER;
 
   let prompt = '';
+  let shortDrawPrompt = '';
   if (isFinished) {
     prompt = state.phase === PHASES.MATCH_OVER ? 'Match complete.' : `Round ${state.round} complete.`;
   } else if (isSpectator) {
@@ -733,6 +788,7 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
     }
   } else if (state.phase === PHASES.DRAW) {
     prompt = hasDrawableDiscard ? 'Draw, or take a discard.' : 'Draw a card.';
+    shortDrawPrompt = hasDrawableDiscard ? 'Draw or take' : 'Draw card';
   }
 
   const showLastTurn =
@@ -755,7 +811,7 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
             : selectedCard && isHumanTurn && state.phase === PHASES.PLAY
               ? `
                 <button
-                  class="btn btn--sm btn--primary"
+                  class="btn btn--sm btn--primary suit--${selectedCard.suit}"
                   id="btn-quick-play"
                   type="button"
                   data-action="play-expedition"
@@ -763,7 +819,7 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
                   ${canPlaySelected ? '' : 'disabled'}
                   ${delta ? `aria-label="Play, column score goes from ${delta.before} to ${delta.after}"` : ''}
                 >
-                  Play${delta ? ` <span class="play-preview">${delta.before} → ${delta.after}</span>` : ''}${canPlaySelected ? ` <kbd class="keycap keycap--on-primary" aria-hidden="true">P</kbd>` : ''}
+                  Play${delta ? ` <span class="play-preview">${getSuitIconSvg(selectedCard.suit)}${delta.before} → ${delta.after}</span>` : ''}${canPlaySelected ? ` <kbd class="keycap keycap--on-primary" aria-hidden="true">P</kbd>` : ''}
                 </button>
                 <button
                   class="btn btn--sm"
@@ -787,7 +843,8 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
                   >
                     Undo <kbd class="keycap" aria-hidden="true">U</kbd>
                   </button>
-                  <span class="turn-prompt" id="turn-prompt">${escapeHtml(prompt)}</span>
+                  <span class="turn-prompt turn-prompt--desktop" id="turn-prompt">${escapeHtml(prompt)}</span>
+                  <span class="turn-prompt turn-prompt--mobile" aria-hidden="true">${escapeHtml(shortDrawPrompt || prompt)}</span>
                 `
                 : promptHtml
         }
@@ -993,7 +1050,21 @@ function renderLandingScreen(state, ui, cardTheme) {
                 <span class="resume-bar__title">Match in progress</span>
                 <span class="resume-bar__meta">${escapeHtml(formatResumeMeta(state))}</span>
               </div>
-              <button class="btn btn--sm resume-bar__btn" id="btn-resume-game" type="button" data-action="resume-game">Resume</button>
+              <button class="btn btn--sm btn--primary resume-bar__btn" id="btn-resume-game" type="button" data-action="resume-game">Resume</button>
+            </div>
+          `
+          : ''
+      }
+
+      ${
+        lastRoom && onlineAvailable
+          ? `
+            <div class="rejoin-bar rejoin-bar--top" id="rejoin-bar">
+              <div class="resume-bar__info">
+                <span class="resume-bar__title">Recent room <strong>${escapeHtml(lastRoom.code)}</strong></span>
+                <span class="resume-bar__meta">Reclaim your seat${lastRoom.name ? ` as ${escapeHtml(lastRoom.name)}` : ''}</span>
+              </div>
+              <button class="btn btn--sm ${canResume ? '' : 'btn--primary'}" id="btn-rejoin-room" type="button" data-action="mp-rejoin" ${busy ? 'disabled' : ''}>Rejoin</button>
             </div>
           `
           : ''
@@ -1072,19 +1143,6 @@ function renderLandingScreen(state, ui, cardTheme) {
                 </div>
               `
               : `
-                ${
-                  lastRoom
-                    ? `
-                      <div class="rejoin-bar" id="rejoin-bar">
-                        <div class="resume-bar__info">
-                          <span class="resume-bar__title">Recent room <strong>${escapeHtml(lastRoom.code)}</strong></span>
-                          <span class="resume-bar__meta">Reclaim your seat${lastRoom.name ? ` as ${escapeHtml(lastRoom.name)}` : ''}</span>
-                        </div>
-                        <button class="btn btn--sm" id="btn-rejoin-room" type="button" data-action="mp-rejoin" ${busy || !onlineAvailable ? 'disabled' : ''}>Rejoin</button>
-                      </div>
-                    `
-                    : ''
-                }
                 <div class="setup-section">
                   <label class="setup-label" for="input-online-name">Your name</label>
                   <input
@@ -1093,7 +1151,7 @@ function renderLandingScreen(state, ui, cardTheme) {
                     type="text"
                     maxlength="20"
                     value="${escapeHtml(draft.onlineName || '')}"
-                    placeholder="Player 1"
+                    placeholder="Display name"
                     autocomplete="off"
                     autocapitalize="words"
                   />
@@ -1101,32 +1159,55 @@ function renderLandingScreen(state, ui, cardTheme) {
               `
         }
 
-        <div class="setup-section setup-section--last">
-          <span class="setup-label">Rounds</span>
-          <div class="segmented">
-            <button
-              class="seg-btn ${draft.totalRounds === 3 ? 'seg-btn--active' : ''}"
-              type="button"
-              data-action="setup-rounds"
-              data-value="3"
-            >
-              3 rounds
-            </button>
-            <button
-              class="seg-btn ${draft.totalRounds === 1 ? 'seg-btn--active' : ''}"
-              type="button"
-              data-action="setup-rounds"
-              data-value="1"
-            >
-              1 round
-            </button>
-          </div>
-        </div>
-
         ${
-          draft.mode === 'online'
+          draft.mode !== 'online'
             ? `
+              <div class="setup-section setup-section--last">
+                <span class="setup-label">Rounds</span>
+                <div class="segmented">
+                  <button
+                    class="seg-btn ${draft.totalRounds === 3 ? 'seg-btn--active' : ''}"
+                    type="button"
+                    data-action="setup-rounds"
+                    data-value="3"
+                  >
+                    3 rounds
+                  </button>
+                  <button
+                    class="seg-btn ${draft.totalRounds === 1 ? 'seg-btn--active' : ''}"
+                    type="button"
+                    data-action="setup-rounds"
+                    data-value="1"
+                  >
+                    1 round
+                  </button>
+                </div>
+              </div>
+            `
+            : `
               <div class="online-panel">
+                <div class="setup-section">
+                  <span class="setup-label">New room rounds</span>
+                  <div class="segmented">
+                    <button
+                      class="seg-btn ${draft.totalRounds === 3 ? 'seg-btn--active' : ''}"
+                      type="button"
+                      data-action="setup-rounds"
+                      data-value="3"
+                    >
+                      3 rounds
+                    </button>
+                    <button
+                      class="seg-btn ${draft.totalRounds === 1 ? 'seg-btn--active' : ''}"
+                      type="button"
+                      data-action="setup-rounds"
+                      data-value="1"
+                    >
+                      1 round
+                    </button>
+                  </div>
+                </div>
+
                 <button
                   class="btn btn--primary landing-cta"
                   id="btn-create-room"
@@ -1174,7 +1255,6 @@ function renderLandingScreen(state, ui, cardTheme) {
                 ${ui.mpError ? `<p class="mp-err" id="mp-error" role="alert">${escapeHtml(ui.mpError)}</p>` : ''}
               </div>
             `
-            : ''
         }
       </section>
 
@@ -1182,7 +1262,7 @@ function renderLandingScreen(state, ui, cardTheme) {
         ${
           draft.mode !== 'online'
             ? `
-              <button class="btn btn--primary landing-cta" id="btn-start-match" type="button" data-action="start-match">
+              <button class="btn ${canResume ? 'landing-cta--secondary' : 'btn--primary'} landing-cta" id="btn-start-match" type="button" data-action="start-match">
                 Start game
               </button>
             `
@@ -1190,7 +1270,7 @@ function renderLandingScreen(state, ui, cardTheme) {
         }
         <nav class="landing-links" aria-label="More options">
           <button class="landing-link" id="btn-landing-rules" type="button" data-action="open-rules">Rules</button>
-          <a class="landing-link" id="link-landing-gallery" href="gallery/?from=menu${cardTheme.artStyle === 'image' ? `&theme=${encodeURIComponent(cardTheme.id)}` : ''}">Card gallery</a>
+          <button class="landing-link" id="link-landing-gallery" type="button" data-action="open-gallery">Card gallery</button>
         </nav>
       </div>
     </main>
@@ -1377,8 +1457,15 @@ function renderLobbyScreen(ui) {
               ${
                 isHost
                   ? `
+                    ${
+                      !room.canStart
+                        ? `<button class="btn btn--primary landing-cta" id="btn-mp-invite-cta" type="button" data-action="mp-share">
+                             ${online?.copied ? 'Invite link copied!' : 'Share invite link'}
+                           </button>`
+                        : ''
+                    }
                     <button
-                      class="btn btn--primary landing-cta"
+                      class="btn ${room.canStart ? 'btn--primary' : 'landing-cta--secondary'} landing-cta"
                       id="btn-mp-start"
                       type="button"
                       data-action="mp-start"
@@ -1392,11 +1479,189 @@ function renderLobbyScreen(ui) {
               <nav class="landing-links" aria-label="Lobby actions">
                 <button class="landing-link" id="btn-mp-leave" type="button" data-action="mp-leave">Leave room</button>
                 <button class="landing-link" type="button" data-action="open-rules">Rules</button>
+                <button class="landing-link" type="button" data-action="open-gallery">Card gallery</button>
               </nav>
             </div>
           `
       }
     </main>
+  `;
+}
+
+function renderGalleryScreen(ui) {
+  const galleryThemeId =
+    ui.galleryThemeId ||
+    (ui.cardTheme && ui.cardTheme !== 'minimal' ? ui.cardTheme : DEFAULT_GALLERY_THEME_ID);
+  const suitFilter = ui.gallerySuitFilter || 'all';
+  const model = buildGalleryModel(galleryThemeId);
+  const returnScreen = ui.galleryReturnScreen || 'landing';
+  const backLabel =
+    returnScreen === 'game' ? 'Game' : returnScreen === 'lobby' ? 'Lobby' : 'Menu';
+  const isCurrentActiveDeck = ui.cardTheme === model.theme.id;
+  const canSelectDeck = hasSelectableCardTheme(model.theme.id);
+
+  const renderGalleryCard = (item) => {
+    const isBack = item.kind === 'back';
+    const isIllustrated = item.hasArt;
+    const classes = [
+      'gal-card',
+      item.suitId ? `suit--${item.suitId}` : '',
+      item.isWager ? 'gal-card--wager' : '',
+      isIllustrated ? 'gal-card--illustrated' : '',
+      isBack ? 'gal-card--back' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const innerHtml =
+      isIllustrated && item.art?.kind === 'image'
+        ? `
+          <span class="card-art" aria-hidden="true">
+            <img class="card-art__img" src="${escapeHtml(item.art.url)}" alt="" draggable="false" style="object-position: center center;" />
+          </span>
+          ${isBack ? '' : '<span class="card-frame" aria-hidden="true"></span>'}
+          ${
+            isBack
+              ? ''
+              : `<span class="gal-card__index">
+                   <span class="gal-card__rank">${item.rankText}</span>
+                   ${getSuitIconSvg(item.suitId)}
+                 </span>`
+          }
+        `
+        : `
+          <span class="gal-card__rank">${item.rankText}</span>
+          ${item.suitId ? getSuitIconSvg(item.suitId) : ''}
+          ${item.suit ? `<span class="gal-card__suit">${escapeHtml(item.suit.shortName)}</span>` : ''}
+        `;
+
+    return `
+      <button
+        class="${classes}"
+        type="button"
+        data-action="gallery-open-card"
+        data-item-id="${escapeHtml(item.id)}"
+        aria-label="${escapeHtml(item.title)}"
+      >
+        ${innerHtml}
+      </button>
+    `;
+  };
+
+  const sectionsHtml = model.groups
+    .filter((group) => suitFilter === 'all' || suitFilter === group.suitId)
+    .map(
+      (group) => `
+        <section class="gal-section suit--${group.suitId}">
+          <div class="gal-section__header">
+            <h2 class="gal-section__title">
+              ${getSuitIconSvg(group.suitId)}
+              <span>${escapeHtml(group.suit.name)}</span>
+              <span class="gal-section__breed">· ${escapeHtml(group.suit.breedName)}</span>
+            </h2>
+          </div>
+          <div class="gal-grid">
+            ${group.items.map(renderGalleryCard).join('')}
+          </div>
+        </section>
+      `
+    )
+    .join('');
+
+  const cardBackHtml =
+    model.cardBack && (suitFilter === 'all' || suitFilter === 'back')
+      ? `
+        <section class="gal-section">
+          <div class="gal-section__header">
+            <h2 class="gal-section__title"><span>Card back</span></h2>
+          </div>
+          <div class="gal-grid gal-grid--back">
+            ${renderGalleryCard(model.cardBack)}
+          </div>
+        </section>
+      `
+      : '';
+
+  const deckActionHtml = canSelectDeck
+    ? isCurrentActiveDeck
+      ? `<span class="gal-active-pill" id="gallery-active-deck" role="status">
+           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+             <polyline points="20 6 9 17 4 12" />
+           </svg>
+           <span>Active deck</span>
+         </span>`
+      : `<button class="btn btn--sm btn--primary" id="btn-use-deck" type="button" data-action="gallery-use-deck" data-value="${escapeHtml(model.theme.id)}">Use this deck</button>`
+    : '';
+
+  return `
+    <div class="gal-page" id="gallery-screen" data-card-theme="${escapeHtml(model.theme.id)}">
+      <div class="gal-sticky">
+        <header class="gal-header">
+          <div class="gal-header__bar">
+            <button class="btn btn--sm gal-back-btn" id="gallery-back-link" type="button" data-action="close-gallery">
+              <span aria-hidden="true">←</span>
+              <span>${escapeHtml(backLabel)}</span>
+            </button>
+            <div class="gal-header__action">${deckActionHtml}</div>
+          </div>
+          <div class="gal-title-wrap">
+            <h1 class="gal-title">Card gallery</h1>
+            <p class="gal-subtitle">${escapeHtml(model.theme.name)}${model.theme.description ? ` — ${escapeHtml(model.theme.description)}` : ''}</p>
+          </div>
+        </header>
+
+        <div class="gal-controls">
+          <div class="gal-rail" role="group" aria-label="Card deck">
+            ${model.themes
+              .map(({ theme }) => {
+                const isSelected = theme.id === model.theme.id;
+                const isActiveDeck = theme.id === ui.cardTheme;
+                return `
+                  <button
+                    class="gal-pill ${isSelected ? 'gal-pill--active' : ''}"
+                    type="button"
+                    data-action="gallery-set-theme"
+                    data-value="${escapeHtml(theme.id)}"
+                    aria-pressed="${isSelected}"
+                  >
+                    ${isActiveDeck ? '<span class="gal-pill__dot" aria-hidden="true"></span>' : ''}
+                    <span>${escapeHtml(theme.shortName)}</span>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <div class="gal-rail" role="group" aria-label="Filter by suit">
+            <button class="gal-pill ${suitFilter === 'all' ? 'gal-pill--active' : ''}" type="button" data-action="gallery-set-suit" data-value="all">All</button>
+            ${model.groups
+              .map(
+                (g) => `
+                  <button
+                    class="gal-pill suit--${g.suitId} ${suitFilter === g.suitId ? 'gal-pill--active' : ''}"
+                    type="button"
+                    data-action="gallery-set-suit"
+                    data-value="${escapeHtml(g.suitId)}"
+                  >
+                    ${getSuitIconSvg(g.suitId)}
+                    <span>${escapeHtml(g.suit.shortName)}</span>
+                  </button>
+                `
+              )
+              .join('')}
+            ${
+              model.cardBack
+                ? `<button class="gal-pill ${suitFilter === 'back' ? 'gal-pill--active' : ''}" type="button" data-action="gallery-set-suit" data-value="back">Back</button>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>
+
+      <main class="gal-main">
+        ${sectionsHtml}${cardBackHtml}
+      </main>
+    </div>
   `;
 }
 
@@ -1434,7 +1699,14 @@ function renderPreviewCard(card, cardTheme) {
     .join(' ');
 
   return `
-    <div class="${classes}" ${cardInspectAttrs(card)} aria-label="${suit.name} ${suit.breedName} ${card.type === 'wager' ? 'wager' : card.value} preview">
+    <button
+      class="${classes}"
+      type="button"
+      data-action="inspect-card"
+      data-suit="${card.suit}"
+      ${cardInspectAttrs(card)}
+      aria-label="Inspect ${suit.name} ${suit.breedName} ${card.type === 'wager' ? 'wager' : card.value}"
+    >
       ${
         art
           ? `${renderCardArtLayer(art)}
@@ -1446,7 +1718,7 @@ function renderPreviewCard(card, cardTheme) {
              ${getSuitIconSvg(card.suit)}
              <span class="preview-card__suit">${suit.shortName}</span>`
       }
-    </div>
+    </button>
   `;
 }
 
@@ -1471,12 +1743,9 @@ function renderSettingsModal(ui) {
         <div class="setup-section">
           <div class="setup-label-row">
             <span class="setup-label">Card art</span>
-            <a
-              class="setup-inline-link"
-              href="gallery/?from=${ui.screen === 'game' ? 'game' : 'menu'}${activeCardTheme.artStyle === 'image' ? `&theme=${encodeURIComponent(activeCardTheme.id)}` : ''}"
-            >
+            <button class="setup-inline-link" type="button" data-action="open-gallery">
               Browse gallery →
-            </a>
+            </button>
           </div>
           <div class="${gridClass}" role="group" aria-label="Card art theme">
             ${cardThemes
@@ -1498,17 +1767,15 @@ function renderSettingsModal(ui) {
           </div>
 
           <div class="theme-preview-box" data-card-theme="${escapeHtml(activeCardTheme.id)}">
-            <div class="theme-preview-strip" aria-label="${escapeHtml(activeCardTheme.name)} sample cards">
-              ${activeCardTheme.previewCards
-                .map((card) => renderPreviewCard(card, activeCardTheme))
-                .join('')}
+            <div class="theme-preview-strip theme-preview-strip--5" aria-label="${escapeHtml(activeCardTheme.name)} sample cards">
+              ${SETTINGS_PREVIEW_CARDS.map((card) => renderPreviewCard(card, activeCardTheme)).join('')}
             </div>
           </div>
         </div>
 
         <div class="setup-section">
           <span class="setup-label">Appearance</span>
-          <div class="segmented segmented--3" role="group" aria-label="Appearance">
+          <div class="segmented segmented--3 segmented--recessed" role="group" aria-label="Appearance">
             ${themeOptions
               .map(
                 (opt) => `
@@ -1530,7 +1797,7 @@ function renderSettingsModal(ui) {
 
         <div class="setup-section">
           <span class="setup-label">Sound</span>
-          <div class="segmented" role="group" aria-label="Sound">
+          <div class="segmented segmented--recessed" role="group" aria-label="Sound">
             <button
               class="seg-btn ${ui.soundEnabled ? 'seg-btn--active' : ''}"
               type="button"
@@ -1564,13 +1831,14 @@ function renderSettingsModal(ui) {
 
 function renderPassCurtain(state) {
   const activePlayer = state.players[state.activePlayer];
+  const lastTurnHtml = renderLastTurn(state);
   return `
     <div class="modal-backdrop modal-backdrop--opaque" id="modal-pass" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="pass-title">
       <div class="modal-card pass-curtain">
         <h2 class="modal-title" id="pass-title">Pass to ${escapeHtml(activePlayer.name)}</h2>
-        <p class="modal-subtitle">
-          ${state.lastAction ? escapeHtml(state.lastAction.text) : `Round ${state.round} ready.`}
-        </p>
+        <div class="modal-subtitle pass-curtain__summary">
+          ${lastTurnHtml || escapeHtml(state.lastAction ? state.lastAction.text : `Round ${state.round} ready.`)}
+        </div>
         <div class="modal-footer" style="justify-content: center;">
           <button class="btn btn--primary" id="btn-reveal-hand" type="button" data-action="reveal-hand">
             Show hand
@@ -1613,7 +1881,8 @@ function renderRoundSummaryModal(state, ui = null) {
       <button class="btn" id="btn-peek-board" type="button" data-action="peek-board">View board</button>
       ${
         isMatchOver
-          ? `<button class="btn btn--primary" id="btn-play-again" type="button" data-action="open-landing">New game</button>`
+          ? `<button class="btn" id="btn-summary-menu" type="button" data-action="open-landing">Menu</button>
+             <button class="btn btn--primary" id="btn-play-again" type="button" data-action="rematch-local">Rematch</button>`
           : `<button class="btn btn--primary" id="btn-next-round" type="button" data-action="next-round">Round ${state.round + 1}</button>`
       }
     `;
@@ -1757,7 +2026,11 @@ function renderRulesModal() {
             <li>1 / 2 / 3 wagers multiply subtotal by <strong>×2 / ×3 / ×4</strong>.</li>
             <li>8+ cards in a suit (wagers count): <strong>+20</strong> after multiplication.</li>
           </ul>
-          <p class="muted">Round ends when the last deck card is drawn. Press <kbd class="kbd kbd--inline">?</kbd> for keyboard shortcuts.</p>
+          <p class="rules-example">Example: <strong>×, 4, 7</strong> → (-20 + 11) × 2 = <strong>-18</strong>.</p>
+          <p class="muted">
+            Round ends when the last deck card is drawn. Hold any card on the board to view full artwork.
+            <span class="desktop-only-hint"> Press <button class="rules-kbd-btn" type="button" data-action="open-shortcuts"><kbd class="kbd kbd--inline">?</kbd></button> for keyboard shortcuts.</span>
+          </p>
         </div>
 
         <div class="modal-footer">
@@ -1851,7 +2124,55 @@ function renderShortcutsModal() {
   `;
 }
 
-export function renderCardLightbox(card, cardTheme) {
+export function renderCardLightbox(card, cardTheme, opts = {}) {
+  const { rawArt = false, navIndex = null, navTotal = null } = opts;
+  const isBack = Boolean(card?.isBack);
+  const hasNav = Number.isInteger(navIndex) && Number.isInteger(navTotal) && navTotal > 1;
+
+  if (isBack) {
+    const backArt = resolveCardBack(cardTheme, { variant: 'portrait' });
+    if (!backArt) return '';
+    return `
+      <div
+        class="card-lightbox"
+        id="card-lightbox"
+        role="dialog"
+        tabindex="-1"
+        aria-modal="true"
+        aria-label="${escapeHtml(cardTheme.name)} card back"
+        data-card-theme="${escapeHtml(cardTheme.id)}"
+        data-action="close-card-lightbox"
+      >
+        <div class="card-lightbox__topbar">
+          ${hasNav ? `<span class="card-lightbox__counter">${navIndex + 1} / ${navTotal}</span>` : '<span></span>'}
+          <div class="card-lightbox__actions">
+            <button
+              class="card-lightbox__close"
+              id="btn-close-card-lightbox"
+              type="button"
+              data-action="close-card-lightbox"
+              aria-label="Close card preview"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        ${hasNav ? '<button class="card-lightbox__nav card-lightbox__nav--prev" type="button" data-action="lightbox-prev" aria-label="Previous card">‹</button><button class="card-lightbox__nav card-lightbox__nav--next" type="button" data-action="lightbox-next" aria-label="Next card">›</button>' : ''}
+        <div class="card-lightbox__stage">
+          <div class="card-lightbox__card card-lightbox__card--illustrated card-lightbox__card--back">
+            <span class="card-art" aria-hidden="true">
+              <img class="card-art__img" src="${escapeHtml(backArt.url)}" alt="" draggable="false" style="object-position: center center;" />
+            </span>
+          </div>
+          <div class="card-lightbox__caption">${escapeHtml(cardTheme.name)} · Card back</div>
+        </div>
+      </div>
+    `;
+  }
+
   const suit = card ? SUITS[card.suit] : null;
   if (!suit) return '';
 
@@ -1859,11 +2180,13 @@ export function renderCardLightbox(card, cardTheme) {
   const rankText = isWager ? '×' : String(card.value);
   const rankLabel = isWager ? 'Wager' : String(card.value);
   const art = resolveCardArt(cardTheme, card, suit);
+  const showRaw = Boolean(rawArt && art);
   const classes = [
     'card-lightbox__card',
     `suit--${card.suit}`,
     isWager ? 'card-lightbox__card--wager' : '',
     art ? 'card-lightbox__card--illustrated' : '',
+    showRaw ? 'card-lightbox__card--raw' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -1879,30 +2202,48 @@ export function renderCardLightbox(card, cardTheme) {
       tabindex="-1"
       aria-modal="true"
       aria-label="${escapeHtml(titleLabel)} card art"
+      data-card-theme="${escapeHtml(cardTheme.id)}"
       data-action="close-card-lightbox"
     >
-      <button
-        class="card-lightbox__close"
-        id="btn-close-card-lightbox"
-        type="button"
-        data-action="close-card-lightbox"
-        aria-label="Close card preview"
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="18" y1="6" x2="6" y2="18" />
-          <line x1="6" y1="6" x2="18" y2="18" />
-        </svg>
-      </button>
+      <div class="card-lightbox__topbar">
+        ${hasNav ? `<span class="card-lightbox__counter">${navIndex + 1} / ${navTotal}</span>` : '<span></span>'}
+        <div class="card-lightbox__actions">
+          ${
+            art
+              ? `<button class="card-lightbox__pill ${!showRaw ? 'card-lightbox__pill--active' : ''}" type="button" data-action="set-lightbox-raw" data-value="0">Card</button>
+                 <button class="card-lightbox__pill ${showRaw ? 'card-lightbox__pill--active' : ''}" type="button" data-action="set-lightbox-raw" data-value="1">Art only</button>`
+              : ''
+          }
+          <button
+            class="card-lightbox__close"
+            id="btn-close-card-lightbox"
+            type="button"
+            data-action="close-card-lightbox"
+            aria-label="Close card preview"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      ${hasNav ? '<button class="card-lightbox__nav card-lightbox__nav--prev" type="button" data-action="lightbox-prev" aria-label="Previous card">‹</button><button class="card-lightbox__nav card-lightbox__nav--next" type="button" data-action="lightbox-next" aria-label="Next card">›</button>' : ''}
 
       <div class="card-lightbox__stage">
         <div class="${classes}">
           ${
             art
-              ? `${renderCardArtLayer(art, { fullFrame: true })}
-                 <span class="card-lightbox__index">
-                   <span class="card-lightbox__rank">${rankText}</span>
-                   ${getSuitIconSvg(card.suit)}
-                 </span>`
+              ? showRaw
+                ? `<span class="card-art" aria-hidden="true">
+                     <img class="card-art__img" src="${escapeHtml(art.url)}" alt="" draggable="false" style="object-position: center center;" />
+                   </span>`
+                : `${renderCardArtLayer(art, { fullFrame: true })}
+                   <span class="card-lightbox__index">
+                     <span class="card-lightbox__rank">${rankText}</span>
+                     ${getSuitIconSvg(card.suit)}
+                   </span>`
               : `<span class="card-lightbox__rank">${rankText}</span>
                  ${getSuitIconSvg(card.suit)}
                  <span class="card-lightbox__suit">${suit.name}</span>`
