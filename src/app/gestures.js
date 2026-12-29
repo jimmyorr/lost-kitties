@@ -36,6 +36,11 @@ function findTouchById(touchList, id) {
   return null;
 }
 
+/** Cards that only open the viewer sit on screens that scroll, so they keep native scrolling and clicks. */
+function isScrollableCard(target) {
+  return Boolean(getTargetElement(target)?.closest('[data-action="inspect-card"]'));
+}
+
 /**
  * Wire taps, clicks and long-presses on `root`.
  * - onTap(element): a tap or click landed on `element`
@@ -136,7 +141,9 @@ export function attachGestures({ root, onTap, onLongPress, isInspecting, onSwipe
         return;
       }
       const inspecting = isInspecting();
-      const shouldPreventNativeCallout = inspecting || Boolean(extractInspectableCard(event.target));
+      const shouldPreventNativeCallout =
+        inspecting ||
+        (Boolean(extractInspectableCard(event.target)) && !isScrollableCard(event.target));
       if (!shouldPreventNativeCallout) {
         activeTouchTap = null;
         activeSwipe = null;

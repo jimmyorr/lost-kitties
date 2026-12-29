@@ -254,7 +254,8 @@ export function renderApp(state, ui) {
       : null;
 
   const hideHand = isOnline ? isSpectator : Boolean(state.awaitingPass || !ui.hasStartedGame);
-  const showSummary = isFinished && !ui.modal && !ui.peekingBoard;
+  const missedScores = ui.online?.missedScores || null;
+  const showSummary = !ui.modal && Boolean(missedScores || (isFinished && !ui.peekingBoard));
   const showPassCurtain = !isOnline && state.awaitingPass && !ui.modal;
   const hasOverlay = Boolean(ui.modal || showPassCurtain || showSummary || ui.inspectedCard);
 
@@ -322,7 +323,7 @@ export function renderApp(state, ui) {
       </main>
     </div>
 
-    ${renderDialogs(state, ui, cardTheme, { showPassCurtain, showSummary })}
+    ${renderDialogs(missedScores || state, ui, cardTheme, { showPassCurtain, showSummary })}
   `;
 }
 
@@ -1885,6 +1886,10 @@ function renderRoundSummaryModal(state, ui = null) {
              <button class="btn btn--primary" id="btn-play-again" type="button" data-action="rematch-local">Rematch</button>`
           : `<button class="btn btn--primary" id="btn-next-round" type="button" data-action="next-round">Round ${state.round + 1}</button>`
       }
+    `;
+  } else if (ui.online.missedScores) {
+    footerButtons = `
+      <button class="btn btn--primary" id="btn-dismiss-scores" type="button" data-action="mp-dismiss-scores">Continue</button>
     `;
   } else if (mySeat === null) {
     footerButtons = `

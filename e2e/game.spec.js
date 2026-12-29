@@ -168,6 +168,28 @@ test.describe('touch', () => {
     await expect(page.locator('#btn-draw-deck')).toBeEnabled();
   });
 
+  test('the home screen scrolls from its cards, which still open on a tap', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 420 });
+    await page.goto('/');
+    const card = page.locator('.fan-card--2');
+    const box = await card.boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+    await send('touchStart', [{ x, y }]);
+    for (let i = 1; i <= 8; i++) await send('touchMove', [{ x, y: y - i * 12 }]);
+    await send('touchEnd', []);
+    const shell = page.locator('.landing-shell');
+    await expect.poll(() => shell.evaluate((el) => el.scrollTop)).toBeGreaterThan(30);
+    await expect(page.locator('#card-lightbox')).toHaveCount(0);
+
+    await shell.evaluate((el) => el.scrollTo(0, 0));
+    await card.tap();
+    await expect(page.locator('#card-lightbox')).toBeVisible();
+  });
+
   test('the deck pile only draws once a card has been moved', async ({ page }) => {
     await startSolo(page);
     const deck = page.locator('#btn-quick-draw');

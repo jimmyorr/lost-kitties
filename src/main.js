@@ -330,6 +330,55 @@ function maybeScheduleAITurn() {
   aiTimerIds.push(t1);
 }
 
+/**
+ * Send a move, unless the previous one is still waiting for the server's answer.
+ * A double click would otherwise send a second move that the server rejects.
+ */
+function sendOnlineAction(action) {
+  const { online } = uiState;
+  if (!online?.room || online.awaitingSeq === online.room.seq) return false;
+  if (!online.conn?.send({ type: 'action', action })) return false;
+  online.awaitingSeq = online.room.seq;
+  return true;
+}
+
+/**
+ * Work out whether a round finished and the game moved on before this player pressed ready,
+ * which happens when their connection drops on the score screen.
+ * Returns how many rounds they have acknowledged, and the state whose scores they missed.
+ */
+function trackMissedScores(prevState, nextState, storedAcked) {
+  const finished = isRoundFinished(nextState);
+  const played = nextState.roundHistory.length;
+  const caughtUp = finished ? played - 1 : played;
+  const acked = Number.isInteger(storedAcked) ? storedAcked : caughtUp;
+
+  // A rematch starts with an empty history, so the final scores only exist in the previous state.
+  if (
+    !finished &&
+    played === 0 &&
+    prevState?.phase === PHASES.MATCH_OVER &&
+    acked < prevState.roundHistory.length
+  ) {
+    return { acked: 0, missed: prevState };
+  }
+  if (played < acked) return { acked: caughtUp, missed: null };
+  return { acked, missed: !finished && played > acked ? nextState : null };
+}
+
+function saveAckedRounds(ackedRounds) {
+  if (!uiState.lastOnlineRoom) return;
+  uiState.lastOnlineRoom = { ...uiState.lastOnlineRoom, ackedRounds };
+  saveLastOnlineRoom(uiState.lastOnlineRoom);
+}
+
+function sendReadyVote(type, ready) {
+  const { online } = uiState;
+  if (!online?.conn?.send({ type, ready })) return;
+  const played = online.room?.state?.roundHistory.length || 0;
+  saveAckedRounds(ready ? played : Math.max(0, played - 1));
+}
+
 function handleOnlineRoomUpdate(incomingRoom) {
   if (!uiState.online) return;
   const prevRoom = uiState.online.room;
@@ -343,6 +392,19 @@ function handleOnlineRoomUpdate(incomingRoom) {
   if (nextRoom.mySeat !== null) {
     const seatName = nextRoom.seats[nextRoom.mySeat]?.name || '';
     const lastInfo = { code: nextRoom.code, name: seatName };
+    if (nextState) {
+      const stored =
+        uiState.lastOnlineRoom?.code === nextRoom.code
+          ? uiState.lastOnlineRoom.ackedRounds
+          : undefined;
+      const { acked, missed } = trackMissedScores(prevState, nextState, stored);
+      lastInfo.ackedRounds = acked;
+      // Keep scores that are already on screen until they are dismissed or a newer round ends.
+      if (missed) uiState.online.missedScores ??= missed;
+      else if (isRoundFinished(nextState)) uiState.online.missedScores = null;
+    } else {
+      uiState.online.missedScores = null;
+    }
     saveLastOnlineRoom(lastInfo);
     uiState.lastOnlineRoom = lastInfo;
     if (uiState.lobbyNameDraft === null) {
@@ -351,7 +413,9 @@ function handleOnlineRoomUpdate(incomingRoom) {
   }
 
   const nextScreen = nextRoom.started ? 'game' : 'lobby';
-  const stayInGallery = uiState.screen === 'gallery' && !nextRoom.started;
+  // The gallery stays open during a game, but the start of one still brings everyone to the board.
+  const stayInGallery =
+    uiState.screen === 'gallery' && (!nextRoom.started || Boolean(prevRoom?.started));
   if (!stayInGallery && uiState.screen !== nextScreen) {
     uiState.selectedCardId = null;
     uiState.justDrawnCardId = null;
@@ -436,6 +500,8 @@ function connectToOnlineRoom(code, { name = '', serverUrl = resolveServerUrl(), 
     error: '',
     notice: '',
     copied: false,
+    awaitingSeq: null,
+    missedScores: null,
     conn: null,
   };
   uiState.online = onlineState;
@@ -450,6 +516,7 @@ function connectToOnlineRoom(code, { name = '', serverUrl = resolveServerUrl(), 
       onStatus(status) {
         if (uiState.online !== onlineState) return;
         onlineState.status = status;
+        onlineState.awaitingSeq = null;
         render();
       },
       onRoom(room) {
@@ -459,6 +526,7 @@ function connectToOnlineRoom(code, { name = '', serverUrl = resolveServerUrl(), 
       onError(message) {
         if (uiState.online !== onlineState) return;
         onlineState.error = message;
+        onlineState.awaitingSeq = null;
         render();
       },
       onNotice(message) {
@@ -716,7 +784,7 @@ function handleAction(action, data = {}) {
 
       if (isOnlineActive()) {
         uiState.selectedCardId = null;
-        uiState.online.conn?.send({ type: 'action', action: { type: 'play', cardId: card.id } });
+        sendOnlineAction({ type: 'play', cardId: card.id });
         render();
         return;
       }
@@ -740,7 +808,7 @@ function handleAction(action, data = {}) {
 
       if (isOnlineActive()) {
         uiState.selectedCardId = null;
-        uiState.online.conn?.send({ type: 'action', action: { type: 'discard', cardId: card.id } });
+        sendOnlineAction({ type: 'discard', cardId: card.id });
         render();
         return;
       }
@@ -757,8 +825,9 @@ function handleAction(action, data = {}) {
       if (!canUndoPlay(state)) return;
       if (isOnlineActive()) {
         if (!isMyOnlineTurn(state)) return;
-        pendingOnlineUndoCardId = state.pendingUndo?.card?.id || null;
-        uiState.online.conn?.send({ type: 'action', action: { type: 'undo' } });
+        if (sendOnlineAction({ type: 'undo' })) {
+          pendingOnlineUndoCardId = state.pendingUndo?.card?.id || null;
+        }
         return;
       }
       if (localGameState.players[localGameState.activePlayer].isAI) return;
@@ -776,7 +845,7 @@ function handleAction(action, data = {}) {
       if (state.phase !== PHASES.DRAW) return;
       if (isOnlineActive()) {
         if (!isMyOnlineTurn(state)) return;
-        uiState.online.conn?.send({ type: 'action', action: { type: 'draw-deck' } });
+        sendOnlineAction({ type: 'draw-deck' });
         return;
       }
       if (localGameState.players[localGameState.activePlayer].isAI) return;
@@ -789,7 +858,7 @@ function handleAction(action, data = {}) {
       if (state.phase !== PHASES.DRAW) return;
       if (isOnlineActive()) {
         if (!isMyOnlineTurn(state)) return;
-        uiState.online.conn?.send({ type: 'action', action: { type: 'draw-discard', suit } });
+        sendOnlineAction({ type: 'draw-discard', suit });
         return;
       }
       if (localGameState.players[localGameState.activePlayer].isAI) return;
@@ -1116,13 +1185,21 @@ function handleAction(action, data = {}) {
 
     case 'mp-next-round': {
       if (!uiState.online?.conn) return;
-      uiState.online.conn.send({ type: 'next-round', ready: value !== 'cancel' });
+      sendReadyVote('next-round', value !== 'cancel');
       break;
     }
 
     case 'mp-rematch': {
       if (!uiState.online?.conn) return;
-      uiState.online.conn.send({ type: 'rematch', ready: value !== 'cancel' });
+      sendReadyVote('rematch', value !== 'cancel');
+      break;
+    }
+
+    case 'mp-dismiss-scores': {
+      if (!uiState.online?.missedScores) return;
+      uiState.online.missedScores = null;
+      saveAckedRounds(uiState.online.room?.state?.roundHistory.length || 0);
+      render();
       break;
     }
 
@@ -1416,9 +1493,9 @@ function getKeyboardContext() {
   const state = getActiveGameState();
   const showSummary =
     uiState.screen === 'game' &&
-    isRoundFinished(state) &&
     !uiState.modal &&
-    !uiState.peekingBoard;
+    (Boolean(uiState.online?.missedScores) ||
+      (isRoundFinished(state) && !uiState.peekingBoard));
 
   let overlay = null;
   if (uiState.inspectedCard) overlay = 'lightbox';
