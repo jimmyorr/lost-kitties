@@ -240,6 +240,11 @@ export async function startLocalMpServer() {
   const { port } = server.address();
   return {
     url: `http://127.0.0.1:${port}`,
+    /** Change a room's stored state directly, for example to bring the end of a round closer. */
+    editRoom: async (code, edit) => {
+      const { room } = instances.get(code);
+      edit(await room.loadRoom());
+    },
     close: async () => {
       for (const inst of instances.values()) inst.close();
       server.closeAllConnections?.();

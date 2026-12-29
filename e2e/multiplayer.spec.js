@@ -92,3 +92,115 @@ test('two players create, join, play with pre-draw undo, and reconnect in an onl
 
   expect(errors).toEqual([]);
 });
+
+test.describe('online room', () => {
+  let ctxA, ctxB, pageA, pageB, code;
+
+  test.beforeEach(async ({ browser, mpServer }) => {
+    ctxA = await browser.newContext();
+    ctxB = await browser.newContext();
+    pageA = await ctxA.newPage();
+    pageB = await ctxB.newPage();
+    const server = `server=${encodeURIComponent(mpServer.url)}`;
+
+    await pageA.goto(`/?${server}`);
+    await pageA.locator('#opt-mode-online').click();
+    await pageA.locator('#btn-create-room').click();
+    code = (await pageA.locator('#mp-room-code').textContent()).replace(/^Room\s+/i, '').trim();
+    await pageB.goto(`/?room=${code}&${server}`);
+    await pageA.locator('#btn-mp-start').click();
+    await expect(pageA.locator('button.hand-card')).toHaveCount(8);
+    await expect(pageB.locator('button.hand-card')).toHaveCount(8);
+  });
+
+  test.afterEach(async () => {
+    await ctxA?.close();
+    await ctxB?.close();
+  });
+
+  async function discard(page) {
+    await page.locator('button.hand-card:not([aria-disabled])').first().click();
+    await page.locator('#btn-quick-discard').click();
+    await expect(page.locator('#btn-draw-deck')).toBeEnabled();
+  }
+
+  test('a double click on the deck draws once without an error', async () => {
+    await discard(pageA);
+    await pageA.locator('#btn-draw-deck').evaluate((deck) => {
+      deck.click();
+      deck.click();
+    });
+    await expect(pageA.locator('#turn-prompt')).toContainText('Waiting for');
+    await discard(pageB);
+    await expect(pageA.locator('.net-banner--error')).toHaveCount(0);
+    await expect(pageA.locator('#deck-count')).toHaveText('43');
+  });
+
+  test('the gallery stays open while the opponent moves', async () => {
+    await pageB.locator('#btn-settings').click();
+    await pageB.locator('.setup-inline-link').click();
+    await expect(pageB.locator('#gallery-screen')).toBeVisible();
+    await discard(pageA);
+    await pageA.locator('#btn-draw-deck').click();
+    await expect(pageB).toHaveTitle(/Lost Kitties/);
+    await pageB.waitForTimeout(300);
+    await expect(pageB.locator('#gallery-screen')).toBeVisible();
+
+    await pageB.locator('#gallery-back-link').click();
+    await expect(pageB.locator('#turn-prompt')).toBeVisible();
+    await expect(pageB.locator('#deck-count')).toHaveText('43');
+  });
+
+  test('a player who drops off the score screen sees the scores when they return', async ({
+    mpServer,
+  }) => {
+    test.setTimeout(60_000);
+    // Leave one card in the deck, so that the next draw ends the round.
+    await mpServer.editRoom(code, (room) => {
+      for (const card of room.state.deck.splice(1)) room.state.discards[card.suit].push(card);
+    });
+    await discard(pageA);
+    await pageA.locator('#btn-draw-deck').click();
+    await expect(pageB.locator('#modal-summary')).toBeVisible();
+
+    const url = pageB.url();
+    await pageA.locator('#btn-next-round').click();
+    await pageB.goto('about:blank');
+    await expect(pageA.locator('#round-indicator')).toHaveText('R2/3');
+
+    await pageB.goto(url);
+    await expect(pageB.locator('#round-indicator')).toHaveText('R2/3');
+    await expect(pageB.locator('#summary-title')).toHaveText('Round 1');
+    await pageB.locator('#btn-dismiss-scores').click();
+    await expect(pageB.locator('#modal-summary')).toHaveCount(0);
+
+    // Neither player sees them again.
+    await pageB.reload();
+    await expect(pageB.locator('button.hand-card')).toHaveCount(8);
+    await expect(pageB.locator('#modal-summary')).toHaveCount(0);
+    await expect(pageA.locator('#modal-summary')).toHaveCount(0);
+  });
+
+  test('a player who drops off the final scores sees them after a rematch starts', async ({
+    mpServer,
+  }) => {
+    await mpServer.editRoom(code, (room) => {
+      room.state.totalRounds = 1;
+      for (const card of room.state.deck.splice(1)) room.state.discards[card.suit].push(card);
+    });
+    await discard(pageA);
+    await pageA.locator('#btn-draw-deck').click();
+    await expect(pageB.locator('#summary-title')).toHaveText('Match over');
+
+    await ctxB.setOffline(true);
+    await pageB.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await pageA.locator('#btn-play-again').click();
+    await expect(pageA.locator('#modal-summary')).toHaveCount(0);
+
+    await ctxB.setOffline(false);
+    await pageB.evaluate(() => window.dispatchEvent(new Event('online')));
+    await pageB.locator('#btn-dismiss-scores').click();
+    await expect(pageB.locator('#modal-summary')).toHaveCount(0);
+    await expect(pageB.locator('button.hand-card')).toHaveCount(8);
+  });
+});
