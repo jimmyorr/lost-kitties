@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 /**
@@ -22,6 +23,11 @@ const stylesAfterLoadingMessage = {
 
 export default defineConfig({
   base: './',
+  resolve: {
+    alias: {
+      'firebase/analytics': fileURLToPath(new URL('./src/stubs/firebase-analytics.js', import.meta.url)),
+    },
+  },
   plugins: [stylesAfterLoadingMessage],
   server: {
     allowedHosts: true,

@@ -78,6 +78,15 @@ export function hideKeyboardBar() {
   Keyboard.setAccessoryBarVisible({ isVisible: false }).catch(() => {});
 }
 
+/** Send an event to Firebase Analytics. */
+export function logNativeEvent(name, params) {
+  if (!isNative) return;
+  // Loaded here because the plugin can't be imported in Node, where the tests run
+  import('@capacitor-firebase/analytics')
+    .then(({ FirebaseAnalytics }) => FirebaseAnalytics.logEvent({ name, params }))
+    .catch(() => {});
+}
+
 const MOVE_ACTIONS = new Set([
   'play-expedition',
   'discard-selected',

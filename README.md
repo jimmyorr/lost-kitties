@@ -122,6 +122,10 @@ One-time setup: register the bundle ID and create the app in App Store Connect, 
 - `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD`: the Apple Distribution certificate, exported from Keychain as a .p12
 - `GEMINI_API_KEY` (optional): a Gemini API key, for release notes
 
+## Analytics
+
+`src/app/analytics.js` counts matches started and finished, online rooms, setting changes and rules opens. The website sends them to Google Analytics, only from its live address and only once `GA_MEASUREMENT_ID` is filled in. The app sends the same events through Firebase Analytics, which needs `GoogleService-Info.plist` in `ios/App/App/` (and in the Xcode project's resources); without that file the app sends nothing. Names and room codes are never sent, and the app is built without Apple's advertising ID.
+
 ## Deployment
 
 Pull requests run the unit and browser tests (`.github/workflows/test.yml`). Pushes to `main` run the same tests, then build directly from `HEAD` via GitHub Actions (`.github/workflows/deploy.yml`) and deploy `dist/` to GitHub Pages without committing built artifacts. Changes to `worker/`, `src/mp/`, or `src/game/` deploy the Cloudflare Durable Object worker via `.github/workflows/deploy-worker.yml` when `CLOUDFLARE_API_TOKEN` is configured.
