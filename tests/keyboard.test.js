@@ -150,7 +150,6 @@ describe('Keyboard shortcuts', () => {
       action: 'close-modal',
     });
     assert.equal(resolveShortcut({ key: '?' }, context({ overlay: 'modal' })), null);
-    assert.equal(resolveShortcut({ key: '?' }, context({ overlay: 'lightbox' })), null);
     assert.equal(resolveShortcut({ key: '?' }, context({ overlay: 'pass' })), null);
     assert.equal(resolveShortcut({ key: '?' }, context({ overlay: 'summary' })), null);
   });
@@ -162,9 +161,6 @@ describe('Keyboard shortcuts', () => {
     });
     assert.deepEqual(resolveShortcut({ key: 'Escape' }, context({ overlay: 'shortcuts' })), {
       action: 'close-modal',
-    });
-    assert.deepEqual(resolveShortcut({ key: 'Escape' }, context({ overlay: 'lightbox' })), {
-      action: 'close-card-lightbox',
     });
     assert.equal(resolveShortcut({ key: 'Escape' }, context({ overlay: 'pass' })), null);
     assert.equal(resolveShortcut({ key: 'Escape' }, context({ overlay: 'summary' })), null);

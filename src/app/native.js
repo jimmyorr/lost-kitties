@@ -126,16 +126,3 @@ export function playActionHaptic(action) {
       .catch(() => {});
   }
 }
-
-/** A light tap, for the long press that opens a card. */
-export function playTapHaptic() {
-  if (isNative) {
-    Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
-    return;
-  }
-  try {
-    navigator.vibrate?.(12);
-  } catch {
-    /* ignore vibration errors */
-  }
-}

@@ -50,7 +50,6 @@ import {
   hideKeyboardBar,
   isNative,
   playActionHaptic,
-  playTapHaptic,
   setNativeStatusBar,
   setupNativeStorage,
 } from './app/native.js';
@@ -129,7 +128,6 @@ const uiState = {
   screen: saved ? 'game' : 'landing',
   selectedCardId: null,
   justDrawnCardId: null,
-  inspectedCard: null,
   peekSuit: null,
   theme: initialTheme,
   sortBy: initialSortBy,
@@ -264,7 +262,7 @@ function render() {
 }
 
 function isOverlayBlockingAI() {
-  return Boolean(uiState.modal || uiState.inspectedCard || uiState.screen !== 'game');
+  return Boolean(uiState.modal || uiState.screen !== 'game');
 }
 
 function isRoundFinished(state = getActiveGameState()) {
@@ -650,24 +648,6 @@ async function handleJoinOnlineRoom(rawCode, { spectate = false } = {}) {
   }
 }
 
-function openCardLightbox(card) {
-  if (!card?.suit) return;
-  clearAITimers();
-  window.getSelection?.()?.removeAllRanges?.();
-  uiState.justDrawnCardId = null;
-  uiState.inspectedCard = card;
-  playTapHaptic();
-  playSelectSound();
-  render();
-}
-
-function closeCardLightbox() {
-  if (!uiState.inspectedCard) return;
-  uiState.inspectedCard = null;
-  render();
-  maybeScheduleAITurn();
-}
-
 function closeDismissibleModal() {
   if (
     uiState.modal === 'rules' ||
@@ -722,17 +702,6 @@ function handleAction(action, data = {}) {
   }
 
   switch (action) {
-    case 'inspect-card': {
-      const inspectType = data.inspectType === 'wager' ? 'wager' : 'number';
-      openCardLightbox({
-        suit: data.inspectSuit || suit,
-        type: inspectType,
-        value: Number(data.inspectValue) || 0,
-        wagerIndex: Number(data.inspectWagerIndex) || undefined,
-      });
-      break;
-    }
-
     case 'select-card': {
       const state = getActiveGameState();
       const canAct = isOnlineActive()
@@ -981,11 +950,6 @@ function handleAction(action, data = {}) {
 
     case 'close-modal': {
       closeDismissibleModal();
-      break;
-    }
-
-    case 'close-card-lightbox': {
-      closeCardLightbox();
       break;
     }
 
@@ -1381,8 +1345,7 @@ function getKeyboardContext() {
       (isRoundFinished(state) && !uiState.peekingBoard));
 
   let overlay = null;
-  if (uiState.inspectedCard) overlay = 'lightbox';
-  else if (uiState.modal === 'shortcuts') overlay = 'shortcuts';
+  if (uiState.modal === 'shortcuts') overlay = 'shortcuts';
   else if (uiState.modal) overlay = 'modal';
   else if (uiState.screen !== 'game') overlay = 'landing';
   else if (!isOnlineActive() && state.awaitingPass) overlay = 'pass';
@@ -1410,8 +1373,6 @@ function getKeyboardContext() {
 attachGestures({
   root: appEl,
   onTap: handleTap,
-  onLongPress: openCardLightbox,
-  isInspecting: () => Boolean(uiState.inspectedCard),
 });
 attachSheetDrag({
   root: appEl,

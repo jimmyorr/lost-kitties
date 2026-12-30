@@ -2059,148 +2059,6 @@ input:focus-visible {
 /* Smaller screens */
 
 /* ==========================================================================
-   Enlarged Card (Long Press)
-   ========================================================================== */
-
-.card-lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  background: rgba(10, 10, 14, 0.84);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding:
-    calc(env(safe-area-inset-top) + 20px)
-    max(16px, env(safe-area-inset-right))
-    calc(env(safe-area-inset-bottom) + 20px)
-    max(16px, env(safe-area-inset-left));
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  animation: lightboxFadeIn 0.16s ease-out;
-}
-
-[data-inspect-suit],
-[data-inspect-suit] *,
-.card-lightbox * {
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-
-.card-lightbox__close {
-  position: fixed;
-  top: calc(env(safe-area-inset-top) + 14px);
-  right: max(14px, env(safe-area-inset-right));
-  z-index: 72;
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(24, 24, 27, 0.72);
-  color: #f4f4f5;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.14s ease, transform 0.14s ease;
-}
-
-@media (hover: hover) {
-  .card-lightbox__close:hover {
-    background: rgba(39, 39, 42, 0.92);
-  }
-}
-
-.card-lightbox__close:active {
-  transform: scale(0.94);
-}
-
-.card-lightbox__stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  max-width: 100%;
-  max-height: 100%;
-}
-
-.card-lightbox__card {
-  position: relative;
-  aspect-ratio: 2 / 3;
-  width: min(90vw, calc(82dvh * 2 / 3));
-  height: min(82dvh, calc(90vw * 3 / 2));
-  border-radius: 16px;
-  background: var(--surface);
-  border: 2.5px solid var(--lane-color);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  overflow: hidden;
-  animation: lightboxCardIn 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
-}
-
-.card-lightbox__card--wager {
-  background: var(--lane-light);
-  border-style: dashed;
-}
-
-.card-lightbox__rank {
-  font-size: clamp(3rem, 11vw, 5.2rem);
-  font-weight: 700;
-  line-height: 1;
-  color: var(--lane-rank, var(--lane-color));
-}
-
-.card-lightbox__card .suit-icon {
-  width: clamp(28px, 7vw, 44px);
-  height: clamp(28px, 7vw, 44px);
-}
-
-.card-lightbox__suit {
-  font-size: clamp(1rem, 3.5vw, 1.35rem);
-  font-weight: 600;
-  color: var(--lane-dark);
-  letter-spacing: 0.02em;
-}
-
-.card-lightbox__caption {
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: rgba(244, 244, 245, 0.9);
-  letter-spacing: 0.01em;
-  text-align: center;
-}
-
-@keyframes lightboxFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes lightboxCardIn {
-  from {
-    opacity: 0;
-    transform: scale(0.92);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-/* ==========================================================================
    Landing Screen, Online Lobby, Online HUD & Undo
    ========================================================================== */
 
@@ -2391,10 +2249,8 @@ input:focus-visible {
   justify-content: center;
   gap: 4px;
   padding: 5px 1px;
-  cursor: pointer;
   overflow: hidden;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
 .fan-card--0 {
@@ -2415,14 +2271,6 @@ input:focus-visible {
 
 .fan-card--4 {
   transform: translateY(5px) rotate(4.5deg);
-}
-
-@media (hover: hover) {
-  .fan-card:hover {
-    transform: translateY(-6px) scale(1.04);
-    z-index: 6;
-    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.18);
-  }
 }
 
 /* Opaque subtle suit-tinted stock so cards never bleed through in dark mode */
@@ -3091,41 +2939,6 @@ input:focus-visible {
   margin: 6px 0 0;
 }
 
-/* Enlarged card controls */
-.card-lightbox {
-  background: rgba(10, 10, 14, 0.94);
-}
-
-.card-lightbox__topbar {
-  position: fixed;
-  top: calc(env(safe-area-inset-top) + 12px);
-  left: max(16px, env(safe-area-inset-left));
-  right: max(16px, env(safe-area-inset-right));
-  z-index: 75;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  pointer-events: none;
-}
-
-.card-lightbox__topbar > * {
-  pointer-events: auto;
-}
-
-.card-lightbox__actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.card-lightbox__topbar .card-lightbox__close {
-  position: static;
-  width: 36px;
-  height: 36px;
-  background: #18181b;
-}
-
 .landing-shell :is(button, [role='button']), .modal-card :is(button, [role='button']) {
   touch-action: pan-y;
 }
@@ -3135,9 +2948,7 @@ input:focus-visible {
   .deck-pile--active,
   .hand-card--just-drawn,
   .exp-chip--recent,
-  .discard-card--recent,
-  .card-lightbox,
-  .card-lightbox__card {
+  .discard-card--recent {
     animation: none;
   }
 }

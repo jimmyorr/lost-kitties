@@ -144,7 +144,7 @@ test('the drawn card animates once, not again during the AI turn', async ({ page
 test.describe('touch', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('a long press opens the card viewer and a tap closes it', async ({ page }) => {
+  test('holding a card only selects it when released', async ({ page }) => {
     await page.goto('/');
     await page.locator('#btn-start-match').tap();
     const card = page.locator('button.hand-card').first();
@@ -153,22 +153,18 @@ test.describe('touch', () => {
     const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }];
 
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
-    await expect(page.locator('#card-lightbox')).toBeVisible();
+    await page.waitForTimeout(700);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(card).toHaveAttribute('aria-pressed', 'false');
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect(page.locator('#card-lightbox')).toBeVisible();
-
-    await page.touchscreen.tap(195, 750);
-    await expect(page.locator('#card-lightbox')).toHaveCount(0);
-
-    // Clicks are ignored for a moment after a long press is released.
-    await page.waitForTimeout(450);
-    await card.tap();
     await expect(card).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
     await page.locator('#btn-quick-play').tap();
     await expect(page.locator('#btn-draw-deck')).toBeEnabled();
   });
 
-  test('the home screen scrolls from its cards, which still open on a tap', async ({ page }) => {
+  test('the home screen scrolls from its cards, which do nothing on a tap', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 420 });
     await page.goto('/');
     const card = page.locator('.fan-card--2');
@@ -183,11 +179,11 @@ test.describe('touch', () => {
     await send('touchEnd', []);
     const shell = page.locator('.landing-shell');
     await expect.poll(() => shell.evaluate((el) => el.scrollTop)).toBeGreaterThan(30);
-    await expect(page.locator('#card-lightbox')).toHaveCount(0);
 
     await shell.evaluate((el) => el.scrollTo(0, 0));
     await card.tap();
-    await expect(page.locator('#card-lightbox')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(shell).toBeVisible();
   });
 
   test('the deck pile only draws once a card has been moved', async ({ page }) => {
@@ -219,7 +215,7 @@ test.describe('touch', () => {
 
   test('Play shows the column score before and after', async ({ page }) => {
     await startSolo(page);
-    await page.locator('button.hand-card[data-inspect-type="number"]').first().tap();
+    await page.locator('button.hand-card:not(.hand-card--wager)').first().tap();
     await expect(page.locator('#btn-quick-play')).toHaveText(/Play\s+0 → -1\d/);
   });
 

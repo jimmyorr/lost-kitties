@@ -33,19 +33,6 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function cardInspectAttrs(card) {
-  if (!card || !card.suit) return '';
-  const attrs = [
-    `data-inspect-suit="${escapeHtml(card.suit)}"`,
-    `data-inspect-type="${escapeHtml(card.type === 'wager' ? 'wager' : 'number')}"`,
-    `data-inspect-value="${Number(card.value) || 0}"`,
-  ];
-  if (card.wagerIndex) {
-    attrs.push(`data-inspect-wager-index="${Number(card.wagerIndex)}"`);
-  }
-  return attrs.join(' ');
-}
-
 function formatSigned(n) {
   if (n > 0) return `+${n}`;
   return String(n);
@@ -122,7 +109,7 @@ function resolveActiveScreen(ui) {
 
 function renderDialogs(state, ui, { showPassCurtain = false, showSummary = false } = {}) {
   return `
-    <div class="dialog-layer" ${ui.inspectedCard ? 'inert' : ''}>
+    <div class="dialog-layer">
       ${ui.modal === 'settings' ? renderSettingsModal(ui) : ''}
       ${ui.modal === 'rules' ? renderRulesModal() : ''}
       ${ui.modal === 'shortcuts' ? renderShortcutsModal() : ''}
@@ -130,7 +117,6 @@ function renderDialogs(state, ui, { showPassCurtain = false, showSummary = false
       ${showPassCurtain ? renderPassCurtain(state) : ''}
       ${showSummary ? renderRoundSummaryModal(state, ui) : ''}
     </div>
-    ${ui.inspectedCard ? renderCardLightbox(ui.inspectedCard) : ''}
   `;
 }
 
@@ -139,7 +125,7 @@ function renderDialogs(state, ui, { showPassCurtain = false, showSummary = false
  */
 export function renderApp(state, ui) {
   const screen = resolveActiveScreen(ui);
-  const hasModal = Boolean(ui.modal || ui.inspectedCard);
+  const hasModal = Boolean(ui.modal);
 
   if (screen === 'landing') {
     return `
@@ -197,7 +183,7 @@ export function renderApp(state, ui) {
   const missedScores = ui.online?.missedScores || null;
   const showSummary = !ui.modal && Boolean(missedScores || (isFinished && !ui.peekingBoard));
   const showPassCurtain = !isOnline && state.awaitingPass && !ui.modal;
-  const hasOverlay = Boolean(ui.modal || showPassCurtain || showSummary || ui.inspectedCard);
+  const hasOverlay = Boolean(ui.modal || showPassCurtain || showSummary);
 
   return `
     <div class="app-shell" ${hasOverlay ? 'inert' : ''}>
@@ -456,7 +442,7 @@ function renderExpeditionColumn({
 function renderExpeditionChip(card, isRecent, isFlashing) {
   const rankText = card.type === 'wager' ? '×' : String(card.value);
   return `
-    <div class="exp-chip ${card.type === 'wager' ? 'exp-chip--wager' : ''} ${isRecent ? 'exp-chip--recent' : ''} ${isFlashing ? 'card--flash' : ''}" data-key="${card.id}" ${cardInspectAttrs(card)}>
+    <div class="exp-chip ${card.type === 'wager' ? 'exp-chip--wager' : ''} ${isRecent ? 'exp-chip--recent' : ''} ${isFlashing ? 'card--flash' : ''}" data-key="${card.id}">
       <span>${rankText}</span>
     </div>
   `;
@@ -515,7 +501,7 @@ function renderDiscardSlot({ suitId, suitIndex, pile, state, selectedCard, isHum
 
       ${
         topCard
-          ? `<div class="discard-card ${topCard.type === 'wager' ? 'discard-card--wager' : ''} ${isRecentDiscard ? 'discard-card--recent' : ''} ${topCard.id === flashCardId ? 'card--flash' : ''}" data-key="${topCard.id}" ${cardInspectAttrs(topCard)}>
+          ? `<div class="discard-card ${topCard.type === 'wager' ? 'discard-card--wager' : ''} ${isRecentDiscard ? 'discard-card--recent' : ''} ${topCard.id === flashCardId ? 'card--flash' : ''}" data-key="${topCard.id}">
               ${
                 pile.length > 1
                   ? `<button class="discard-count" type="button" data-action="toggle-peek" data-suit="${suitId}" aria-label="View ${pile.length} discarded ${name} cards">${pile.length}</button>`
@@ -789,7 +775,6 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand
                 type="button"
                 data-action="select-card"
                 data-card-id="${card.id}"
-                ${cardInspectAttrs(card)}
                 ${canSelect ? '' : 'aria-disabled="true"'}
                 aria-pressed="${Boolean(isSelected)}"
                 aria-label="${name} ${card.type === 'wager' ? 'wager' : card.value}"
@@ -836,7 +821,7 @@ function renderLandingMasthead(subtitle = '') {
 
 function renderLandingFan() {
   return `
-    <div class="landing-fan" aria-label="Sample cards">
+    <div class="landing-fan" role="img" aria-label="Sample cards">
       ${LANDING_FAN_CARDS.map((card, i) => {
         const name = suitName(card.suit);
         const rankText = card.type === 'wager' ? '×' : String(card.value);
@@ -849,19 +834,11 @@ function renderLandingFan() {
           .filter(Boolean)
           .join(' ');
         return `
-          <button
-            class="${classes}"
-            type="button"
-            data-action="inspect-card"
-            data-suit="${card.suit}"
-            data-card-id="${card.id}"
-            ${cardInspectAttrs(card)}
-            aria-label="Preview ${name} ${card.type === 'wager' ? 'wager' : card.value}"
-          >
+          <div class="${classes}">
             <span class="fan-card__rank">${rankText}</span>
             ${getSuitIconSvg(card.suit)}
             <span class="fan-card__suit">${name}</span>
-          </button>
+          </div>
         `;
       }).join('')}
     </div>
@@ -1741,7 +1718,7 @@ function renderShortcutsModal() {
                 <dd><kbd class="kbd">?</kbd></dd>
               </div>
               <div class="shortcut-row">
-                <dt>Close dialog or preview</dt>
+                <dt>Close dialog</dt>
                 <dd><kbd class="kbd">Esc</kbd></dd>
               </div>
             </dl>
@@ -1751,55 +1728,6 @@ function renderShortcutsModal() {
         <div class="modal-footer">
           <button class="btn btn--primary" type="button" data-action="close-modal">Done</button>
         </div>
-      </div>
-    </div>
-  `;
-}
-
-/** One card, enlarged. */
-export function renderCardLightbox(card) {
-  const name = card ? suitName(card.suit) : null;
-  if (!name) return '';
-
-  const isWager = card.type === 'wager';
-  const rankText = isWager ? '×' : String(card.value);
-  const title = `${name} ${isWager ? 'Wager' : rankText}`;
-
-  return `
-    <div
-      class="card-lightbox"
-      id="card-lightbox"
-      role="dialog"
-      tabindex="-1"
-      aria-modal="true"
-      aria-label="${escapeHtml(title)}"
-      data-action="close-card-lightbox"
-    >
-      <div class="card-lightbox__topbar">
-        <span></span>
-        <div class="card-lightbox__actions">
-          <button
-            class="card-lightbox__close"
-            id="btn-close-card-lightbox"
-            type="button"
-            data-action="close-card-lightbox"
-            aria-label="Close card preview"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <div class="card-lightbox__stage">
-        <div class="card-lightbox__card suit--${card.suit} ${isWager ? 'card-lightbox__card--wager' : ''}">
-          <span class="card-lightbox__rank">${rankText}</span>
-          ${getSuitIconSvg(card.suit)}
-          <span class="card-lightbox__suit">${name}</span>
-        </div>
-        <div class="card-lightbox__caption">${escapeHtml(title)}</div>
       </div>
     </div>
   `;

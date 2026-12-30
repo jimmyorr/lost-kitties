@@ -5,7 +5,7 @@ import { canPlayToExpedition, canDrawFromDiscard } from '../game/engine.js';
  * Map a key press to a game action, or null when the key does nothing.
  *
  * `context` describes what the player can currently do:
- * - overlay: 'lightbox' | 'shortcuts' | 'modal' | 'pass' | 'summary' | null
+ * - overlay: 'shortcuts' | 'modal' | 'pass' | 'summary' | null
  * - peekOpen: whether a discard history popover is open
  * - player: the human whose turn it is, or null when nobody may act
  * - phase, selectedCardId
@@ -37,10 +37,6 @@ export function resolveShortcut(event, context) {
   }
 
   if (overlay) {
-    if (overlay === 'lightbox') {
-      if (key === 'Escape') return { action: 'close-card-lightbox' };
-      return null;
-    }
     if (overlay === 'pass') {
       if ((key === 'Enter' || key === ' ') && !controlFocused) return { action: 'reveal-hand' };
       return null;

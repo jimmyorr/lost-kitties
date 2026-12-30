@@ -1,10 +1,11 @@
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SUIT_IDS } from '../src/game/constants.js';
+import { GAME_MODES, SUIT_IDS } from '../src/game/constants.js';
 import { AREAS, DEFAULT_AREA, getArea, setArea, suitName } from '../src/game/areas.js';
+import { createMatch } from '../src/game/engine.js';
 import { getSuitIconSvg } from '../src/art/suitIcons.js';
-import { renderCardLightbox } from '../src/ui/components.js';
+import { renderApp } from '../src/ui/components.js';
 
 describe('Areas', () => {
   afterEach(() => setArea(DEFAULT_AREA));
@@ -19,11 +20,14 @@ describe('Areas', () => {
   });
 
   it('shows the chosen area on cards', () => {
-    const card = { suit: 'ragdoll', type: 'number', value: 7 };
-    assert.match(renderCardLightbox(card), /Orient 7/);
+    const state = createMatch({ mode: GAME_MODES.AI });
+    const ragdoll = { id: 'ragdoll-7', suit: 'ragdoll', type: 'number', value: 7 };
+    state.players[0].hand = [ragdoll];
+    const ui = { screen: 'game', hasStartedGame: true, sortBy: 'suit' };
+    assert.match(renderApp(state, ui), /aria-label="Orient 7"/);
     setArea('north');
-    const html = renderCardLightbox(card);
-    assert.match(html, /Northport 7/);
+    const html = renderApp(state, ui);
+    assert.match(html, /aria-label="Northport 7"/);
     assert.ok(html.includes(getSuitIconSvg('ragdoll', 'north')));
   });
 
