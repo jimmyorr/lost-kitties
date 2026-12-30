@@ -59,6 +59,8 @@ Pull requests that touch the packaging build the app for the simulator and keep 
 2. The workflow (`.github/workflows/release.yml`) runs the tests, bumps the version, commits "Release x.y.z", tags `vx.y.z` and pushes to `main`, then builds, signs and uploads to TestFlight with fastlane (`fastlane/Fastfile`) and creates a GitHub Release.
 3. With **Submit for App Store review**, it also submits the build for review. The app goes live automatically once Apple approves it.
 
+If the `ios` job is cancelled after 15 minutes, GitHub had no Mac free. Use **Re-run failed jobs** on that run rather than starting a new release.
+
 Release notes come from the `## x.y.z` entry in `RELEASE_NOTES.md`. If there is none, Gemini writes one from the commits since the last release.
 
 One-time setup: register the bundle ID and create the app in App Store Connect, and set these repo secrets (the same ones Counters and Chill Flight use):
