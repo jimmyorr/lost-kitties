@@ -1121,7 +1121,7 @@ function renderLandingScreen(state, ui) {
         }
         <nav class="landing-links" aria-label="More options">
           <button class="landing-link" id="btn-landing-rules" type="button" data-action="open-rules">Rules</button>
-          <a class="landing-link" id="link-privacy" href="https://lost.cowneck.com/privacy.html" target="_blank" rel="noopener">Privacy</a>
+          <a class="landing-link" id="link-privacy" href="https://sandbar.cowneck.com/privacy.html" target="_blank" rel="noopener">Privacy</a>
         </nav>
       </div>
     </main>

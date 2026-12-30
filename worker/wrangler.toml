@@ -22,4 +22,4 @@ new_sqlite_classes = ["LostKittiesRoom"]
 
 [vars]
 # Official site (plus localhost / 127.0.0.1, always allowed for local development)
-ALLOWED_ORIGINS = "https://lost.cowneck.com,https://jimmyorr.github.io"
+ALLOWED_ORIGINS = "https://sandbar.cowneck.com,https://jimmyorr.github.io"

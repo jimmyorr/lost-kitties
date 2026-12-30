@@ -42,15 +42,15 @@ describe('Multiplayer protocol & URL helpers', () => {
   });
 
   it('parses room invite links and restricts ?server= to localhost', () => {
-    assert.deepEqual(parseRoomLink('', '?room=wxyz', 'lost.cowneck.com'), { room: 'WXYZ' });
-    assert.deepEqual(parseRoomLink('#room=abcd&server=http://evil.test', '', 'lost.cowneck.com'), {
+    assert.deepEqual(parseRoomLink('', '?room=wxyz', 'sandbar.cowneck.com'), { room: 'WXYZ' });
+    assert.deepEqual(parseRoomLink('#room=abcd&server=http://evil.test', '', 'sandbar.cowneck.com'), {
       room: 'ABCD',
     });
     assert.deepEqual(parseRoomLink('', '?room=abcd&server=http://localhost:8787', 'localhost'), {
       room: 'ABCD',
       server: 'http://localhost:8787',
     });
-    assert.equal(parseDevServerOverride('', '?server=http://evil.test', 'lost.cowneck.com'), '');
+    assert.equal(parseDevServerOverride('', '?server=http://evil.test', 'sandbar.cowneck.com'), '');
     assert.equal(
       parseDevServerOverride('', '?server=http://localhost:8787', '127.0.0.1'),
       'http://localhost:8787'

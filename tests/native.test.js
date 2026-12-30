@@ -40,7 +40,7 @@ test('a backup never replaces data that is still there', () => {
 test('invites from the app link to the web app', () => {
   assert.equal(
     buildInviteUrl('ABCD', new URL(WEB_APP_URL)),
-    'https://lost.cowneck.com/?room=ABCD'
+    'https://sandbar.cowneck.com/?room=ABCD'
   );
 });
 

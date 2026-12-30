@@ -12,7 +12,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 export const isNative = Capacitor.isNativePlatform();
 
 /** The app's own address is capacitor://localhost, so invites link to the web app. */
-export const WEB_APP_URL = 'https://lost.cowneck.com/';
+export const WEB_APP_URL = 'https://sandbar.cowneck.com/';
 
 const BACKUP_KEY = 'lost-kitties-backup-v1';
 const STORAGE_PREFIX = 'lost-kitties';
