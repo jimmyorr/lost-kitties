@@ -1646,7 +1646,7 @@ function renderRulesModal() {
           </ul>
           <p class="rules-example">Example: <strong>×, 4, 7</strong> → (-20 + 11) × 2 = <strong>-18</strong>.</p>
           <p class="muted">
-            Round ends when the last deck card is drawn. Hold any card to see it larger.
+            Round ends when the last deck card is drawn.
             <span class="desktop-only-hint"> Press <button class="rules-kbd-btn" type="button" data-action="open-shortcuts"><kbd class="kbd kbd--inline">?</kbd></button> for keyboard shortcuts.</span>
           </p>
         </div>
