@@ -1278,12 +1278,16 @@ function renderMenuModal(state, ui) {
           <h2 class="modal-title" id="menu-title">Menu</h2>
         </div>
         <div class="menu-list">
-          <button class="menu-row" id="btn-rules" type="button" data-action="open-rules">Rules</button>
-          <button class="menu-row" id="btn-settings" type="button" data-action="open-settings">Settings</button>
-          <button class="menu-row" id="btn-leave" type="button" data-action="${online ? 'mp-leave-prompt' : 'open-landing'}">
-            ${online ? 'Leave room' : 'Leave game'}
-            ${canResume ? '<span class="menu-row__note">You can resume it later</span>' : ''}
-          </button>
+          <div class="menu-group">
+            <button class="menu-row" id="btn-rules" type="button" data-action="open-rules">Rules</button>
+            <button class="menu-row" id="btn-settings" type="button" data-action="open-settings">Settings</button>
+          </div>
+          <div class="menu-group">
+            <button class="menu-row" id="btn-leave" type="button" data-action="${online ? 'mp-leave-prompt' : 'open-landing'}">
+              ${online ? 'Leave room' : 'Leave game'}
+              ${canResume ? '<span class="menu-row__note">You can resume it later</span>' : ''}
+            </button>
+          </div>
         </div>
       </div>
     </div>

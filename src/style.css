@@ -96,7 +96,7 @@
   --seg-active-ink: #f4f4f5;
   --seg-active-border: rgba(255, 255, 255, 0.1);
   --tag-ink: #0e0f12;
-  --backdrop: rgba(0, 0, 0, 0.64);
+  --backdrop: rgba(0, 0, 0, 0.42);
   --deck-low-on-active: #be123c;
   --positive: #34d399;
   --positive-bg: rgba(16, 185, 129, 0.14);
@@ -1993,29 +1993,56 @@ input:focus-visible {
 
 .menu-list {
   display: grid;
-  gap: 8px;
+  gap: 20px;
+}
+
+.menu-group {
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--surface-well);
 }
 
 .menu-row {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  width: 100%;
   min-height: 48px;
-  padding: 10px 14px;
+  padding: 10px 16px;
   text-align: left;
   font-size: 0.92rem;
   font-weight: 600;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
+  border: 0;
+  background: none;
   color: var(--ink);
+}
+
+.menu-row + .menu-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 1px;
+  background: var(--border-strong);
+}
+
+.menu-row:active {
+  background: var(--border-strong);
+}
+
+/* The group clips its rows, so the focus ring goes inside */
+.menu-row:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--radius-lg);
 }
 
 .menu-row__note {
   font-size: 0.76rem;
   font-weight: 400;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
 }
 
 .area-list {
