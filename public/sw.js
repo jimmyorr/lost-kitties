@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lost-kitties-';
-const CACHE_NAME = `${CACHE_PREFIX}v3`;
+const CACHE_NAME = `${CACHE_PREFIX}v4`;
 
 const SCOPE_URL = new URL('./', self.location.href);
 const INDEX_URL = new URL('./index.html', SCOPE_URL).href;

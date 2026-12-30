@@ -1,14 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Sandbar">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Sandbar">
   <defs>
-    <clipPath id="tile"><rect width="512" height="512" rx="112" /></clipPath>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="224" /></clipPath>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ef7f4d" /><stop offset="1" stop-color="#f9b36f" /></linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2f93a8" /><stop offset="1" stop-color="#24788f" /></linearGradient>
   </defs>
   <g clip-path="url(#tile)">
-    <rect width="512" height="512" fill="#3a9bae" />
-    <path d="M0 292Q136 156 276 248T512 226V382Q382 448 236 388T0 424Z" fill="#7cc7cf" />
-    <path d="M0 312Q136 176 276 268T512 246V362Q382 428 236 368T0 404Z" fill="#f8dca0" />
-    <g fill="none" stroke="#e4f6f5" stroke-width="20" stroke-linecap="round">
-      <path d="M92 126q34-30 68 0t68 0" />
-      <path d="M296 462q34-30 68 0t68 0" />
-    </g>
+    <rect width="1024" height="1024" fill="url(#sky)" />
+    <circle cx="512" cy="540" r="262" fill="#ffe9b5" />
+    <rect y="540" width="1024" height="484" fill="url(#sea)" />
+    <path d="M0 742C210 640 430 800 640 742S900 650 1024 672V816C880 800 760 868 610 892S230 800 0 890Z" fill="#f9dc9c" stroke="#7cc8d2" stroke-width="44" paint-order="stroke" />
   </g>
 </svg>
