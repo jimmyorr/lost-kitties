@@ -19,7 +19,7 @@ import { isBrowserOnline } from '../mp/client.js';
 
 const LANDING_FAN_CARDS = [
   { id: 'orange-2', suit: 'orange', type: 'number', value: 2 },
-  { id: 'void-w1', suit: 'void', type: 'wager', value: 0, wagerIndex: 1 },
+  { id: 'void-4', suit: 'void', type: 'number', value: 4 },
   { id: 'tuxedo-7', suit: 'tuxedo', type: 'number', value: 7 },
   { id: 'calico-5', suit: 'calico', type: 'number', value: 5 },
   { id: 'ragdoll-10', suit: 'ragdoll', type: 'number', value: 10 },
