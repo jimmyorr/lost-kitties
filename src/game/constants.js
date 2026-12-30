@@ -20,8 +20,8 @@ export const SUITS = {
   },
   void: {
     id: 'void',
-    name: 'Gilgo',
-    shortName: 'Gilgo',
+    name: 'Tobay',
+    shortName: 'Tobay',
     color: '#334155',
     colorDark: '#1e293b',
     colorLight: '#f1f5f9',

@@ -45,7 +45,7 @@ Easy to learn, with a real decision every turn. A round takes a few minutes.
 - Light and dark: Follows your device, or choose one.
 - Offline: Solo and pass and play need no connection.
 
-The five beaches are Lido, Gilgo, Kismet, Mastic and Orient, from west to east along Long Island, New York.
+The five beaches are Lido, Tobay, Kismet, Mastic and Orient, from west to east along Long Island, New York.
 
 ### Keywords
 
@@ -58,7 +58,7 @@ cards,two player,strategy,duel,solo,offline,online,friends,long island,surf,summ
 Five beaches, west to east. Names and colors are in `src/game/constants.js`, symbols in `src/art/suitIcons.js`.
 
 - **Lido** (umbrella)
-- **Gilgo** (surfboard)
+- **Tobay** (surfboard)
 - **Kismet** (lighthouse)
 - **Mastic** (shell)
 - **Orient** (ferry)

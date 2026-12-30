@@ -6,7 +6,7 @@ const line = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-li
 const SUIT_ICONS = {
   // Lido: beach umbrella
   orange: `<path d="M1.5 12a10.5 9.5 0 0 1 21 0z" fill="currentColor"/><path d="M12 12v10" ${line} stroke-width="2.2"/>`,
-  // Gilgo: surfboard, with its stringer and stripe cut out
+  // Tobay: surfboard, with its stringer and stripe cut out
   void: `<path fill-rule="evenodd" d="M12 1c4 4.5 5.2 9 5.2 13 0 3.5-1.4 6.5-3.2 9h-4c-1.8-2.5-3.2-5.5-3.2-9C6.8 10 8 5.5 12 1zm-.7 5.5v7.2H8.3v1.6h3V21h1.4v-5.700h3v-1.6h-3V6.5z" fill="currentColor"/>`,
   // Kismet: lighthouse
   tuxedo: `<path d="M9.6 8.5h4.8L16.5 22h-9zM9.8 3.5 12 1.5l2.2 2v3.6H9.8z" fill="currentColor"/><path d="M7 5.3 2.5 3.8M17 5.3l4.5-1.5" ${line} stroke-width="1.8"/>`,

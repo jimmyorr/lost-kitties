@@ -663,7 +663,7 @@ export function startNextRound(state, rng = Math.random, sortBy = 'suit') {
 export function formatCardLabel(card) {
   const names = {
     orange: 'Lido',
-    void: 'Gilgo',
+    void: 'Tobay',
     tuxedo: 'Kismet',
     calico: 'Mastic',
     ragdoll: 'Orient',
