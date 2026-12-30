@@ -10,15 +10,15 @@ It was called Lost Kitties before, so the repo, the saves on players' devices an
 
 ### App title
 
-<!-- Max 30 characters -->
+<!-- Max 30 characters. "Sandbar" alone was taken. The name under the icon is still Sandbar. -->
 
-Sandbar
+Sandbar: Card Game
 
 ### Subtitle
 
 <!-- Max 30 characters -->
 
-A two-player beach card game
+For two players, or play solo
 
 ### Promotional text
 
@@ -59,7 +59,7 @@ Choose your side of Long Island, New York:
 
 <!-- Max 100 characters, no spaces after commas -->
 
-cards,two player,strategy,duel,solo,offline,online,friends,long island,surf,summer,tabletop,quick
+two player,strategy,duel,offline,online,friends,long island,beach,surf,summer,tabletop,quick,1v1
 
 ## Suits
 
