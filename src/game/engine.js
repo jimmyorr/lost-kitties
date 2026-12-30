@@ -65,14 +65,10 @@ export function createEmptyPiles() {
 }
 
 /**
- * Sort a hand by suit order (default) or ascending numeric value.
+ * Sort a hand by suit, then by ascending value within each suit.
  */
-export function sortHand(hand, sortBy = 'suit') {
+export function sortHand(hand) {
   return [...hand].sort((a, b) => {
-    if (sortBy === 'value') {
-      if (a.value !== b.value) return a.value - b.value;
-      return SUIT_IDS.indexOf(a.suit) - SUIT_IDS.indexOf(b.suit);
-    }
     const suitDiff = SUIT_IDS.indexOf(a.suit) - SUIT_IDS.indexOf(b.suit);
     if (suitDiff !== 0) return suitDiff;
     if (a.value !== b.value) return a.value - b.value;
@@ -185,7 +181,6 @@ export function createMatch(options = {}, rng = Math.random) {
   const mode = options.mode || GAME_MODES.AI;
   const difficulty = normalizeDifficulty(options.difficulty || AI_DIFFICULTIES.MEDIUM);
   const totalRounds = options.totalRounds || 3;
-  const sortBy = options.sortBy || 'suit';
   const playerNames = options.playerNames || (
     mode === GAME_MODES.AI
       ? ['You', getAIPlayerName(difficulty)]
@@ -230,13 +225,13 @@ export function createMatch(options = {}, rng = Math.random) {
     awaitingPass: false,
   };
 
-  return dealRound(match, rng, sortBy);
+  return dealRound(match, rng);
 }
 
 /**
  * Deal a fresh round (mutates a shallow-cloned match cleanly and returns it).
  */
-export function dealRound(state, rng = Math.random, sortBy = 'suit') {
+export function dealRound(state, rng = Math.random) {
   const shuffled = shuffle(createDeck(), rng);
   const hand0 = shuffled.splice(0, HAND_SIZE);
   const hand1 = shuffled.splice(0, HAND_SIZE);
@@ -248,7 +243,7 @@ export function dealRound(state, rng = Math.random, sortBy = 'suit') {
     roundEvents: [],
     players: state.players.map((p, idx) => ({
       ...p,
-      hand: sortHand(idx === 0 ? hand0 : hand1, sortBy),
+      hand: sortHand(idx === 0 ? hand0 : hand1),
       expeditions: createEmptyPiles(),
     })),
     activePlayer: state.startingPlayer,
@@ -434,7 +429,7 @@ export function canUndoPlay(state) {
 /**
  * Take back the active player's play or discard before they draw a card.
  */
-export function undoPlay(state, sortBy = 'suit') {
+export function undoPlay(state) {
   if (!canUndoPlay(state)) {
     throw new Error('Cannot undo right now');
   }
@@ -442,7 +437,7 @@ export function undoPlay(state, sortBy = 'suit') {
   const playerIdx = state.activePlayer;
   const player = state.players[playerIdx];
   const { action, card, prevLastBoardMove, prevLastAction } = state.pendingUndo;
-  const restoredHand = sortHand([...player.hand, card], sortBy);
+  const restoredHand = sortHand([...player.hand, card]);
 
   let nextPlayers;
   let nextDiscards = state.discards;
@@ -503,7 +498,7 @@ export function canDrawFromDiscard(state, suit) {
 /**
  * Draw the top card from the draw deck.
  */
-export function drawFromDeck(state, sortBy = 'suit') {
+export function drawFromDeck(state) {
   if (state.phase !== PHASES.DRAW) {
     throw new Error(`Cannot draw from deck during phase "${state.phase}"`);
   }
@@ -513,13 +508,13 @@ export function drawFromDeck(state, sortBy = 'suit') {
 
   const nextDeck = state.deck.slice(0, -1);
   const drawnCard = state.deck[state.deck.length - 1];
-  return finishDraw(state, drawnCard, nextDeck, state.discards, 'deck', null, sortBy);
+  return finishDraw(state, drawnCard, nextDeck, state.discards, 'deck', null);
 }
 
 /**
  * Draw the top card from a color's center discard pile.
  */
-export function drawFromDiscard(state, suit, sortBy = 'suit') {
+export function drawFromDiscard(state, suit) {
   if (!canDrawFromDiscard(state, suit)) {
     throw new Error(`Cannot draw from ${suit} discard pile`);
   }
@@ -531,13 +526,13 @@ export function drawFromDiscard(state, suit, sortBy = 'suit') {
     [suit]: pile.slice(0, -1),
   };
 
-  return finishDraw(state, drawnCard, state.deck, nextDiscards, 'discard', suit, sortBy);
+  return finishDraw(state, drawnCard, state.deck, nextDiscards, 'discard', suit);
 }
 
-function finishDraw(state, drawnCard, nextDeck, nextDiscards, source, suit, sortBy) {
+function finishDraw(state, drawnCard, nextDeck, nextDiscards, source, suit) {
   const playerIdx = state.activePlayer;
   const player = state.players[playerIdx];
-  const nextHand = sortHand([...player.hand, drawnCard], sortBy);
+  const nextHand = sortHand([...player.hand, drawnCard]);
 
   const nextPlayers = state.players.map((p, i) =>
     i === playerIdx ? { ...p, hand: nextHand } : p
@@ -643,7 +638,7 @@ export function finalizeRound(state) {
 /**
  * Advance from ROUND_OVER to the next round.
  */
-export function startNextRound(state, rng = Math.random, sortBy = 'suit') {
+export function startNextRound(state, rng = Math.random) {
   if (state.phase !== PHASES.ROUND_OVER) {
     throw new Error(`Cannot start next round during phase "${state.phase}"`);
   }
@@ -652,8 +647,7 @@ export function startNextRound(state, rng = Math.random, sortBy = 'suit') {
       ...state,
       round: state.round + 1,
     },
-    rng,
-    sortBy
+    rng
   );
 }
 

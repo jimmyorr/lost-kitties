@@ -98,7 +98,6 @@ const MOVE_ACTIONS = new Set([
 ]);
 const CHOICE_ACTIONS = new Set([
   'select-card',
-  'toggle-sort',
   'set-sound',
   'set-theme',
   'setup-mode',

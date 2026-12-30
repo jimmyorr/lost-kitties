@@ -15,7 +15,6 @@ import {
   drawFromDeck,
   drawFromDiscard,
   startNextRound,
-  sortHand,
   canPlayToExpedition,
 } from './game/engine.js';
 import { chooseAIPlay, chooseAIDraw } from './game/ai.js';
@@ -91,7 +90,6 @@ const saved = loadSavedState();
 
 const VALID_THEMES = new Set(['system', 'light', 'dark']);
 const initialTheme = VALID_THEMES.has(savedPrefs.theme) ? savedPrefs.theme : 'system';
-const initialSortBy = savedPrefs.sortBy === 'value' ? 'value' : 'suit';
 const initialSoundEnabled = savedPrefs.soundEnabled !== false;
 setSoundEnabled(initialSoundEnabled);
 
@@ -125,7 +123,6 @@ let localGameState =
     mode: GAME_MODES.AI,
     difficulty: AI_DIFFICULTIES.MEDIUM,
     totalRounds: 3,
-    sortBy: initialSortBy,
   });
 
 let lobbyRenameTimerId = null;
@@ -136,7 +133,6 @@ const uiState = {
   justDrawnCardId: null,
   peekSuit: null,
   theme: initialTheme,
-  sortBy: initialSortBy,
   soundEnabled: initialSoundEnabled,
   aiThinking: false,
   peekingBoard: false,
@@ -187,7 +183,6 @@ function persistPrefs() {
   const { mode, difficulty, totalRounds } = uiState.setupDraft;
   savePrefs({
     theme: uiState.theme,
-    sortBy: uiState.sortBy,
     soundEnabled: uiState.soundEnabled,
     area: getArea(),
     setup: { mode, difficulty, totalRounds },
@@ -209,21 +204,6 @@ function clearAITimers() {
   }
   aiTimerIds = [];
   uiState.aiThinking = false;
-}
-
-function sortMyOnlineHand(room) {
-  if (!room?.state || room.mySeat === null) return room;
-  const seat = room.mySeat;
-  const players = room.state.players.map((p, idx) =>
-    idx === seat ? { ...p, hand: sortHand(p.hand, uiState.sortBy) } : p
-  );
-  return {
-    ...room,
-    state: {
-      ...room.state,
-      players,
-    },
-  };
 }
 
 function inviteUrlFor(code) {
@@ -290,9 +270,9 @@ function scheduleAIDraw(delay = 620) {
 
     const drawDecision = chooseAIDraw(localGameState);
     if (drawDecision.source === 'discard') {
-      localGameState = drawFromDiscard(localGameState, drawDecision.suit, uiState.sortBy);
+      localGameState = drawFromDiscard(localGameState, drawDecision.suit);
     } else {
-      localGameState = drawFromDeck(localGameState, uiState.sortBy);
+      localGameState = drawFromDeck(localGameState);
     }
     playDrawSound();
     uiState.aiThinking = false;
@@ -404,11 +384,10 @@ function sendReadyVote(type, ready) {
   saveAckedRounds(ready ? played : Math.max(0, played - 1));
 }
 
-function handleOnlineRoomUpdate(incomingRoom) {
+function handleOnlineRoomUpdate(nextRoom) {
   if (!uiState.online) return;
   const prevRoom = uiState.online.room;
   const prevState = prevRoom?.state || null;
-  const nextRoom = sortMyOnlineHand(incomingRoom);
   const nextState = nextRoom.state || null;
 
   uiState.online.room = nextRoom;
@@ -656,6 +635,7 @@ async function handleJoinOnlineRoom(rawCode, { spectate = false } = {}) {
 
 function closeDismissibleModal() {
   if (
+    uiState.modal === 'menu' ||
     uiState.modal === 'rules' ||
     uiState.modal === 'settings' ||
     uiState.modal === 'shortcuts' ||
@@ -786,7 +766,7 @@ function handleAction(action, data = {}) {
       }
       if (localGameState.players[localGameState.activePlayer].isAI) return;
       const undoneCardId = localGameState.pendingUndo?.card?.id || null;
-      localGameState = undoPlay(localGameState, uiState.sortBy);
+      localGameState = undoPlay(localGameState);
       uiState.selectedCardId = undoneCardId;
       uiState.justDrawnCardId = null;
       playUndoSound();
@@ -803,7 +783,7 @@ function handleAction(action, data = {}) {
         return;
       }
       if (localGameState.players[localGameState.activePlayer].isAI) return;
-      finishHumanDraw(drawFromDeck(localGameState, uiState.sortBy));
+      finishHumanDraw(drawFromDeck(localGameState));
       break;
     }
 
@@ -816,7 +796,7 @@ function handleAction(action, data = {}) {
         return;
       }
       if (localGameState.players[localGameState.activePlayer].isAI) return;
-      finishHumanDraw(drawFromDiscard(localGameState, suit, uiState.sortBy));
+      finishHumanDraw(drawFromDiscard(localGameState, suit));
       break;
     }
 
@@ -833,26 +813,6 @@ function handleAction(action, data = {}) {
 
     case 'clear-selection': {
       uiState.selectedCardId = null;
-      render();
-      break;
-    }
-
-    case 'toggle-sort': {
-      uiState.sortBy = uiState.sortBy === 'suit' ? 'value' : 'suit';
-      trackSetting('sort', uiState.sortBy);
-      persistPrefs();
-      if (uiState.online?.room) {
-        uiState.online.room = sortMyOnlineHand(uiState.online.room);
-      } else {
-        localGameState = {
-          ...localGameState,
-          players: localGameState.players.map((p) => ({
-            ...p,
-            hand: sortHand(p.hand, uiState.sortBy),
-          })),
-        };
-      }
-      playSelectSound();
       render();
       break;
     }
@@ -900,6 +860,14 @@ function handleAction(action, data = {}) {
         playSelectSound();
         render();
       }
+      break;
+    }
+
+    case 'open-menu': {
+      clearAITimers();
+      uiState.justDrawnCardId = null;
+      uiState.modal = 'menu';
+      render();
       break;
     }
 
@@ -1007,7 +975,6 @@ function handleAction(action, data = {}) {
         difficulty,
         totalRounds: draft.totalRounds,
         playerNames,
-        sortBy: uiState.sortBy,
       });
 
       uiState.selectedCardId = null;
@@ -1035,7 +1002,7 @@ function handleAction(action, data = {}) {
 
     case 'next-round': {
       clearAITimers();
-      localGameState = startNextRound(localGameState, Math.random, uiState.sortBy);
+      localGameState = startNextRound(localGameState);
       uiState.selectedCardId = null;
       uiState.justDrawnCardId = null;
       uiState.peekSuit = null;
@@ -1230,7 +1197,6 @@ function handleAction(action, data = {}) {
         difficulty: normalizeDifficulty(localGameState.difficulty),
         totalRounds: localGameState.totalRounds || 3,
         playerNames,
-        sortBy: uiState.sortBy,
       });
       uiState.selectedCardId = null;
       uiState.justDrawnCardId = null;

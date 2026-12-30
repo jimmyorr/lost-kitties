@@ -134,13 +134,7 @@ describe('Keyboard shortcuts', () => {
     assert.equal(resolveShortcut({ key: 'u' }, context({ canUndo: true })), null);
   });
 
-  it('toggles sort with S during human turns and toggles shortcuts dialog with ?', () => {
-    assert.deepEqual(resolveShortcut({ key: 's' }, context()), { action: 'toggle-sort' });
-    assert.deepEqual(resolveShortcut({ key: 'S' }, context({ phase: PHASES.DRAW })), {
-      action: 'toggle-sort',
-    });
-    assert.equal(resolveShortcut({ key: 's' }, context({ player: null })), null);
-
+  it('toggles shortcuts dialog with ?', () => {
     // ? opens shortcuts even during AI turns, toggles itself closed, and yields to other overlays
     assert.deepEqual(resolveShortcut({ key: '?' }, context()), { action: 'open-shortcuts' });
     assert.deepEqual(resolveShortcut({ key: '?' }, context({ player: null })), {
