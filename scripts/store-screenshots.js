@@ -1,4 +1,4 @@
-// Makes the App Store screenshots from the built web app: node scripts/store-screenshots.js [out dir]
+// Makes the App Store screenshots from the built web app: node scripts/store-screenshots.js [out dir] [shot name]
 // Run `npm run build` first. Writes iPhone 6.9" (1320x2868) and iPad 13" (2064x2752) images.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -68,9 +68,10 @@ const roundOver = findGame(
 const SHOTS = [
   { name: '1-game', title: 'Five beaches.\nTwo players.', suit: 'orange', bg: '#ddeff0', state: midgame },
   { name: '2-home', title: 'Solo, side by side\nor online', suit: 'tuxedo', bg: '#fbeedb' },
-  { name: '3-scores', title: 'Bet on a beach,\nthen make it pay', suit: 'calico', bg: '#e0f0e6', state: roundOver },
+  { name: '3-scores', title: 'Scores\nat a glance', suit: 'calico', bg: '#e0f0e6', state: roundOver },
   { name: '4-dark', title: 'Easy on the eyes\nafter sunset', suit: 'ragdoll', bg: '#1b2a41', state: midgame, dark: true },
 ];
+const wanted = SHOTS.filter((shot) => !process.argv[3] || shot.name === process.argv[3]);
 const DEVICES = [
   { id: 'iphone', width: 1320, height: 2868, app: { width: 402, height: 790 }, frame: 1080, head: 104, top: 150 },
   { id: 'ipad', width: 2064, height: 2752, app: { width: 820, height: 954 }, frame: 1720, head: 128, top: 150 },
@@ -130,10 +131,10 @@ try {
       await frame.screenshot({ path: path.join(out, `${device.id}-${shot.name}.png`) });
       await frame.close();
     };
-    await Promise.all(SHOTS.map(shoot));
+    await Promise.all(wanted.map(shoot));
   }
 } finally {
   await browser.close();
   server.close();
 }
-console.log(`Wrote ${SHOTS.length * DEVICES.length} screenshots to ${out}`);
+console.log(`Wrote ${wanted.length * DEVICES.length} screenshots to ${out}`);

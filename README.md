@@ -30,7 +30,7 @@ Five Long Island beaches, sixty cards and one deck that runs out too soon. Play 
 
 <!-- Max 4,000 characters -->
 
-Sandbar is a quick card game for two. Pick your beaches, play your cards in rising order, and make each one pay before the deck runs out.
+Sandbar is a quick card game for two. Pick your beaches, play your cards in rising order, and score as much as you can before the deck runs out.
 
 Every beach you start costs 20 points, so choose carefully. Place a bet before your first number to multiply the result, for better or worse. Discard a card you don't need, and your opponent might be waiting for it.
 
