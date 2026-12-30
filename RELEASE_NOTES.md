@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.1.3
+
+- **Start screen:** A simpler layout that remembers your choices.
+- **Menu:** Rules, Settings and Leave game are together behind one Menu button.
+- **Hand:** Your cards are always sorted by beach.
+
 ## 0.1.2
 
 - **Launch:** The icon no longer flashes when the game opens.
