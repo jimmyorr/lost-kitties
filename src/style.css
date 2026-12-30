@@ -1759,19 +1759,21 @@ input:focus-visible {
     inset: -8px -3px;
   }
 
+  /* Three cards fanned down and right. The gap between outlines is what makes them read as a stack. */
   .deck-pile__cards {
-    width: 22px;
-    height: 22px;
-    margin: 0 4px 4px 0;
-    overflow: hidden;
+    --card-face: var(--surface);
+    --card-edge: var(--ink-secondary);
+    width: 14px;
+    height: 15px;
+    margin: 0 7px 6px 1px;
     border-radius: 3px;
-    background: var(--surface-well);
+    background: var(--card-face);
     box-shadow:
-      0 0 0 1px var(--border-strong),
-      2px 2px 0 0 var(--surface-well),
-      2px 2px 0 1px var(--border-strong),
-      4px 4px 0 0 var(--surface-well),
-      4px 4px 0 1px var(--border-strong);
+      0 0 0 1.25px var(--card-edge),
+      3px 3px 0 0 var(--card-face),
+      3px 3px 0 1.25px var(--card-edge),
+      6px 6px 0 0 var(--card-face),
+      6px 6px 0 1.25px var(--card-edge);
   }
 
   .deck-pile--low .deck-pile__count {
@@ -1783,6 +1785,11 @@ input:focus-visible {
     background: var(--accent);
     color: var(--accent-ink);
     animation: deckReady 1.6s ease-in-out infinite;
+  }
+
+  .deck-pile--active .deck-pile__cards {
+    --card-face: var(--accent);
+    --card-edge: var(--accent-ink);
   }
 
   .deck-pile--active .deck-pile__count {
