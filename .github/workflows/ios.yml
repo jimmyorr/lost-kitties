@@ -55,13 +55,13 @@ jobs:
           xcrun simctl install "$id" build/sim/Build/Products/Debug-iphonesimulator/App.app
           for look in light dark; do
             xcrun simctl ui "$id" appearance "$look"
-            xcrun simctl terminate "$id" com.cowneck.lostkitties || true
-            xcrun simctl launch "$id" com.cowneck.lostkitties
+            xcrun simctl terminate "$id" com.cowneck.sandbar || true
+            xcrun simctl launch "$id" com.cowneck.sandbar
             sleep 15
             xcrun simctl io "$id" screenshot "screenshots/$look.png"
           done
           # Fails if the app closed again after opening
-          xcrun simctl spawn "$id" launchctl list | grep com.cowneck.lostkitties
+          xcrun simctl spawn "$id" launchctl list | grep com.cowneck.sandbar
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -1,14 +1,18 @@
-# Lost Kitties
+# Sandbar
 
-Minimal 2-player web adaptation of Reiner Knizia's **Lost Cities** card game.
+A minimal two-player card game about Long Island beaches, for the web and iOS. The rules are based on Reiner Knizia's **Lost Cities**.
+
+It was called Lost Kitties before, so the repo, the saves on players' devices and the multiplayer worker still use that name.
 
 ## Suits
 
-- **Amber** (●)
-- **Slate** (■)
-- **Crimson** (◆)
-- **Emerald** (▲)
-- **Cobalt** (+)
+Five beaches, west to east. Names and colors are in `src/game/constants.js`, symbols in `src/art/suitIcons.js`.
+
+- **Lido** (umbrella)
+- **Gilgo** (surfboard)
+- **Kismet** (lighthouse)
+- **Mastic** (shell)
+- **Orient** (ferry)
 
 ## Features
 
@@ -17,7 +21,7 @@ Minimal 2-player web adaptation of Reiner Knizia's **Lost Cities** card game.
 - Solo vs. AI (**Easy**, **Medium**, or **Hard** — none peek at hidden cards), local **Pass & play**, and **Online multiplayer** powered by Cloudflare Workers & SQLite Durable Objects (`worker/`).
 - 3-round matches or single-round games, with per-suit scorecards.
 - Mobile-first single-screen game layout (`100dvh`, no scrolling) paired with a card-showcase landing screen and online room lobby.
-- Works offline, including the selected card art once it has downloaded.
+- Works offline.
 - Starts on poor connections: returning players get the saved version if the network fails or takes over 3 seconds, and a new version replaces it only once fully downloaded.
 - Keyboard shortcuts: `1–8` select card, `P` play to column, `D` discard, `U` / `Z` undo before drawing, `1–5` take discard, `6` / `Space` draw from deck, `S` sort hand, `?` shortcuts help.
 
@@ -26,7 +30,7 @@ Minimal 2-player web adaptation of Reiner Knizia's **Lost Cities** card game.
 ```bash
 npm install
 npm run dev
-npm test           # rules, undo, AI, multiplayer room, themes, saves and shortcuts
+npm test           # rules, undo, AI, multiplayer room, saves and shortcuts
 npm run build
 npm run test:e2e   # browser tests against the production build
 ```
@@ -45,7 +49,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 
 ## iOS app
 
-The iOS app is the web build wrapped with [Capacitor](https://capacitorjs.com) (`ios/`, `capacitor.config.json`, bundle ID `com.cowneck.lostkitties`). `src/app/native.js` holds what it does differently from the web app: status bar, haptics, keeping the screen on, keyboard, a backup of saves, and invite links that open the web app. On phones, dialogs are bottom sheets that pull down to close (`src/ui/sheet.js`), and a swipe from the left edge leaves the gallery. The iPhone app is portrait only; iPad rotates.
+The iOS app is the web build wrapped with [Capacitor](https://capacitorjs.com) (`ios/`, `capacitor.config.json`, bundle ID `com.cowneck.sandbar`). `src/app/native.js` holds what it does differently from the web app: status bar, haptics, keeping the screen on, keyboard, a backup of saves, and invite links that open the web app. On phones, dialogs are bottom sheets that pull down to close (`src/ui/sheet.js`). The iPhone app is portrait only; iPad rotates.
 
 ```bash
 npm run ios   # build, sync and open Xcode (needs a Mac)

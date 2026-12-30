@@ -53,15 +53,3 @@ test('a pull that starts on a button does not press it', async ({ page }) => {
   await expect(page.locator('#modal-settings')).toHaveCount(0);
   await expect(page.locator('html')).not.toHaveClass(/dark-mode/);
 });
-
-test('swiping in from the left edge leaves the gallery', async ({ page }) => {
-  await page.goto('/');
-  await page.locator('#link-landing-gallery').tap();
-  await expect(page.locator('#gallery-screen')).toBeVisible();
-  await page.waitForTimeout(400);
-  await swipe(page, { x: 200, y: 500 }, { x: 350, y: 500 });
-  await expect(page.locator('#gallery-screen')).toBeVisible();
-  await swipe(page, { x: 8, y: 500 }, { x: 200, y: 500 });
-  await expect(page.locator('#gallery-screen')).toHaveCount(0);
-  await expect(page.locator('#btn-start-match')).toBeVisible();
-});

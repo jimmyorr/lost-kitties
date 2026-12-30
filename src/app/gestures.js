@@ -1,8 +1,6 @@
 const LONG_PRESS_MS = 400;
 const LONG_PRESS_MOVE_PX = 10;
 const LONG_PRESS_CLICK_SUPPRESS_MS = 400;
-const EDGE_START_PX = 24;
-const EDGE_SWIPE_PX = 60;
 
 function getTargetElement(target) {
   if (target instanceof Element) return target;
@@ -44,50 +42,16 @@ function isScrollableCard(target) {
 }
 
 /**
- * Swipe in from the left edge to go back, as in other iOS apps.
- * `canGoBack()` says whether the current screen has somewhere to go back to.
- */
-export function attachEdgeBack({ root, canGoBack, onBack }) {
-  let start = null;
-  root.addEventListener(
-    'touchstart',
-    (event) => {
-      const touch = event.touches[0];
-      start =
-        event.touches.length === 1 && touch.clientX <= EDGE_START_PX && canGoBack()
-          ? { x: touch.clientX, y: touch.clientY }
-          : null;
-    },
-    { passive: true }
-  );
-  root.addEventListener('touchend', (event) => {
-    if (!start) return;
-    const touch = event.changedTouches[0];
-    const dx = touch.clientX - start.x;
-    const dy = Math.abs(touch.clientY - start.y);
-    start = null;
-    if (dx > EDGE_SWIPE_PX && dx > dy * 1.4 && canGoBack()) {
-      if (event.cancelable) event.preventDefault();
-      onBack();
-    }
-  });
-  root.addEventListener('touchcancel', () => {
-    start = null;
-  });
-}
-
-/**
  * Wire taps, clicks and long-presses on `root`.
  * - onTap(element): a tap or click landed on `element`
  * - onLongPress(card): a visible card was held
  * - isInspecting(): whether the full-screen card viewer is open
  */
-export function attachGestures({ root, onTap, onLongPress, isInspecting, onSwipe = null }) {
+export function attachGestures({ root, onTap, onLongPress, isInspecting }) {
   let activeLongPress = null;
   let longPressHeldPointerId = null;
   let suppressClickUntil = 0;
   let activeTouchTap = null;
-  let activeSwipe = null;
 
   function cancelLongPress() {
     if (activeLongPress) {
@@ -162,17 +126,15 @@ export function attachGestures({ root, onTap, onLongPress, isInspecting, onSwipe
     cancelLongPress();
     longPressHeldPointerId = null;
     activeTouchTap = null;
-    activeSwipe = null;
   });
 
   // Prevent iOS Safari's native long-press text-selection callout ("Copy | Look Up | Translate")
-  // on inspectable cards and the full-screen card viewer, while dispatching quick taps & swipes cleanly.
+  // on inspectable cards and the full-screen card viewer, while dispatching quick taps cleanly.
   root.addEventListener(
     'touchstart',
     (event) => {
       if (event.touches.length !== 1) {
         activeTouchTap = null;
-        activeSwipe = null;
         return;
       }
       const inspecting = isInspecting();
@@ -181,7 +143,6 @@ export function attachGestures({ root, onTap, onLongPress, isInspecting, onSwipe
         (Boolean(extractInspectableCard(event.target)) && !isScrollableCard(event.target));
       if (!shouldPreventNativeCallout) {
         activeTouchTap = null;
-        activeSwipe = null;
         return;
       }
       if (event.cancelable) {
@@ -196,9 +157,6 @@ export function attachGestures({ root, onTap, onLongPress, isInspecting, onSwipe
         prevented: event.defaultPrevented,
         longPressed: false,
       };
-      activeSwipe = inspecting
-        ? { id: touch.identifier, startX: touch.clientX, startY: touch.clientY }
-        : null;
     },
     { passive: false }
   );
@@ -209,7 +167,6 @@ export function attachGestures({ root, onTap, onLongPress, isInspecting, onSwipe
       if (!activeTouchTap) return;
       if (event.touches.length !== 1) {
         activeTouchTap = null;
-        activeSwipe = null;
         return;
       }
       const touch = findTouchById(event.touches, activeTouchTap.id);
@@ -226,19 +183,6 @@ export function attachGestures({ root, onTap, onLongPress, isInspecting, onSwipe
   );
 
   window.addEventListener('touchend', (event) => {
-    if (activeSwipe) {
-      const swTouch = findTouchById(event.changedTouches, activeSwipe.id);
-      if (swTouch) {
-        const dx = swTouch.clientX - activeSwipe.startX;
-        const dy = swTouch.clientY - activeSwipe.startY;
-        activeSwipe = null;
-        if (onSwipe && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-          activeTouchTap = null;
-          onSwipe(dx > 0 ? -1 : 1);
-          return;
-        }
-      }
-    }
     if (!activeTouchTap) return;
     const touch = findTouchById(event.changedTouches, activeTouchTap.id);
     if (!touch) return;
@@ -254,7 +198,6 @@ export function attachGestures({ root, onTap, onLongPress, isInspecting, onSwipe
 
   window.addEventListener('touchcancel', () => {
     activeTouchTap = null;
-    activeSwipe = null;
   });
 
   document.addEventListener('selectstart', (event) => {

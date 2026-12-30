@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lost Kitties — Minimal Mobile-First Stylesheet
+   Sandbar — Minimal Mobile-First Stylesheet
    Neutral canvas, crisp geometric suit marks, strict 100dvh no-scroll layout.
    ========================================================================== */
 
@@ -669,8 +669,8 @@ input:focus-visible {
 }
 
 .discard-card .suit-icon {
-  width: 12px;
-  height: 12px;
+  width: 18px;
+  height: 18px;
 }
 
 .discard-count {
@@ -1124,8 +1124,8 @@ input:focus-visible {
 }
 
 .hand-card .suit-icon {
-  width: 14px;
-  height: 14px;
+  width: 22px;
+  height: 22px;
 }
 
 .hand-card__suit {
@@ -1220,33 +1220,6 @@ input:focus-visible {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin-bottom: 5px;
-}
-
-.setup-label-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 5px;
-}
-
-.setup-label-row .setup-label {
-  margin-bottom: 0;
-}
-
-.setup-inline-link {
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  text-decoration: none;
-}
-
-@media (hover: hover) {
-  .setup-inline-link:hover {
-    color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
 }
 
 .segmented {
@@ -1856,8 +1829,8 @@ input:focus-visible {
   }
 
   .hand-card .suit-icon {
-    width: 12px;
-    height: 12px;
+    width: 19px;
+    height: 19px;
   }
 }
 
@@ -1934,7 +1907,6 @@ input:focus-visible {
    Extensible Card Themes (Cards-only, Layered Art + Crisp HTML Overlays)
    ========================================================================== */
 
-/* High-contrast suit tokens for illustrated cards (consistent in light & dark modes) */
 .suit--orange {
   --card-ink: #92400e;
   --card-pip: #d97706;
@@ -1983,644 +1955,18 @@ input:focus-visible {
   --card-border: #60a5fa;
 }
 
-.card-art {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  border-radius: calc(var(--radius-sm) - 2px);
-  pointer-events: none;
-}
-
-.card-art__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-user-drag: none;
-  -webkit-touch-callout: none;
-}
-
-.card-art--svg svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.card-frame {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: calc(var(--radius-sm) - 1.5px);
-  pointer-events: none;
-}
-
-/* Illustrated hand cards */
-.hand-card--illustrated {
-  padding: 0;
-  background: var(--card-paper, #fbf6ec);
-  border: 2.5px solid var(--card-border, var(--card-pip));
-  border-bottom-width: 5px;
-  align-items: flex-start;
-  justify-content: flex-start;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-}
-
-.hand-card--illustrated.hand-card--wager {
-  background: var(--card-paper, #fbf6ec);
-  border-style: solid;
-}
-
-.hand-card--illustrated.hand-card--selected {
-  background: var(--card-paper, #fbf6ec);
-  box-shadow: 0 0 0 2px var(--ink), 0 8px 18px rgba(0, 0, 0, 0.3);
-}
-
-.hand-card--illustrated .card-art,
-.discard-card--illustrated .card-art,
-.exp-card--illustrated .card-art,
-.preview-card--illustrated .card-art {
-  border-radius: 3px 3px 1px 1px;
-}
-
-.hand-card__index {
-  position: relative;
-  z-index: 2;
-  margin: 0;
-  padding: 3px 6px 5px 5px;
-  min-width: 26px;
-  border-radius: 3px 0 8px 0;
-  background: var(--card-badge, var(--card-pip));
-  box-shadow: 1px 1px 4px rgba(0, 0, 0, 0.2);
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2.5px;
-  line-height: 1;
-}
-
-.hand-card--illustrated .hand-card__rank {
-  font-family: var(--card-font, var(--font));
-  font-size: 1.06rem;
-  font-weight: var(--card-rank-weight, 700);
-  color: #ffffff;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
-  line-height: 1;
-}
-
-.hand-card--illustrated .suit-icon {
-  width: 12px;
-  height: 12px;
-  color: #ffffff;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.16));
-}
-
-.hand-card--illustrated .hand-card__key {
-  top: 4px;
-  right: 4px;
-  left: auto;
-  z-index: 2;
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: rgba(251, 246, 236, 0.84);
-  color: #57534e;
-  font-size: 0.58rem;
-  line-height: 1.2;
-}
-
-/* Illustrated discard pile top card (overflow visible so .discard-count never clips) */
-.discard-card--illustrated {
-  background: var(--card-paper, #fbf6ec);
-  border: 2.5px solid var(--card-border, var(--card-pip));
-  border-bottom-width: 4px;
-  padding: 0;
-  align-items: flex-start;
-  justify-content: flex-start;
-}
-
-.discard-card--illustrated.discard-card--recent {
-  background: var(--card-paper, #fbf6ec);
-}
-
-.discard-card__badge {
-  position: relative;
-  z-index: 2;
-  margin: 0;
-  padding: 2px 5px 3px 4px;
-  border-radius: 3px 0 6px 0;
-  background: var(--card-badge, var(--card-pip));
-  box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.2);
-  display: inline-flex;
-  align-items: center;
-  gap: 2.5px;
-  line-height: 1;
-}
-
-.discard-card--illustrated .discard-card__val {
-  font-family: var(--card-font, var(--font));
-  font-size: 0.88rem;
-  font-weight: var(--card-rank-weight, 700);
-  color: #ffffff;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
-}
-
-.discard-card--illustrated .suit-icon {
-  width: 11px;
-  height: 11px;
-  color: #ffffff;
-}
-
-/* Illustrated stacked expedition cards (overlapping vertical cascade) */
-.lane-stack--cards {
-  container-type: size;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  padding: 2px 0;
-  overflow-y: auto;
-  touch-action: pan-y;
-  scrollbar-width: none;
-  --exp-card-max: 108px;
-  --exp-step-ideal: 26px;
-  --exp-step-min: 18px;
-}
-
-.exp-card {
-  --exp-card-size: min(calc(100cqw - 4px), calc(100cqh - 4px), var(--exp-card-max, 108px));
-  --exp-step: max(
-    var(--exp-step-min, 18px),
-    min(
-      var(--exp-step-ideal, 26px),
-      calc((100cqh - 4px - var(--exp-card-size)) / var(--stack-gaps, 1))
-    )
-  );
-  position: relative;
-  isolation: isolate;
-  width: var(--exp-card-size);
-  height: var(--exp-card-size);
-  flex-shrink: 0;
-  border-radius: var(--radius-sm);
-  background: var(--card-paper, #fbf6ec);
-  border: 2px solid var(--card-border, var(--card-pip));
-  border-bottom-width: 4px;
-  box-shadow:
-    0 -2px 5px rgba(0, 0, 0, 0.16),
-    0 2px 4px rgba(0, 0, 0, 0.12);
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
-  overflow: hidden;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-
-.exp-card + .exp-card {
-  margin-top: calc(var(--exp-step) - var(--exp-card-size));
-}
-
-.exp-card--recent {
-  box-shadow:
-    0 0 0 2px var(--card-border, var(--lane-color)),
-    0 -2px 6px rgba(0, 0, 0, 0.22);
-}
-
-.exp-card__badge {
-  position: relative;
-  z-index: 2;
-  margin: 0;
-  padding: 2px 6px 3px 5px;
-  border-radius: 2px 0 6px 0;
-  background: var(--card-badge, var(--card-pip));
-  box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.2);
-  display: inline-flex;
-  align-items: center;
-  gap: 2.5px;
-  line-height: 1;
-}
-
-.exp-card__val {
-  font-family: var(--card-font, var(--font));
-  font-size: 0.86rem;
-  font-weight: var(--card-rank-weight, 700);
-  color: #ffffff;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
-  line-height: 1;
-}
-
-.exp-card--illustrated .suit-icon {
-  width: 10px;
-  height: 10px;
-  color: #ffffff;
-}
-
-/* Optional card back art */
-.deck-card--illustrated {
-  position: relative;
-  overflow: hidden;
-  border-color: var(--border-strong);
-  background: var(--card-paper, #fbf6ec);
-}
-
-.deck-card--illustrated .deck-card__count,
-.deck-card--illustrated .deck-card__label,
-.deck-card--illustrated .deck-card__key {
-  position: relative;
-  z-index: 2;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: none;
-  background: rgba(24, 24, 27, 0.78);
-  color: #ffffff;
-  text-shadow: none;
-}
-
-.deck-card--illustrated .deck-card__count--low {
-  background: rgba(190, 18, 60, 0.9);
-  color: #ffffff;
-}
-
-.deck-card--illustrated.deck-card--active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent);
-}
-
-.hand-card--back-art {
-  overflow: hidden;
-  padding: 0;
-}
-
 /* ==========================================================================
-   Per-Theme Card Frame Treatments (scoped strictly to cards & preview strip)
-   ========================================================================== */
-
-/* 1. Cozy Storybook Watercolor */
-[data-card-theme='watercolor'] .hand-card--illustrated,
-[data-card-theme='watercolor'] .discard-card--illustrated,
-[data-card-theme='watercolor'] .exp-card--illustrated,
-[data-card-theme='watercolor'] .preview-card--illustrated,
-[data-card-theme='watercolor'] .card-lightbox__card--illustrated {
-  --card-paper: #fbf6eb;
-  --card-font: var(--font-rank-serif);
-  --card-rank-weight: 700;
-  --card-index-bg: rgba(251, 246, 235, 0.82);
-  border-color: var(--card-border, var(--card-pip));
-}
-
-[data-card-theme='watercolor'] .card-frame {
-  inset: 3px;
-  border: 1px solid color-mix(in srgb, var(--card-pip) 34%, transparent);
-  border-radius: 4px;
-}
-
-/* 2. Mid-Century Modern Risograph */
-[data-card-theme='risograph'] .hand-card--illustrated,
-[data-card-theme='risograph'] .discard-card--illustrated,
-[data-card-theme='risograph'] .exp-card--illustrated,
-[data-card-theme='risograph'] .preview-card--illustrated,
-[data-card-theme='risograph'] .card-lightbox__card--illustrated {
-  --card-paper: #faf4e8;
-  --card-font: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
-  --card-rank-weight: 800;
-  --card-index-bg: rgba(250, 244, 232, 0.9);
-  border-color: var(--card-border, var(--card-pip));
-}
-
-[data-card-theme='risograph'] .card-frame {
-  inset: 3px;
-  border: 1.5px solid color-mix(in srgb, var(--card-pip) 36%, transparent);
-  border-radius: 3px;
-}
-
-/* 3. Modernized Ukiyo-e Woodblock */
-[data-card-theme='ukiyoe'] .hand-card--illustrated,
-[data-card-theme='ukiyoe'] .discard-card--illustrated,
-[data-card-theme='ukiyoe'] .exp-card--illustrated,
-[data-card-theme='ukiyoe'] .preview-card--illustrated,
-[data-card-theme='ukiyoe'] .card-lightbox__card--illustrated {
-  --card-paper: #f5eddc;
-  --card-font: var(--font-rank-serif);
-  --card-rank-weight: 700;
-  --card-index-bg: rgba(245, 237, 220, 0.84);
-  border-color: var(--card-border, var(--card-pip));
-}
-
-[data-card-theme='ukiyoe'] .card-frame {
-  inset: 3px;
-  border: 1px solid color-mix(in srgb, var(--card-pip) 48%, rgba(41, 35, 29, 0.35));
-  box-shadow:
-    inset 0 0 0 1.5px rgba(245, 237, 220, 0.8),
-    inset 0 0 0 2.5px rgba(41, 35, 29, 0.24);
-  border-radius: 3px;
-}
-
-/* 4. Botanical Art Nouveau Tarot */
-[data-card-theme='tarot'] .hand-card--illustrated,
-[data-card-theme='tarot'] .discard-card--illustrated,
-[data-card-theme='tarot'] .exp-card--illustrated,
-[data-card-theme='tarot'] .preview-card--illustrated,
-[data-card-theme='tarot'] .card-lightbox__card--illustrated {
-  --card-paper: #f6eedb;
-  --card-font: var(--font-rank-serif);
-  --card-rank-weight: 700;
-  --card-index-bg: rgba(246, 238, 219, 0.9);
-  border-color: var(--card-border, var(--card-pip));
-}
-
-[data-card-theme='tarot'] .card-frame {
-  inset: 3px;
-  border: 1.5px solid color-mix(in srgb, var(--card-pip) 52%, rgba(173, 118, 30, 0.72));
-  box-shadow:
-    inset 0 0 0 1.5px rgba(246, 238, 219, 0.85),
-    inset 0 0 0 2.5px color-mix(in srgb, var(--card-ink) 32%, transparent);
-  border-radius: 4px;
-}
-
-[data-card-theme='tarot'] .card-lightbox__card--illustrated .card-lightbox__index {
-  border: 1.5px solid rgba(255, 255, 255, 0.45);
-  border-radius: 999px;
-  padding: 8px 12px 10px;
-}
-
-/* 5. Tactile Paper-Cut Modern Indie */
-[data-card-theme='papercut'] .hand-card--illustrated,
-[data-card-theme='papercut'] .discard-card--illustrated,
-[data-card-theme='papercut'] .exp-card--illustrated,
-[data-card-theme='papercut'] .preview-card--illustrated,
-[data-card-theme='papercut'] .card-lightbox__card--illustrated {
-  --card-paper: #fbf6ec;
-  --card-font: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
-  --card-rank-weight: 800;
-  --card-index-bg: rgba(251, 246, 236, 0.86);
-  border-color: var(--card-border, var(--card-pip));
-}
-
-[data-card-theme='papercut'] .card-frame {
-  box-shadow: inset 0 -4px 0 0 var(--card-pip);
-}
-
-/* 6. Dutch Golden Age Oil Painting */
-[data-card-theme='oil'] .hand-card--illustrated,
-[data-card-theme='oil'] .discard-card--illustrated,
-[data-card-theme='oil'] .exp-card--illustrated,
-[data-card-theme='oil'] .preview-card--illustrated,
-[data-card-theme='oil'] .card-lightbox__card--illustrated {
-  --card-paper: #1e1913;
-  --card-font: var(--font-rank-serif);
-  --card-rank-weight: 700;
-  --card-index-bg: rgba(30, 25, 19, 0.88);
-  border-color: var(--card-border, var(--card-pip));
-}
-
-[data-card-theme='oil'] .card-frame {
-  inset: 3px;
-  border: 1.5px solid color-mix(in srgb, #c89f54 68%, var(--card-pip));
-  box-shadow:
-    inset 0 0 0 1px rgba(24, 18, 12, 0.72),
-    inset 0 0 0 2.5px rgba(200, 159, 84, 0.32);
-  border-radius: 3px;
-}
-
-/* ==========================================================================
-   Settings Modal — Card Art Picker & Live Square Preview Strip
+   Settings Modal
    ========================================================================== */
 
 .modal-card--settings {
   max-width: 440px;
 }
 
-.theme-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.theme-grid--2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.theme-chip {
-  padding: 9px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
-}
-
-@media (hover: hover) {
-  .theme-chip:hover {
-    border-color: var(--ink-muted);
-    color: var(--ink);
-  }
-}
-
-.theme-chip--active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-
-@media (hover: hover) {
-  .theme-chip--active:hover {
-    color: var(--accent-ink);
-    border-color: var(--accent);
-  }
-}
-
-.theme-preview-box {
-  margin-top: 8px;
-  padding: 10px;
-  border-radius: var(--radius-md);
-  background: var(--surface-well);
-  border: 1px solid var(--border);
-}
-
-.theme-preview-strip {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.preview-card {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  border: 1.5px solid var(--lane-color);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-
-.preview-card--wager:not(.preview-card--illustrated) {
-  background: var(--lane-light);
-  border-style: dashed;
-}
-
-.preview-card__rank {
-  font-size: 1.2rem;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--lane-rank, var(--lane-color));
-}
-
-.preview-card .suit-icon {
-  width: 12px;
-  height: 12px;
-}
-
-.preview-card__suit {
-  font-size: 0.6rem;
-  font-weight: 600;
-  color: var(--lane-dark);
-  opacity: 0.85;
-}
-
-.preview-card--illustrated {
-  background: var(--card-paper, #fbf6ec);
-  border: 2.5px solid var(--card-border, var(--card-pip));
-  border-bottom-width: 4px;
-  align-items: flex-start;
-  justify-content: flex-start;
-}
-
-.preview-card__index {
-  position: relative;
-  z-index: 2;
-  margin: 0;
-  padding: 2px 5px 4px 4px;
-  min-width: 22px;
-  border-radius: 3px 0 7px 0;
-  background: var(--card-badge, var(--card-pip));
-  box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.18);
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  line-height: 1;
-}
-
-.preview-card--illustrated .preview-card__rank {
-  font-family: var(--card-font, var(--font));
-  font-size: 0.88rem;
-  font-weight: var(--card-rank-weight, 700);
-  color: #ffffff;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
-}
-
-.preview-card--illustrated .suit-icon {
-  width: 10px;
-  height: 10px;
-  color: #ffffff;
-}
-
-/* Mobile responsiveness for illustrated card overlays & theme preview */
-@media (max-width: 759px) {
-  .hand-card--illustrated {
-    padding: 0;
-    border-width: 2.5px;
-    border-bottom-width: 4.5px;
-  }
-
-  .hand-card--illustrated .hand-card__index {
-    margin: 0;
-    padding: 2px 5px 4px 4px;
-    min-width: 22px;
-    border-radius: 3px 0 7px 0;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .hand-card--illustrated .hand-card__rank {
-    font-size: 0.9rem;
-  }
-
-  .hand-card--illustrated .suit-icon {
-    width: 11px;
-    height: 11px;
-  }
-
-  .discard-card--illustrated .discard-card__badge {
-    margin: 0;
-    padding: 1.5px 4px 2.5px 3px;
-    border-radius: 3px 0 5px 0;
-  }
-
-  .discard-card--illustrated .discard-card__val {
-    font-size: 0.78rem;
-  }
-
-  .discard-card--illustrated .suit-icon {
-    width: 10px;
-    height: 10px;
-  }
-
-  .lane-stack--cards {
-    --exp-card-max: 68px;
-    --exp-step-ideal: 21px;
-    --exp-step-min: 15px;
-  }
-
-  .exp-card {
-    border-width: 2px;
-    border-bottom-width: 3.5px;
-  }
-
-  .exp-card__badge {
-    padding: 1.5px 4px 2.5px 3.5px;
-    border-radius: 2px 0 5px 0;
-    gap: 2px;
-  }
-
-  .exp-card__val {
-    font-size: 0.74rem;
-  }
-
-  .exp-card--illustrated .suit-icon {
-    width: 9px;
-    height: 9px;
-  }
-
-  .theme-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .theme-preview-strip {
-    gap: 6px;
-  }
-
-  .preview-card--illustrated .preview-card__index {
-    margin: 0;
-    padding: 1.5px 4px 3px 3px;
-    min-width: 19px;
-  }
-
-  .preview-card--illustrated .preview-card__rank {
-    font-size: 0.8rem;
-  }
-
-  .preview-card--illustrated .suit-icon {
-    width: 9px;
-    height: 9px;
-  }
-}
+/* Smaller screens */
 
 /* ==========================================================================
-   Full-Screen Card Art Lightbox (Long-Press Preview)
+   Enlarged Card (Long Press)
    ========================================================================== */
 
 .card-lightbox {
@@ -2709,50 +2055,9 @@ input:focus-visible {
   animation: lightboxCardIn 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
-.card-lightbox__card--wager:not(.card-lightbox__card--illustrated) {
+.card-lightbox__card--wager {
   background: var(--lane-light);
   border-style: dashed;
-}
-
-.card-lightbox__card--illustrated {
-  background: var(--card-paper, #fbf6ec);
-  border: 3px solid var(--card-border, var(--card-pip));
-  align-items: flex-start;
-  justify-content: flex-start;
-}
-
-.card-lightbox__card .card-art {
-  border-radius: 13px;
-}
-
-.card-lightbox__card .card-frame {
-  inset: 8px;
-  border-radius: 10px;
-}
-
-[data-card-theme='papercut'] .card-lightbox__card .card-frame {
-  inset: 0;
-  border-radius: 13px;
-  box-shadow: inset 0 -12px 0 0 var(--card-pip);
-}
-
-.card-lightbox__index {
-  position: relative;
-  z-index: 2;
-  margin: 14px 0 0 14px;
-  padding: 7px 12px 9px;
-  border-radius: 10px;
-  background: var(--card-badge, var(--card-pip));
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  line-height: 1;
-}
-
-[data-card-theme='tarot'] .card-lightbox__card--illustrated .card-lightbox__index {
-  padding: 8px 12px 10px;
 }
 
 .card-lightbox__rank {
@@ -2772,20 +2077,6 @@ input:focus-visible {
   font-weight: 600;
   color: var(--lane-dark);
   letter-spacing: 0.02em;
-}
-
-.card-lightbox__card--illustrated .card-lightbox__rank {
-  font-family: var(--card-font, var(--font));
-  font-size: clamp(1.7rem, 5vw, 2.35rem);
-  font-weight: var(--card-rank-weight, 700);
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-
-.card-lightbox__card--illustrated .suit-icon {
-  width: clamp(18px, 4vw, 24px);
-  height: clamp(18px, 4vw, 24px);
-  color: #ffffff;
 }
 
 .card-lightbox__caption {
@@ -3054,8 +2345,8 @@ input:focus-visible {
 }
 
 .fan-card .suit-icon {
-  width: 14px;
-  height: 14px;
+  width: 22px;
+  height: 22px;
 }
 
 .fan-card__suit {
@@ -3065,39 +2356,6 @@ input:focus-visible {
   text-transform: uppercase;
   letter-spacing: 0.02em;
   line-height: 1;
-}
-
-.fan-card--illustrated {
-  border-color: var(--card-border, var(--lane-color));
-  background: var(--card-paper, var(--surface-well));
-}
-
-.fan-card__index {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 2.5px;
-  padding: 2.5px 6px 3px 5px;
-  border-radius: 0 0 8px 0;
-  background: var(--card-badge, var(--lane-color));
-  color: #ffffff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
-}
-
-.fan-card__index .fan-card__rank {
-  font-family: var(--card-font, var(--font-rank-serif));
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: #ffffff;
-}
-
-.fan-card__index .suit-icon {
-  width: 9px;
-  height: 9px;
-  color: #ffffff;
 }
 
 .rejoin-bar--top {
@@ -3534,8 +2792,8 @@ input:focus-visible {
   }
 
   .fan-card .suit-icon {
-    width: 12px;
-    height: 12px;
+    width: 19px;
+    height: 19px;
   }
 
   .fan-card__suit {
@@ -3665,25 +2923,12 @@ input:focus-visible {
   border-color: var(--border-strong);
 }
 
-/* Clearer blocked cards & illustrated wager distinction */
+/* Clearer blocked cards */
 .hand-card--blocked {
   opacity: 0.58;
   filter: saturate(0.35);
 }
 
-.hand-card--illustrated.hand-card--wager,
-.exp-card--illustrated.exp-card--wager {
-  border-style: dashed;
-}
-
-.hand-card--illustrated.hand-card--wager .hand-card__index,
-.exp-card--illustrated.exp-card--wager .exp-card__badge {
-  box-shadow:
-    inset 0 0 0 1.5px rgba(255, 255, 255, 0.72),
-    0 1px 4px rgba(0, 0, 0, 0.25);
-}
-
-.exp-card--recent,
 .exp-chip--recent {
   animation: cardSettle 0.16s ease-out;
 }
@@ -3695,14 +2940,6 @@ input:focus-visible {
   to {
     transform: scale(1);
   }
-}
-
-/* Calm Settings segmented controls + 5-suit preview strip + button resets */
-.setup-inline-link {
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
 }
 
 .segmented--recessed {
@@ -3731,17 +2968,6 @@ input:focus-visible {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
-.theme-preview-strip--5 {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-}
-
-button.preview-card {
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-}
-
 .rules-example {
   padding: 6px 10px;
   border-radius: var(--radius-sm);
@@ -3760,7 +2986,7 @@ button.preview-card {
   margin: 6px 0 0;
 }
 
-/* Unified Card Lightbox (opaque controls, Art only toggle, optional gallery nav) */
+/* Enlarged card controls */
 .card-lightbox {
   background: rgba(10, 10, 14, 0.94);
 }
@@ -3782,36 +3008,10 @@ button.preview-card {
   pointer-events: auto;
 }
 
-.card-lightbox__counter {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #f4f4f5;
-  background: #18181b;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  padding: 5px 11px;
-  border-radius: 999px;
-}
-
 .card-lightbox__actions {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-
-.card-lightbox__pill {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: #18181b;
-  color: #f4f4f5;
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
-.card-lightbox__pill--active {
-  background: #f4f4f5;
-  color: #111216;
-  border-color: #f4f4f5;
 }
 
 .card-lightbox__topbar .card-lightbox__close {
@@ -3821,394 +3021,14 @@ button.preview-card {
   background: #18181b;
 }
 
-.card-lightbox__nav {
-  position: fixed;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 75;
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: #18181b;
-  color: #f4f4f5;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.35rem;
-}
-
-.card-lightbox__nav--prev {
-  left: max(14px, env(safe-area-inset-left));
-}
-
-.card-lightbox__nav--next {
-  right: max(14px, env(safe-area-inset-right));
-}
-
-.card-lightbox__card--raw,
-.card-lightbox__card--back {
-  border-width: 1px;
-  border-color: rgba(255, 255, 255, 0.18);
-}
-
-@media (max-width: 640px) {
-  .card-lightbox__nav {
-    display: none;
-  }
-}
-
-/* ==========================================================================
-   In-App Card Gallery Screen
-   ========================================================================== */
-
-.gallery-shell {
-  height: 100dvh;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  -webkit-overflow-scrolling: touch;
+.landing-shell :is(button, [role='button']), .modal-card :is(button, [role='button']) {
   touch-action: pan-y;
-}
-
-.gallery-shell :is(button, [role='button']),
-.landing-shell :is(button, [role='button']),
-.modal-card :is(button, [role='button']),
-.lane-stack--cards :is(button, [role='button']) {
-  touch-action: pan-y;
-}
-
-.gal-page {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding:
-    0
-    max(16px, env(safe-area-inset-right))
-    calc(env(safe-area-inset-bottom) + 44px)
-    max(16px, env(safe-area-inset-left));
-}
-
-.gal-sticky {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  padding-top: calc(env(safe-area-inset-top) + 12px);
-  padding-bottom: 10px;
-  background: var(--bg);
-}
-
-.gal-header {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.gal-header__bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.gal-header__action {
-  display: flex;
-  align-items: center;
-}
-
-.gal-back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.gal-title-wrap {
-  min-width: 0;
-}
-
-.gal-title {
-  margin: 0;
-  font-size: 1.3rem;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-}
-
-.gal-subtitle {
-  margin: 2px 0 0;
-  font-size: 0.82rem;
-  color: var(--ink-secondary);
-}
-
-.gal-active-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 11px;
-  border-radius: 999px;
-  background: var(--positive-bg);
-  color: var(--positive);
-  font-size: 0.78rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.gal-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.gal-rail {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
-  background: var(--seg-track);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  touch-action: pan-x pan-y;
-}
-
-.gal-rail :is(button, [role='button']) {
-  touch-action: pan-x pan-y;
-}
-
-.gal-rail::-webkit-scrollbar {
-  display: none;
-}
-
-.gal-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border-radius: 7px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ink-secondary);
-  font-size: 0.8rem;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-@media (hover: hover) {
-  .gal-pill:hover {
-    color: var(--ink);
-  }
-}
-
-.gal-pill--active {
-  background: var(--seg-active);
-  border-color: var(--seg-active-border);
-  color: var(--seg-active-ink);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-.gal-pill__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--positive);
-}
-
-.gal-pill .suit-icon {
-  width: 11px;
-  height: 11px;
-  color: var(--lane-color);
-  display: block;
-}
-
-.gal-main {
-  padding-top: 8px;
-}
-
-.gal-section {
-  margin-bottom: 26px;
-}
-
-.gal-section__header {
-  display: flex;
-  align-items: center;
-  padding-bottom: 8px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.gal-section__title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 0.96rem;
-  font-weight: 700;
-}
-
-.gal-section__title .suit-icon {
-  width: 14px;
-  height: 14px;
-  color: var(--lane-color);
-}
-
-.gal-section__breed {
-  color: var(--ink-muted);
-  font-weight: 500;
-}
-
-.gal-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.gal-grid--back {
-  grid-template-columns: repeat(auto-fill, minmax(170px, 210px));
-}
-
-.gal-card {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  padding: 0;
-  border-radius: 12px;
-  border: 2px solid var(--card-border, var(--lane-color, var(--border-strong)));
-  background: var(--card-paper, var(--surface));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  overflow: hidden;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
-}
-
-@media (hover: hover) {
-  .gal-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
-  }
-}
-
-.gal-card--illustrated {
-  align-items: flex-start;
-  justify-content: flex-start;
-}
-
-.gal-card--back {
-  border-width: 1px;
-  border-color: var(--border-strong);
-}
-
-.gal-card--wager:not(.gal-card--illustrated) {
-  background: var(--lane-light);
-  border-style: dashed;
-}
-
-.gal-card__index {
-  position: relative;
-  z-index: 2;
-  padding: 5px 8px 6px 7px;
-  min-width: 30px;
-  border-radius: 0 0 10px 0;
-  background: var(--card-badge, var(--lane-color));
-  color: #ffffff;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  line-height: 1;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
-}
-
-.gal-card__rank {
-  font-size: 1.75rem;
-  font-weight: 800;
-  color: var(--lane-rank, var(--lane-color));
-  line-height: 1;
-}
-
-.gal-card--illustrated .gal-card__rank {
-  font-family: var(--card-font, var(--font-rank-serif));
-  font-size: 1.02rem;
-  color: #ffffff;
-}
-
-.gal-card .suit-icon {
-  width: 18px;
-  height: 18px;
-  color: var(--lane-color);
-}
-
-.gal-card--illustrated .suit-icon {
-  width: 10px;
-  height: 10px;
-  color: #ffffff;
-}
-
-.gal-card__suit {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--lane-dark);
-}
-
-@media (min-width: 720px) {
-  .gal-header {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 16px;
-  }
-
-  .gal-header__bar {
-    display: contents;
-  }
-
-  .gal-back-btn {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .gal-title-wrap {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .gal-header__action {
-    grid-column: 3;
-    grid-row: 1;
-  }
-
-  .gal-controls {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-  }
-}
-
-@media (max-width: 640px) {
-  .gal-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .gal-grid--back {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .gal-card {
-    border-radius: 9px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .card--flash,
   .deck-pile--active,
   .hand-card--just-drawn,
-  .exp-card--recent,
   .exp-chip--recent,
   .discard-card--recent,
   .card-lightbox,
@@ -4225,22 +3045,10 @@ button.preview-card {
   .btn,
   .landing-cta,
   .landing-link,
-  .theme-chip,
-  .seg-btn,
-  .gal-pill,
-  .setup-inline-link {
+  .seg-btn {
     transition:
       transform 0.18s ease-out,
       opacity 0.18s ease-out;
-  }
-
-  :is(.btn, .landing-cta, .theme-chip):active:not(:disabled) {
-    transform: scale(0.96);
-    opacity: 0.8;
-  }
-
-  :is(.landing-link, .seg-btn, .gal-pill, .setup-inline-link):active:not(:disabled) {
-    opacity: 0.55;
   }
 
   .rules-list {
@@ -4286,11 +3094,6 @@ button.preview-card {
     animation: none;
     pointer-events: none;
   }
-
-  /* The gallery opens over the screen it came from */
-  .gallery-shell {
-    animation: screenIn 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-  }
 }
 
 @keyframes sheetBackdropIn {
@@ -4313,8 +3116,7 @@ button.preview-card {
 
 @media (prefers-reduced-motion: reduce) {
   .modal-backdrop[data-backdrop-dismiss='true'],
-  .modal-backdrop[data-backdrop-dismiss='true'] .modal-card,
-  .gallery-shell {
+  .modal-backdrop[data-backdrop-dismiss='true'] .modal-card {
     animation: none;
   }
 }

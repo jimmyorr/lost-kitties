@@ -35,7 +35,7 @@ function seededRng(seed = 42) {
   };
 }
 
-describe('Lost Kitties deck & initial deal', () => {
+describe('Sandbar deck & initial deal', () => {
   it('creates an authentic 60-card deck (5 suits × 12 cards)', () => {
     const deck = createDeck();
     assert.equal(deck.length, 60);
@@ -92,7 +92,7 @@ describe('Lost Kitties deck & initial deal', () => {
   });
 });
 
-describe('Lost Kitties official scoring rules', () => {
+describe('Sandbar official scoring rules', () => {
   it('scores an unstarted expedition as 0', () => {
     const s = scoreExpedition([]);
     assert.equal(s.started, false);

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lost-kitties-';
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
 
 const SCOPE_URL = new URL('./', self.location.href);
 const INDEX_URL = new URL('./index.html', SCOPE_URL).href;
@@ -142,39 +142,8 @@ async function precacheAppShell() {
   await Promise.race([Promise.all(icons), delay(ICONS_WAIT_MS)]);
 }
 
-const ART_BATCH_SIZE = 6;
-
-/** Download theme art that is not cached yet, a few files at a time. */
-async function cacheArt(urls) {
-  const artRoot = new URL('./themes/', SCOPE_URL).href;
-  const wanted = urls
-    .map((url) => new URL(url, SCOPE_URL).href)
-    .filter((href) => href.startsWith(artRoot));
-  const cache = await caches.open(CACHE_NAME);
-
-  for (let i = 0; i < wanted.length; i += ART_BATCH_SIZE) {
-    await Promise.all(
-      wanted.slice(i, i + ART_BATCH_SIZE).map(async (url) => {
-        if (await cache.match(url, { ignoreVary: true })) return;
-        try {
-          await fetchIntoCache(cache, url);
-        } catch {
-          /* retried the next time the app opens */
-        }
-      })
-    );
-  }
-}
-
-// One at a time, so repeated requests find the art already cached.
-let artQueue = Promise.resolve();
-
 self.addEventListener('message', (event) => {
-  if (event.data?.type === 'cache-art' && Array.isArray(event.data.urls)) {
-    const { urls } = event.data;
-    artQueue = artQueue.then(() => cacheArt(urls)).catch(() => {});
-    event.waitUntil(artQueue);
-  } else if (event.data?.type === 'check-update') {
+  if (event.data?.type === 'check-update') {
     event.waitUntil(checkForUpdate());
   }
 });
@@ -280,7 +249,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
-    // Other pages, such as the gallery, load straight from the network.
+    // Any other page loads straight from the network.
     if (![SCOPE_URL.href, INDEX_URL].includes(url.origin + url.pathname)) return;
     event.respondWith(openApp(event));
     return;

@@ -1,8 +1,8 @@
 /**
- * Cloudflare Worker + Durable Object authoritative server for Lost Kitties (`worker/src/index.js`).
+ * Cloudflare Worker + Durable Object authoritative server for Sandbar (`worker/src/index.js`).
  *
  * One SQLite-backed Durable Object (`LostKittiesRoom`) per 4-character room code:
- * - Authoritative Lost Kitties rules engine & strict hidden-card redaction per WebSocket.
+ * - Authoritative Sandbar rules engine & strict hidden-card redaction per WebSocket.
  * - Pre-draw undo support, 1- or 3-round matches, and optional AI opponent driven by DO Alarms.
  * - WebSocket Hibernation API + edge auto-response for keep-alive pings.
  * - Automatic idle room expiry so abandoned rooms free their code and storage.

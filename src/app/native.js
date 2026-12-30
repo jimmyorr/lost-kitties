@@ -92,13 +92,10 @@ const CHOICE_ACTIONS = new Set([
   'toggle-sort',
   'set-sound',
   'set-theme',
-  'set-card-theme',
   'setup-mode',
   'setup-difficulty',
   'setup-rounds',
   'mp-rounds',
-  'gallery-set-theme',
-  'gallery-set-suit',
 ]);
 
 /** Which feedback the player's own action gets: a tap for a move, a tick for a choice. */

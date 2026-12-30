@@ -4,7 +4,7 @@
  * Pure ES module with zero DOM or Cloudflare runtime dependencies:
  * - Manages lobby seats (Seat 1 host + Seat 2 human or AI), seat tokens for seamless
  *   reconnection, and spectator mode.
- * - Executes all gameplay mutations through the authoritative Lost Kitties engine
+ * - Executes all gameplay mutations through the authoritative Sandbar engine
  *   (including pre-draw undo) and produces strictly per-viewer redacted states so
  *   deck order and opponents' hands never cross the wire.
  * - Runs identically inside a Cloudflare Durable Object and in Node.js unit tests.
@@ -70,7 +70,7 @@ function uniqueSeatName(room, seatIndex, raw) {
 
 export function validateSeatConfigs(seats) {
   if (!Array.isArray(seats) || seats.length !== 2) {
-    return 'Lost Kitties rooms require exactly 2 seats.';
+    return 'Sandbar rooms require exactly 2 seats.';
   }
   for (const s of seats) {
     if (!s || typeof s !== 'object' || Array.isArray(s)) return 'Invalid seats.';
@@ -415,7 +415,7 @@ export function returnRoomToLobby(room, seat) {
 }
 
 /**
- * Validate and apply a player's Lost Kitties action.
+ * Validate and apply a player's Sandbar action.
  * Returns null on success, or an error string on rejection.
  */
 export function applyRoomAction(room, seat, action) {

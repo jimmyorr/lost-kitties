@@ -79,7 +79,7 @@ const examples = notes
   .slice(0, 4)
   .join('\n\n');
 
-const prompt = `You write release notes for Lost Kitties, a two-player card game with cat art for iPhone, iPad and the web (solo against the computer, pass and play, online rooms, several card art decks). The notes appear in the App Store, TestFlight and GitHub.
+const prompt = `You write release notes for Sandbar, a two-player card game about Long Island beaches for iPhone, iPad and the web (solo against the computer, pass and play, online rooms). The notes appear in the App Store, TestFlight and GitHub.
 
 Write the notes for version ${version} from these commits since the last release:
 

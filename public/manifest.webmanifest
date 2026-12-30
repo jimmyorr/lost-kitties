@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Lost Kitties",
-  "short_name": "Lost Kitties",
-  "description": "A two-player card game with cats. Play solo against AI, pass-and-play locally, or online with friends.",
+  "name": "Sandbar",
+  "short_name": "Sandbar",
+  "description": "A two-player card game about Long Island beaches. Play solo against AI, pass-and-play locally, or online with friends.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

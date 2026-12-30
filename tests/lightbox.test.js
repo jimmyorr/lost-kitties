@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 import { GAME_MODES, PHASES } from '../src/game/constants.js';
 import { createMatch } from '../src/game/engine.js';
-import { getCardTheme } from '../src/themes/index.js';
 import { renderApp, renderCardLightbox } from '../src/ui/components.js';
 
 function makeUi(overrides = {}) {
@@ -13,7 +12,6 @@ function makeUi(overrides = {}) {
     inspectedCard: null,
     peekSuit: null,
     theme: 'light',
-    cardTheme: 'watercolor',
     sortBy: 'suit',
     soundEnabled: true,
     aiThinking: false,
@@ -31,33 +29,12 @@ function makeUi(overrides = {}) {
   };
 }
 
-describe('Full-screen card art lightbox & inspectable cards', () => {
-  it('renders full-frame illustrated artwork in card lightbox for Watercolor theme', () => {
-    const theme = getCardTheme('watercolor');
-    const html = renderCardLightbox(
-      { suit: 'orange', type: 'number', value: 2 },
-      theme
-    );
-
+describe('Enlarged card & inspectable cards', () => {
+  it('shows a held card enlarged, with its beach', () => {
+    const html = renderCardLightbox({ suit: 'calico', type: 'wager', value: 0, wagerIndex: 1 });
     assert.match(html, /id="card-lightbox"/);
-    assert.match(html, /card-lightbox__card--illustrated/);
-    assert.match(html, /suit--orange/);
-    assert.match(html, /object-position:\s*center center;/);
-    assert.match(html, /themes\/watercolor\/orange\/2\.webp/);
-    assert.match(html, /Amber 2 · Orange/);
-  });
-
-  it('renders clean minimal fallback in card lightbox for Minimal theme', () => {
-    const theme = getCardTheme('minimal');
-    const html = renderCardLightbox(
-      { suit: 'calico', type: 'wager', value: 0, wagerIndex: 1 },
-      theme
-    );
-
-    assert.match(html, /id="card-lightbox"/);
-    assert.doesNotMatch(html, /card-lightbox__card--illustrated/);
     assert.match(html, /card-lightbox__card--wager/);
-    assert.match(html, /Emerald Wager/);
+    assert.match(html, /Mastic Wager/);
   });
 
   it('attaches data-inspect attributes to visible cards, not hidden hand cards, and keeps hand cards inspectable during DRAW phase', () => {
@@ -85,13 +62,7 @@ describe('Full-screen card art lightbox & inspectable cards', () => {
     assert.match(html, /class="hand-card[^"]*hand-card--disabled"[^>]*data-inspect-suit="/);
     assert.doesNotMatch(html, /class="hand-card[^"]*"[^>]*\sdisabled[\s>]/);
     assert.match(html, /class="discard-card[^"]*"[^>]*data-inspect-suit="orange"[^>]*data-inspect-value="5"/);
-    assert.match(html, /class="lane-stack lane-stack--cards"/);
-    assert.match(html, /class="exp-card[^"]*"[^>]*data-inspect-suit="calico"[^>]*data-inspect-type="wager"/);
-
-    // Minimal theme retains expedition chips with inspect attributes
-    const minimalHtml = renderApp(state, makeUi({ cardTheme: 'minimal' }));
-    assert.doesNotMatch(minimalHtml, /lane-stack--cards/);
-    assert.match(minimalHtml, /class="exp-chip[^"]*"[^>]*data-inspect-suit="calico"[^>]*data-inspect-type="wager"/);
+    assert.match(html, /class="exp-chip[^"]*"[^>]*data-inspect-suit="calico"[^>]*data-inspect-type="wager"/);
 
     // Hidden hand during pass-and-play curtain must not expose card inspect attributes
     const hiddenHtml = renderApp({ ...state, awaitingPass: true }, makeUi());
@@ -106,6 +77,6 @@ describe('Full-screen card art lightbox & inspectable cards', () => {
     );
 
     assert.match(html, /id="card-lightbox"/);
-    assert.match(html, /Cobalt 10 · Blue/);
+    assert.match(html, /Orient 10/);
   });
 });

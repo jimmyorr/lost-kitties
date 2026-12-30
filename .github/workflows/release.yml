@@ -179,7 +179,7 @@ jobs:
           TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           node scripts/release-notes.js "$VERSION" > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" --title "Lost Kitties $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --title "Sandbar $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
 
   submit-ios:
     needs: [prepare, ios]

@@ -30,20 +30,12 @@ import {
   playBonusSound,
   playRoundEndSound,
 } from './utils/sound.js';
-import {
-  normalizeCardThemeId,
-  hasCardTheme,
-  hasSelectableCardTheme,
-  getCardTheme,
-  getThemeAssetUrls,
-} from './themes/index.js';
-import { buildGalleryModel, DEFAULT_GALLERY_THEME_ID } from './gallery/data.js';
 import { morphHtml } from './ui/morph.js';
 import { animateSheetExit, attachSheetDrag, findOpenSheet } from './ui/sheet.js';
 import { createFocusKeeper, trackInputMode } from './ui/focus.js';
 import { loadPrefs, savePrefs, loadSavedState, saveState } from './app/storage.js';
 import { attachKeyboard } from './app/keyboard.js';
-import { attachEdgeBack, attachGestures } from './app/gestures.js';
+import { attachGestures } from './app/gestures.js';
 import {
   WEB_APP_URL,
   hideKeyboardBar,
@@ -84,7 +76,6 @@ const saved = loadSavedState();
 
 const VALID_THEMES = new Set(['system', 'light', 'dark']);
 const initialTheme = VALID_THEMES.has(savedPrefs.theme) ? savedPrefs.theme : 'system';
-const initialCardTheme = normalizeCardThemeId(savedPrefs.cardTheme);
 const initialSortBy = savedPrefs.sortBy === 'value' ? 'value' : 'suit';
 const initialSoundEnabled = savedPrefs.soundEnabled !== false;
 setSoundEnabled(initialSoundEnabled);
@@ -104,12 +95,7 @@ function applyTheme(theme) {
   setNativeStatusBar(isDark);
 }
 
-function applyCardTheme(cardTheme) {
-  document.documentElement.dataset.cardTheme = normalizeCardThemeId(cardTheme);
-}
-
 applyTheme(initialTheme);
-applyCardTheme(initialCardTheme);
 
 let localGameState =
   saved ||
@@ -124,18 +110,11 @@ let lobbyRenameTimerId = null;
 
 const uiState = {
   screen: saved ? 'game' : 'landing',
-  galleryReturnScreen: 'landing',
-  galleryThemeId: null,
-  gallerySuitFilter: 'all',
   selectedCardId: null,
   justDrawnCardId: null,
   inspectedCard: null,
-  inspectedThemeId: null,
-  lightboxRawArt: false,
-  lightboxNav: null,
   peekSuit: null,
   theme: initialTheme,
-  cardTheme: initialCardTheme,
   sortBy: initialSortBy,
   soundEnabled: initialSoundEnabled,
   aiThinking: false,
@@ -188,7 +167,6 @@ function isMyOnlineTurn(state = getActiveGameState()) {
 function persistPrefs() {
   savePrefs({
     theme: uiState.theme,
-    cardTheme: uiState.cardTheme,
     sortBy: uiState.sortBy,
     soundEnabled: uiState.soundEnabled,
   });
@@ -200,7 +178,7 @@ colorSchemeQuery?.addEventListener?.('change', () => {
   }
 });
 
-const offline = setupOffline(() => getThemeAssetUrls(getCardTheme(uiState.cardTheme)));
+setupOffline();
 
 function clearAITimers() {
   for (const id of aiTimerIds) {
@@ -243,7 +221,7 @@ function syncRoomUrl(code) {
   }
 }
 
-const BASE_DOCUMENT_TITLE = 'Lost Kitties';
+const BASE_DOCUMENT_TITLE = 'Sandbar';
 
 // How far down the player had pulled a sheet when letting go closed it
 let sheetPullOffset = 0;
@@ -436,10 +414,7 @@ function handleOnlineRoomUpdate(incomingRoom) {
   }
 
   const nextScreen = nextRoom.started ? 'game' : 'lobby';
-  // The gallery stays open during a game, but the start of one still brings everyone to the board.
-  const stayInGallery =
-    uiState.screen === 'gallery' && (!nextRoom.started || Boolean(prevRoom?.started));
-  if (!stayInGallery && uiState.screen !== nextScreen) {
+  if (uiState.screen !== nextScreen) {
     uiState.selectedCardId = null;
     uiState.justDrawnCardId = null;
     uiState.peekSuit = null;
@@ -652,59 +627,20 @@ async function handleJoinOnlineRoom(rawCode, { spectate = false } = {}) {
   }
 }
 
-function getGalleryVisibleItems() {
-  const themeId =
-    uiState.galleryThemeId ||
-    (uiState.cardTheme !== 'minimal' ? uiState.cardTheme : DEFAULT_GALLERY_THEME_ID);
-  const model = buildGalleryModel(themeId);
-  const filter = uiState.gallerySuitFilter || 'all';
-  const items = [];
-  for (const group of model.groups) {
-    if (filter !== 'all' && filter !== group.suitId) continue;
-    items.push(...group.items);
-  }
-  if (model.cardBack && (filter === 'all' || filter === 'back')) {
-    items.push(model.cardBack);
-  }
-  return { themeId: model.theme.id, items };
-}
-
-function galleryItemToCard(item) {
-  if (!item) return null;
-  if (item.kind === 'back') return { isBack: true, id: item.id };
-  return item.card;
-}
-
-function openCardLightbox(card, { themeId = null, nav = null } = {}) {
-  if (!card || (!card.suit && !card.isBack)) return;
+function openCardLightbox(card) {
+  if (!card?.suit) return;
   clearAITimers();
   window.getSelection?.()?.removeAllRanges?.();
   uiState.justDrawnCardId = null;
   uiState.inspectedCard = card;
-  uiState.inspectedThemeId = themeId;
-  uiState.lightboxRawArt = false;
-  uiState.lightboxNav = nav;
   playTapHaptic();
   playSelectSound();
-  render();
-}
-
-function stepGalleryLightbox(delta) {
-  const nav = uiState.lightboxNav;
-  if (!nav || !nav.items || nav.items.length <= 1) return;
-  const nextIdx = (nav.index + delta + nav.items.length) % nav.items.length;
-  const nextItem = nav.items[nextIdx];
-  uiState.inspectedCard = galleryItemToCard(nextItem);
-  uiState.lightboxNav = { ...nav, index: nextIdx };
   render();
 }
 
 function closeCardLightbox() {
   if (!uiState.inspectedCard) return;
   uiState.inspectedCard = null;
-  uiState.inspectedThemeId = null;
-  uiState.lightboxRawArt = false;
-  uiState.lightboxNav = null;
   render();
   maybeScheduleAITurn();
 }
@@ -947,19 +883,6 @@ function handleAction(action, data = {}) {
         uiState.theme = value;
         applyTheme(uiState.theme);
         persistPrefs();
-        playSelectSound();
-        render();
-      }
-      break;
-    }
-
-    case 'set-card-theme': {
-      if (hasSelectableCardTheme(value) && uiState.cardTheme !== value) {
-        uiState.justDrawnCardId = null;
-        uiState.cardTheme = value;
-        applyCardTheme(uiState.cardTheme);
-        persistPrefs();
-        offline.cacheArt();
         playSelectSound();
         render();
       }
@@ -1273,8 +1196,8 @@ function handleAction(action, data = {}) {
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         navigator
           .share({
-            title: 'Lost Kitties',
-            text: `Join my Lost Kitties room (${code})`,
+            title: 'Sandbar',
+            text: `Join my Sandbar room (${code})`,
             url: inviteUrl,
           })
           .catch((err) => {
@@ -1308,113 +1231,6 @@ function handleAction(action, data = {}) {
       playDrawSound();
       render();
       maybeScheduleAITurn();
-      break;
-    }
-
-    case 'open-gallery': {
-      clearAITimers();
-      if (uiState.screen !== 'gallery') {
-        uiState.galleryReturnScreen = uiState.screen;
-      }
-      uiState.modal = null;
-      uiState.inspectedCard = null;
-      uiState.lightboxNav = null;
-      uiState.galleryThemeId =
-        uiState.cardTheme !== 'minimal' && hasCardTheme(uiState.cardTheme)
-          ? uiState.cardTheme
-          : DEFAULT_GALLERY_THEME_ID;
-      uiState.gallerySuitFilter = 'all';
-      uiState.screen = 'gallery';
-      render();
-      break;
-    }
-
-    case 'close-gallery': {
-      uiState.inspectedCard = null;
-      uiState.inspectedThemeId = null;
-      uiState.lightboxRawArt = false;
-      uiState.lightboxNav = null;
-      const targetScreen = uiState.online
-        ? uiState.online.room?.started
-          ? 'game'
-          : 'lobby'
-        : uiState.galleryReturnScreen || 'landing';
-      uiState.screen = targetScreen;
-      render();
-      maybeScheduleAITurn();
-      break;
-    }
-
-    case 'gallery-set-theme': {
-      if (value && hasCardTheme(value)) {
-        uiState.galleryThemeId = value;
-        if (uiState.gallerySuitFilter === 'back' && !buildGalleryModel(value).cardBack) {
-          uiState.gallerySuitFilter = 'all';
-        }
-        render();
-        const shell = appEl.querySelector('.gallery-shell');
-        if (shell) shell.scrollTop = 0;
-        const pill = appEl.querySelector(`[data-action="gallery-set-theme"][data-value="${CSS.escape(value)}"]`);
-        pill?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-      }
-      break;
-    }
-
-    case 'gallery-set-suit': {
-      uiState.gallerySuitFilter = value || 'all';
-      render();
-      const shell = appEl.querySelector('.gallery-shell');
-      if (shell) shell.scrollTop = 0;
-      const pill = appEl.querySelector(
-        `[data-action="gallery-set-suit"][data-value="${CSS.escape(uiState.gallerySuitFilter)}"]`
-      );
-      pill?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-      break;
-    }
-
-    case 'gallery-use-deck': {
-      if (value && hasSelectableCardTheme(value) && uiState.cardTheme !== value) {
-        uiState.justDrawnCardId = null;
-        uiState.cardTheme = value;
-        applyCardTheme(uiState.cardTheme);
-        persistPrefs();
-        offline.cacheArt();
-        playSelectSound();
-        render();
-      }
-      break;
-    }
-
-    case 'gallery-open-card': {
-      const { themeId, items } = getGalleryVisibleItems();
-      const idx = items.findIndex((item) => item.id === data.itemId);
-      if (idx === -1) return;
-      openCardLightbox(galleryItemToCard(items[idx]), {
-        themeId,
-        nav: { items, index: idx, total: items.length },
-      });
-      break;
-    }
-
-    case 'lightbox-prev': {
-      stepGalleryLightbox(-1);
-      break;
-    }
-
-    case 'lightbox-next': {
-      stepGalleryLightbox(1);
-      break;
-    }
-
-    case 'set-lightbox-raw': {
-      uiState.lightboxRawArt = value === '1';
-      render();
-      break;
-    }
-
-    case 'toggle-lightbox-raw': {
-      uiState.lightboxRawArt = !uiState.lightboxRawArt;
-      render();
       break;
     }
 
@@ -1536,7 +1352,6 @@ function getKeyboardContext() {
 
   return {
     overlay,
-    lightboxNavigable: Boolean(uiState.lightboxNav && uiState.lightboxNav.total > 1),
     peekOpen: Boolean(uiState.peekSuit),
     player: myTurn ? state.players[state.activePlayer] : null,
     phase: state.phase,
@@ -1553,7 +1368,6 @@ attachGestures({
   onTap: handleTap,
   onLongPress: openCardLightbox,
   isInspecting: () => Boolean(uiState.inspectedCard),
-  onSwipe: (delta) => stepGalleryLightbox(delta),
 });
 attachSheetDrag({
   root: appEl,
@@ -1562,11 +1376,6 @@ attachSheetDrag({
     closeDismissibleModal();
     sheetPullOffset = 0;
   },
-});
-attachEdgeBack({
-  root: appEl,
-  canGoBack: () => uiState.screen === 'gallery' && !uiState.modal && !uiState.inspectedCard,
-  onBack: () => handleAction('close-gallery'),
 });
 hideKeyboardBar();
 attachKeyboard({ getContext: getKeyboardContext, onAction: handleAction });

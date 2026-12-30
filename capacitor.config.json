@@ -1,6 +1,6 @@
 {
-  "appId": "com.cowneck.lostkitties",
-  "appName": "Lost Kitties",
+  "appId": "com.cowneck.sandbar",
+  "appName": "Sandbar",
   "webDir": "dist",
   "plugins": {
     "Keyboard": {
