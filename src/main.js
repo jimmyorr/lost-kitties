@@ -34,6 +34,15 @@ import { morphHtml } from './ui/morph.js';
 import { animateSheetExit, attachSheetDrag, findOpenSheet } from './ui/sheet.js';
 import { createFocusKeeper, trackInputMode } from './ui/focus.js';
 import { loadPrefs, savePrefs, loadSavedState, saveState } from './app/storage.js';
+import {
+  initAnalytics,
+  trackMatchEnd,
+  trackMatchStart,
+  trackRoom,
+  trackRoomUpdate,
+  trackRulesOpen,
+  trackSetting,
+} from './app/analytics.js';
 import { attachKeyboard } from './app/keyboard.js';
 import { attachGestures } from './app/gestures.js';
 import {
@@ -179,6 +188,7 @@ colorSchemeQuery?.addEventListener?.('change', () => {
 });
 
 setupOffline();
+initAnalytics();
 
 function clearAITimers() {
   for (const id of aiTimerIds) {
@@ -277,6 +287,7 @@ function scheduleAIDraw(delay = 620) {
     if (isRoundFinished(localGameState)) {
       uiState.peekingBoard = false;
       playRoundEndSound();
+      trackMatchEnd(localGameState);
     }
     render();
   }, delay);
@@ -389,6 +400,7 @@ function handleOnlineRoomUpdate(incomingRoom) {
 
   uiState.online.room = nextRoom;
   uiState.online.error = '';
+  trackRoomUpdate(prevRoom, nextRoom);
 
   if (nextRoom.mySeat !== null) {
     const seatName = nextRoom.seats[nextRoom.mySeat]?.name || '';
@@ -589,6 +601,7 @@ async function handleCreateOnlineRoom() {
       totalRounds: uiState.setupDraft.totalRounds,
       seats: [{ kind: 'human', name: name || 'Player 1' }, { kind: 'human' }],
     });
+    trackRoom('create');
     connectToOnlineRoom(code, { name, serverUrl });
   } catch (err) {
     uiState.mpBusy = null;
@@ -619,6 +632,7 @@ async function handleJoinOnlineRoom(rawCode, { spectate = false } = {}) {
   try {
     await checkOnlineRoom(serverUrl, code);
     uiState.mpJoinCode = '';
+    trackRoom(spectate ? 'watch' : 'join');
     connectToOnlineRoom(code, { name, serverUrl, spectate });
   } catch (err) {
     uiState.mpBusy = null;
@@ -665,6 +679,7 @@ function finishHumanDraw(nextState) {
   if (isRoundFinished(localGameState)) {
     uiState.peekingBoard = false;
     playRoundEndSound();
+    trackMatchEnd(localGameState);
   }
   render();
   maybeScheduleAITurn();
@@ -840,6 +855,7 @@ function handleAction(action, data = {}) {
 
     case 'toggle-sort': {
       uiState.sortBy = uiState.sortBy === 'suit' ? 'value' : 'suit';
+      trackSetting('sort', uiState.sortBy);
       persistPrefs();
       if (uiState.online?.room) {
         uiState.online.room = sortMyOnlineHand(uiState.online.room);
@@ -859,6 +875,7 @@ function handleAction(action, data = {}) {
 
     case 'toggle-sound': {
       uiState.soundEnabled = !uiState.soundEnabled;
+      trackSetting('sound', uiState.soundEnabled);
       setSoundEnabled(uiState.soundEnabled);
       persistPrefs();
       if (uiState.soundEnabled) playSelectSound();
@@ -870,6 +887,7 @@ function handleAction(action, data = {}) {
       const nextSound = value === 'on';
       if (uiState.soundEnabled !== nextSound) {
         uiState.soundEnabled = nextSound;
+        trackSetting('sound', uiState.soundEnabled);
         setSoundEnabled(uiState.soundEnabled);
         persistPrefs();
         if (uiState.soundEnabled) playSelectSound();
@@ -881,6 +899,7 @@ function handleAction(action, data = {}) {
     case 'set-theme': {
       if (VALID_THEMES.has(value) && uiState.theme !== value) {
         uiState.theme = value;
+        trackSetting('theme', value);
         applyTheme(uiState.theme);
         persistPrefs();
         playSelectSound();
@@ -900,6 +919,7 @@ function handleAction(action, data = {}) {
     case 'open-rules': {
       clearAITimers();
       uiState.modal = 'rules';
+      trackRulesOpen(uiState.screen === 'game');
       render();
       break;
     }
@@ -1009,6 +1029,7 @@ function handleAction(action, data = {}) {
       uiState.hasStartedGame = true;
       uiState.modal = null;
       uiState.screen = 'game';
+      trackMatchStart(localGameState);
       playDrawSound();
       render();
       maybeScheduleAITurn();
@@ -1058,6 +1079,7 @@ function handleAction(action, data = {}) {
     case 'mp-copy': {
       const code = uiState.online?.code;
       if (!code) return;
+      trackRoom('invite_copy');
       const inviteUrl = inviteUrlFor(code);
       const copyFallback = () => {
         try {
@@ -1194,6 +1216,7 @@ function handleAction(action, data = {}) {
       if (!code) return;
       const inviteUrl = inviteUrlFor(code);
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        trackRoom('invite_share');
         navigator
           .share({
             title: 'Sandbar',
@@ -1228,6 +1251,7 @@ function handleAction(action, data = {}) {
       uiState.hasStartedGame = true;
       uiState.modal = null;
       uiState.screen = 'game';
+      trackMatchStart(localGameState);
       playDrawSound();
       render();
       maybeScheduleAITurn();
