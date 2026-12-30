@@ -55,13 +55,23 @@ cards,two player,strategy,duel,solo,offline,online,friends,long island,surf,summ
 
 ## Suits
 
-Five beaches, west to east. Names and colors are in `src/game/constants.js`, symbols in `src/art/suitIcons.js`.
+Five beaches, west to east. Players choose an area in Settings, which changes the names, symbols and colors on their device only. Names are in `src/game/areas.js` and `src/game/constants.js`, symbols in `src/art/suitIcons.js`, colors in `src/style.css`.
+
+South Shore, the default:
 
 - **Lido** (umbrella)
 - **Tobay** (surfboard)
 - **Kismet** (lighthouse)
 - **Mastic** (shell)
 - **Orient** (ferry)
+
+North Shore:
+
+- **Sands Point** (lighthouse)
+- **Oyster Bay** (oyster)
+- **Cold Spring** (whale)
+- **Caumsett** (horse)
+- **Northport** (lobster)
 
 ## Features
 

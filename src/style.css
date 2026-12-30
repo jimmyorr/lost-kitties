@@ -1453,6 +1453,37 @@ input:focus-visible {
   --lane-tint: var(--suit-ragdoll-tint);
 }
 
+/* North Shore swaps red and blue: a blue whale and a red lobster. The Settings rows show their own area. */
+:root[data-area="north"] .suit--tuxedo,
+.area-row[data-area="north"] .suit--tuxedo {
+  --lane-color: var(--suit-ragdoll);
+  --lane-dark: var(--suit-ragdoll-dark);
+  --lane-light: var(--suit-ragdoll-light);
+  --lane-tint: var(--suit-ragdoll-tint);
+}
+
+:root[data-area="north"] .suit--ragdoll,
+.area-row[data-area="north"] .suit--ragdoll {
+  --lane-color: var(--suit-tuxedo);
+  --lane-dark: var(--suit-tuxedo-dark);
+  --lane-light: var(--suit-tuxedo-light);
+  --lane-tint: var(--suit-tuxedo-tint);
+}
+
+:root .area-row[data-area="south"] .suit--tuxedo {
+  --lane-color: var(--suit-tuxedo);
+  --lane-dark: var(--suit-tuxedo-dark);
+  --lane-light: var(--suit-tuxedo-light);
+  --lane-tint: var(--suit-tuxedo-tint);
+}
+
+:root .area-row[data-area="south"] .suit--ragdoll {
+  --lane-color: var(--suit-ragdoll);
+  --lane-dark: var(--suit-ragdoll-dark);
+  --lane-light: var(--suit-ragdoll-light);
+  --lane-tint: var(--suit-ragdoll-tint);
+}
+
 @keyframes popIn {
   from {
     opacity: 0;
@@ -1963,6 +1994,61 @@ input:focus-visible {
   max-width: 440px;
 }
 
+.area-list {
+  display: grid;
+  gap: 6px;
+}
+
+.area-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.area-row[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.area-row__label,
+.area-row__names {
+  display: block;
+}
+
+.area-row__label {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.area-row__names {
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+
+.area-row__icons {
+  display: flex;
+  flex: none;
+  gap: 5px;
+}
+
+.area-row__icons i {
+  display: flex;
+  color: var(--lane-color);
+}
+
+.area-row__icons .suit-icon {
+  width: 17px;
+  height: 17px;
+}
+
 /* Smaller screens */
 
 /* ==========================================================================
@@ -2297,7 +2383,7 @@ input:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 5px 3px;
+  padding: 5px 1px;
   cursor: pointer;
   overflow: hidden;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
@@ -2350,11 +2436,10 @@ input:focus-visible {
 }
 
 .fan-card__suit {
-  font-size: 0.54rem;
+  font-size: 0.6rem;
   font-weight: 600;
   color: var(--ink-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  white-space: nowrap;
   line-height: 1;
 }
 
@@ -2797,7 +2882,7 @@ input:focus-visible {
   }
 
   .fan-card__suit {
-    font-size: 0.5rem;
+    font-size: 0.56rem;
   }
 
   .landing-title {
@@ -2806,6 +2891,12 @@ input:focus-visible {
 
   .landing .seg-btn {
     font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 374px) {
+  .fan-card__suit {
+    font-size: 0.5rem;
   }
 }
 

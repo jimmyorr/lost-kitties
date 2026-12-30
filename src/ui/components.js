@@ -1,11 +1,11 @@
 import {
   SUIT_IDS,
-  SUITS,
   PHASES,
   GAME_MODES,
   AI_DIFFICULTY_ORDER,
   AI_DIFFICULTY_LABELS,
 } from '../game/constants.js';
+import { AREAS, getArea, suitName } from '../game/areas.js';
 import {
   canPlayToExpedition,
   canDrawFromDiscard,
@@ -75,7 +75,7 @@ function renderSuitHairline() {
 /** A card as its rank and suit mark, with the suit's name for screen readers. */
 function renderCardRef(event) {
   const rank = event.cardType === 'wager' ? '×' : event.value;
-  return `<span class="card-ref suit--${event.suit}"><span class="sr-only">${SUITS[event.suit].name} </span>${rank}${getSuitIconSvg(event.suit)}</span>`;
+  return `<span class="card-ref suit--${event.suit}"><span class="sr-only">${suitName(event.suit)} </span>${rank}${getSuitIconSvg(event.suit)}</span>`;
 }
 
 /**
@@ -387,7 +387,7 @@ function renderExpeditionColumn({
   lastBoardMove,
   flashCardId = null,
 }) {
-  const suit = SUITS[suitId];
+  const name = suitName(suitId);
   const isMatchingSelected = !isOpponent && isPlayPhase && selectedCard && selectedCard.suit === suitId;
   const canPlayHere = isMatchingSelected && canPlayToExpedition(selectedCard, cards);
   const isBlockedHere = isMatchingSelected && !canPlayHere;
@@ -415,7 +415,7 @@ function renderExpeditionColumn({
     .join(' ');
 
   const interactiveAttrs = canPlayHere
-    ? `data-action="play-expedition" data-suit="${suitId}" role="button" tabindex="0" aria-label="Play selected card to ${suit.name}"`
+    ? `data-action="play-expedition" data-suit="${suitId}" role="button" tabindex="0" aria-label="Play selected card to ${name}"`
     : '';
 
   const recentCardId =
@@ -428,10 +428,10 @@ function renderExpeditionColumn({
 
   return `
     <div class="${classes}" id="${isOpponent ? 'opp' : 'player'}-exp-${suitId}" ${interactiveAttrs}>
-      <div class="lane-header" title="${escapeHtml(suit.name)}">
+      <div class="lane-header" title="${escapeHtml(name)}">
         <span class="lane-identity">
           ${getSuitIconSvg(suitId)}
-          <span class="lane-name">${suit.shortName}</span>
+          <span class="lane-name">${name}</span>
           ${multHtml}
         </span>
         <span class="${scoreClass}" title="${score.started ? `${score.count} cards, sum ${score.cardSum}, ×${score.multiplier}${score.bonus ? ', +20 bonus' : ''}` : 'Not started'}">${scoreHtml}</span>
@@ -463,7 +463,7 @@ function renderExpeditionChip(card, isRecent, isFlashing) {
 }
 
 function renderDiscardSlot({ suitId, suitIndex, pile, state, selectedCard, isHumanTurn, peekSuit, flashCardId }) {
-  const suit = SUITS[suitId];
+  const name = suitName(suitId);
   const topCard = pile.length > 0 ? pile[pile.length - 1] : null;
   const isDiscardTarget = isHumanTurn && state.phase === PHASES.PLAY && selectedCard && selectedCard.suit === suitId;
   const isDrawable = isHumanTurn && state.phase === PHASES.DRAW && canDrawFromDiscard(state, suitId);
@@ -490,11 +490,11 @@ function renderDiscardSlot({ suitId, suitIndex, pile, state, selectedCard, isHum
 
   let interactiveAttrs = '';
   if (isDiscardTarget) {
-    interactiveAttrs = `data-action="discard-selected" data-suit="${suitId}" role="button" tabindex="0" aria-label="Discard selected card to ${suit.name}"`;
+    interactiveAttrs = `data-action="discard-selected" data-suit="${suitId}" role="button" tabindex="0" aria-label="Discard selected card to ${name}"`;
   } else if (isDrawable) {
-    interactiveAttrs = `data-action="draw-discard" data-suit="${suitId}" role="button" tabindex="0" aria-label="Draw top card from ${suit.name} discard"`;
+    interactiveAttrs = `data-action="draw-discard" data-suit="${suitId}" role="button" tabindex="0" aria-label="Draw top card from ${name} discard"`;
   } else if (canSafelyTapToPeek) {
-    interactiveAttrs = `data-action="toggle-peek" data-suit="${suitId}" role="button" tabindex="0" aria-label="View ${pile.length} discarded ${suit.shortName} cards"`;
+    interactiveAttrs = `data-action="toggle-peek" data-suit="${suitId}" role="button" tabindex="0" aria-label="View ${pile.length} discarded ${name} cards"`;
   }
 
   return `
@@ -502,8 +502,8 @@ function renderDiscardSlot({ suitId, suitIndex, pile, state, selectedCard, isHum
       ${isDrawable ? `<kbd class="slot-key" aria-hidden="true">${suitIndex}</kbd>` : ''}
       ${
         peekSuit === suitId && pile.length > 1
-          ? `<div class="discard-peek" role="dialog" aria-label="${suit.name} discard history">
-              <div class="discard-peek__title">${suit.shortName} (bottom → top)</div>
+          ? `<div class="discard-peek" role="dialog" aria-label="${name} discard history">
+              <div class="discard-peek__title">${name} (bottom → top)</div>
               <div class="discard-peek__chips">
                 ${pile
                   .map((c) => `<span class="discard-peek__chip">${c.type === 'wager' ? '×' : c.value}</span>`)
@@ -518,7 +518,7 @@ function renderDiscardSlot({ suitId, suitIndex, pile, state, selectedCard, isHum
           ? `<div class="discard-card ${topCard.type === 'wager' ? 'discard-card--wager' : ''} ${isRecentDiscard ? 'discard-card--recent' : ''} ${topCard.id === flashCardId ? 'card--flash' : ''}" data-key="${topCard.id}" ${cardInspectAttrs(topCard)}>
               ${
                 pile.length > 1
-                  ? `<button class="discard-count" type="button" data-action="toggle-peek" data-suit="${suitId}" aria-label="View ${pile.length} discarded ${suit.shortName} cards">${pile.length}</button>`
+                  ? `<button class="discard-count" type="button" data-action="toggle-peek" data-suit="${suitId}" aria-label="View ${pile.length} discarded ${name} cards">${pile.length}</button>`
                   : ''
               }
               <span class="discard-card__val">${topCard.type === 'wager' ? '×' : topCard.value}</span>
@@ -656,12 +656,12 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
     prompt = activeAway ? `${activePlayer.name} is away…` : `Waiting for ${activePlayer.name}…`;
   } else if (state.phase === PHASES.PLAY) {
     if (selectedCard) {
-      const suit = SUITS[selectedCard.suit];
+      const name = suitName(selectedCard.suit);
       const rank = selectedCard.type === 'wager' ? '×' : selectedCard.value;
       const blockedReason = selectedCard.type === 'wager' ? 'wagers go first' : 'must ascend';
       prompt = canPlaySelected
-        ? `${suit.shortName} ${rank} · play to column or discard`
-        : `${suit.shortName} ${rank} · discard only (${blockedReason})`;
+        ? `${name} ${rank} · play to column or discard`
+        : `${name} ${rank} · discard only (${blockedReason})`;
     } else {
       prompt = state.lastAction?.text || 'Select a card to play or discard.';
     }
@@ -764,7 +764,7 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand
       <div class="hand-cards" id="player-hand">
         ${player.hand
           .map((card, index) => {
-            const suit = SUITS[card.suit];
+            const name = suitName(card.suit);
             const isSelected = selectedCard && selectedCard.id === card.id;
             const playableToExp = canPlayToExpedition(card, player.expeditions[card.suit]);
             const justDrawn = ui.justDrawnCardId === card.id;
@@ -792,12 +792,12 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand
                 ${cardInspectAttrs(card)}
                 ${canSelect ? '' : 'aria-disabled="true"'}
                 aria-pressed="${Boolean(isSelected)}"
-                aria-label="${suit.name} ${card.type === 'wager' ? 'wager' : card.value}"
+                aria-label="${name} ${card.type === 'wager' ? 'wager' : card.value}"
               >
                 ${canSelect ? `<span class="hand-card__key" aria-hidden="true">${index + 1}</span>` : ''}
                 <span class="hand-card__rank">${rankText}</span>
                 ${getSuitIconSvg(card.suit)}
-                <span class="hand-card__suit">${suit.shortName}</span>
+                <span class="hand-card__suit">${name}</span>
               </button>
             `;
           })
@@ -838,7 +838,7 @@ function renderLandingFan() {
   return `
     <div class="landing-fan" aria-label="Sample cards">
       ${LANDING_FAN_CARDS.map((card, i) => {
-        const suit = SUITS[card.suit];
+        const name = suitName(card.suit);
         const rankText = card.type === 'wager' ? '×' : String(card.value);
         const classes = [
           'fan-card',
@@ -856,11 +856,11 @@ function renderLandingFan() {
             data-suit="${card.suit}"
             data-card-id="${card.id}"
             ${cardInspectAttrs(card)}
-            aria-label="Preview ${suit.name} ${card.type === 'wager' ? 'wager' : card.value}"
+            aria-label="Preview ${name} ${card.type === 'wager' ? 'wager' : card.value}"
           >
             <span class="fan-card__rank">${rankText}</span>
             ${getSuitIconSvg(card.suit)}
-            <span class="fan-card__suit">${suit.shortName}</span>
+            <span class="fan-card__suit">${name}</span>
           </button>
         `;
       }).join('')}
@@ -1373,6 +1373,35 @@ function renderSettingsModal(ui) {
         </div>
 
         <div class="setup-section">
+          <span class="setup-label">Beaches</span>
+          <div class="area-list" role="group" aria-label="Beaches">
+            ${Object.entries(AREAS)
+              .map(
+                ([id, area]) => `
+                  <button
+                    class="area-row"
+                    type="button"
+                    data-action="set-area"
+                    data-value="${id}"
+                    data-area="${id}"
+                    id="opt-area-${id}"
+                    aria-pressed="${getArea() === id}"
+                  >
+                    <span class="area-row__text">
+                      <span class="area-row__label">${area.label}</span>
+                      <span class="area-row__names">${SUIT_IDS.map((suitId) => area.names[suitId]).join(', ')}</span>
+                    </span>
+                    <span class="area-row__icons" aria-hidden="true">
+                      ${SUIT_IDS.map((suitId) => `<i class="suit--${suitId}">${getSuitIconSvg(suitId, id)}</i>`).join('')}
+                    </span>
+                  </button>
+                `
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div class="setup-section">
           <span class="setup-label">Appearance</span>
           <div class="segmented segmented--3 segmented--recessed" role="group" aria-label="Appearance">
             ${themeOptions
@@ -1557,13 +1586,13 @@ function renderRoundSummaryModal(state, ui = null) {
             ${SUIT_IDS.map((suitId) => {
               const s0 = latest.breakdowns[0][suitId];
               const s1 = latest.breakdowns[1][suitId];
-              const suit = SUITS[suitId];
+              const name = suitName(suitId);
               return `
                 <tr class="suit--${suitId}">
                   <td>
                     <span class="suit-cell">
                       ${getSuitIconSvg(suitId)}
-                      ${suit.name}
+                      ${name}
                     </span>
                   </td>
                   <td class="num">${formatBreakdownCell(s0)}</td>
@@ -1617,7 +1646,7 @@ function renderRulesModal() {
         </div>
 
         <div class="rules-list">
-          <p><strong>Deck:</strong> 5 beaches (${SUIT_IDS.map((id) => SUITS[id].name).join(', ')}). Each has 3 wager cards (<strong>×</strong>) and numbers <strong>2–10</strong> (60 cards).</p>
+          <p><strong>Deck:</strong> 5 beaches (${SUIT_IDS.map(suitName).join(', ')}). Each has 3 wager cards (<strong>×</strong>) and numbers <strong>2–10</strong> (60 cards).</p>
           <p><strong>Turn:</strong></p>
           <ul>
             <li>Play one card to your matching column in <strong>strictly ascending order</strong> (wagers before numbers), or discard it to the center.</li>
@@ -1729,12 +1758,12 @@ function renderShortcutsModal() {
 
 /** One card, enlarged. */
 export function renderCardLightbox(card) {
-  const suit = card ? SUITS[card.suit] : null;
-  if (!suit) return '';
+  const name = card ? suitName(card.suit) : null;
+  if (!name) return '';
 
   const isWager = card.type === 'wager';
   const rankText = isWager ? '×' : String(card.value);
-  const title = `${suit.name} ${isWager ? 'Wager' : rankText}`;
+  const title = `${name} ${isWager ? 'Wager' : rankText}`;
 
   return `
     <div
@@ -1768,7 +1797,7 @@ export function renderCardLightbox(card) {
         <div class="card-lightbox__card suit--${card.suit} ${isWager ? 'card-lightbox__card--wager' : ''}">
           <span class="card-lightbox__rank">${rankText}</span>
           ${getSuitIconSvg(card.suit)}
-          <span class="card-lightbox__suit">${suit.name}</span>
+          <span class="card-lightbox__suit">${name}</span>
         </div>
         <div class="card-lightbox__caption">${escapeHtml(title)}</div>
       </div>

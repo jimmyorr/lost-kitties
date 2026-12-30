@@ -57,6 +57,7 @@ import {
 import { setupOffline, setWakeLockActive } from './app/offline.js';
 import { normalizeRoomCode } from './mp/protocol.js';
 import { buildInviteUrl, parseDevServerOverride, parseRoomLink } from './mp/url.js';
+import { getArea, isArea, setArea } from './game/areas.js';
 import {
   RoomConnection,
   checkOnlineRoom,
@@ -105,6 +106,13 @@ function applyTheme(theme) {
 }
 
 applyTheme(initialTheme);
+
+function applyArea(id) {
+  setArea(id);
+  document.documentElement.dataset.area = getArea();
+}
+
+applyArea(savedPrefs.area);
 
 let localGameState =
   saved ||
@@ -178,6 +186,7 @@ function persistPrefs() {
     theme: uiState.theme,
     sortBy: uiState.sortBy,
     soundEnabled: uiState.soundEnabled,
+    area: getArea(),
   });
 }
 
@@ -891,6 +900,17 @@ function handleAction(action, data = {}) {
         setSoundEnabled(uiState.soundEnabled);
         persistPrefs();
         if (uiState.soundEnabled) playSelectSound();
+        render();
+      }
+      break;
+    }
+
+    case 'set-area': {
+      if (isArea(value) && getArea() !== value) {
+        applyArea(value);
+        trackSetting('area', value);
+        persistPrefs();
+        playSelectSound();
         render();
       }
       break;
