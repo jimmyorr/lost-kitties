@@ -1,3 +1,5 @@
+import { isNative, setNativeKeepAwake } from './native.js';
+
 const START_WAIT_MS = 3000;
 const UPDATE_CHECK_MS = 60_000;
 
@@ -42,6 +44,11 @@ async function requestWakeLock() {
  * and re-acquiring automatically when returning from the background.
  */
 export function setWakeLockActive(active) {
+  if (isNative) {
+    if (wakeLockDesired !== Boolean(active)) setNativeKeepAwake(active);
+    wakeLockDesired = Boolean(active);
+    return;
+  }
   wakeLockDesired = Boolean(active);
   if (wakeLockDesired) {
     if (!wakeLockListening && typeof document !== 'undefined') {
@@ -91,27 +98,16 @@ function showUpdateToast() {
 }
 
 /**
- * Register the service worker, keep the active card theme's art available offline,
- * and notify the player with a non-intrusive toast when a newer version is cached.
- * `getArtUrls` returns the image URLs the current theme needs.
+ * Register the service worker, and notify the player with a non-intrusive toast when a newer version is cached.
  */
-export function setupOffline(getArtUrls) {
-  if (!import.meta.env?.PROD || !('serviceWorker' in navigator)) {
-    return { cacheArt() {} };
+export function setupOffline() {
+  // The iOS app ships with every file, so it needs no service worker.
+  if (isNative || !import.meta.env?.PROD || !('serviceWorker' in navigator)) {
+    return;
   }
 
   const hadControllerAtBoot = Boolean(navigator.serviceWorker.controller);
   let lastUpdateCheck = Date.now();
-
-  function cacheArt() {
-    const urls = getArtUrls();
-    if (urls.length === 0) return;
-    navigator.serviceWorker.ready
-      .then((reg) => reg.active?.postMessage({ type: 'cache-art', urls }))
-      .catch(() => {
-        /* offline art is best effort */
-      });
-  }
 
   async function register({ update = false } = {}) {
     try {
@@ -146,7 +142,6 @@ export function setupOffline(getArtUrls) {
     if (started) return;
     started = true;
     register();
-    cacheArt();
     // Registering again also recovers from a first install that failed.
     window.addEventListener('online', () => checkForUpdate({ force: true }));
     document.addEventListener('visibilitychange', () => {
@@ -154,16 +149,12 @@ export function setupOffline(getArtUrls) {
     });
   }
 
-  // Let the page finish first, but do not let stalled card art hold this up.
+  // Let the page finish first, but do not let a stalled file hold this up.
   window.addEventListener('load', start);
   setTimeout(start, START_WAIT_MS);
-  // An updated worker may understand messages that the previous one ignored.
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    cacheArt();
     if (hadControllerAtBoot) {
       showUpdateToast();
     }
   });
-
-  return { cacheArt };
 }

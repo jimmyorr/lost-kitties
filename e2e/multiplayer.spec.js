@@ -136,21 +136,6 @@ test.describe('online room', () => {
     await expect(pageA.locator('#deck-count')).toHaveText('43');
   });
 
-  test('the gallery stays open while the opponent moves', async () => {
-    await pageB.locator('#btn-settings').click();
-    await pageB.locator('.setup-inline-link').click();
-    await expect(pageB.locator('#gallery-screen')).toBeVisible();
-    await discard(pageA);
-    await pageA.locator('#btn-draw-deck').click();
-    await expect(pageB).toHaveTitle(/Lost Kitties/);
-    await pageB.waitForTimeout(300);
-    await expect(pageB.locator('#gallery-screen')).toBeVisible();
-
-    await pageB.locator('#gallery-back-link').click();
-    await expect(pageB.locator('#turn-prompt')).toBeVisible();
-    await expect(pageB.locator('#deck-count')).toHaveText('43');
-  });
-
   test('a player who drops off the score screen sees the scores when they return', async ({
     mpServer,
   }) => {

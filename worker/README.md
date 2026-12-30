@@ -1,6 +1,6 @@
-# Lost Kitties multiplayer worker
+# Sandbar multiplayer worker
 
-Authoritative Cloudflare Worker + SQLite-backed Durable Object (`LostKittiesRoom`) for online 2-player Lost Kitties matches.
+Authoritative Cloudflare Worker + SQLite-backed Durable Object (`LostKittiesRoom`) for online 2-player Sandbar matches.
 
 ## Architecture
 
@@ -19,7 +19,7 @@ npm install
 npm run dev
 ```
 
-Then open Lost Kitties locally with `?server=http://localhost:8787` (for example `http://localhost:5173/?server=http://localhost:8787`).
+Then open Sandbar locally with `?server=http://localhost:8787` (for example `http://localhost:5173/?server=http://localhost:8787`).
 
 ## Deploy to Cloudflare
 

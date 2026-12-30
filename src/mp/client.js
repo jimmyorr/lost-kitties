@@ -1,7 +1,7 @@
 /**
  * Resilient Multiplayer WebSocket Client (`src/mp/client.js`).
  *
- * Talks to the Lost Kitties Cloudflare Worker + Durable Object (`worker/src/index.js`):
+ * Talks to the Sandbar Cloudflare Worker + Durable Object (`worker/src/index.js`):
  * - Creates/checks rooms over HTTPS with strict timeouts.
  * - Maintains an auto-reconnecting WebSocket with jittered backoff, keep-alive pings,
  *   zombie-socket detection, and iOS/Android background-resume recovery.
@@ -438,7 +438,7 @@ export class RoomConnection {
         ) {
           this._warnedVersion = true;
           this.handlers.onError(
-            'This page and the game server are on different versions. Reload the page to update.'
+            'This version of Sandbar is out of date with the game server. Update or reload to keep playing.'
           );
         }
         if (msg.token) {

@@ -1,0 +1,70 @@
+name: iOS build
+
+# Builds the app for the simulator (no signing) when a pull request touches the
+# packaging, opens it, and keeps screenshots, so problems show before a release.
+
+on:
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/app/native.js'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    # Not the xcode-27 image that releases use: Apple silicon runners are often all
+    # taken, and GitHub cancels a job that waits 15 minutes.
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Open it and take screenshots
+        run: |
+          mkdir -p screenshots
+          id=$(xcrun simctl list devices available -j | node -e '
+            const { devices } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            const phones = Object.entries(devices).filter(([os]) => os.includes("iOS")).flatMap(([, d]) => d).filter((d) => d.name.startsWith("iPhone"));
+            console.log(phones.at(-1).udid);
+          ')
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" build/sim/Build/Products/Debug-iphonesimulator/App.app
+          for look in light dark; do
+            xcrun simctl ui "$id" appearance "$look"
+            xcrun simctl terminate "$id" com.cowneck.sandbar || true
+            xcrun simctl launch "$id" com.cowneck.sandbar
+            sleep 15
+            xcrun simctl io "$id" screenshot "screenshots/$look.png"
+          done
+          # Fails if the app closed again after opening
+          xcrun simctl spawn "$id" launchctl list | grep com.cowneck.sandbar
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-screenshots
+          path: screenshots/
+          retention-days: 7

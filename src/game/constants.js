@@ -1,7 +1,7 @@
 /**
  * Suit metadata and game constants.
- * Five color suits corresponding to the classic 5 Lost Cities columns.
- * Internal IDs remain stable for engine/test compatibility.
+ * Each suit is a Long Island beach, ordered from west to east.
+ * The internal IDs are older than the names, and stay so that saves and online rooms keep working.
  */
 
 export const SUIT_IDS = ['orange', 'void', 'tuxedo', 'calico', 'ragdoll'];
@@ -9,10 +9,8 @@ export const SUIT_IDS = ['orange', 'void', 'tuxedo', 'calico', 'ragdoll'];
 export const SUITS = {
   orange: {
     id: 'orange',
-    breed: 'orange',
-    breedName: 'Orange',
-    name: 'Amber',
-    shortName: 'Amber',
+    name: 'Lido',
+    shortName: 'Lido',
     color: '#d97706',
     colorDark: '#92400e',
     colorLight: '#fffbeb',
@@ -22,10 +20,8 @@ export const SUITS = {
   },
   void: {
     id: 'void',
-    breed: 'void',
-    breedName: 'Void',
-    name: 'Slate',
-    shortName: 'Slate',
+    name: 'Tobay',
+    shortName: 'Tobay',
     color: '#334155',
     colorDark: '#1e293b',
     colorLight: '#f1f5f9',
@@ -35,10 +31,8 @@ export const SUITS = {
   },
   tuxedo: {
     id: 'tuxedo',
-    breed: 'birman',
-    breedName: 'Birman',
-    name: 'Crimson',
-    shortName: 'Crimson',
+    name: 'Kismet',
+    shortName: 'Kismet',
     color: '#be123c',
     colorDark: '#881337',
     colorLight: '#fff1f2',
@@ -48,10 +42,8 @@ export const SUITS = {
   },
   calico: {
     id: 'calico',
-    breed: 'tabby',
-    breedName: 'Tabby',
-    name: 'Emerald',
-    shortName: 'Emerald',
+    name: 'Mastic',
+    shortName: 'Mastic',
     color: '#047857',
     colorDark: '#065f46',
     colorLight: '#ecfdf5',
@@ -61,10 +53,8 @@ export const SUITS = {
   },
   ragdoll: {
     id: 'ragdoll',
-    breed: 'blue',
-    breedName: 'Blue',
-    name: 'Cobalt',
-    shortName: 'Cobalt',
+    name: 'Orient',
+    shortName: 'Orient',
     color: '#1d4ed8',
     colorDark: '#1e3a8a',
     colorLight: '#eff6ff',
@@ -73,10 +63,6 @@ export const SUITS = {
     accent: '#3b82f6',
   },
 };
-
-export function getSuitBreed(suitId) {
-  return SUITS[suitId]?.breed || suitId;
-}
 
 export const HAND_SIZE = 8;
 export const WAGER_COUNT_PER_SUIT = 3;

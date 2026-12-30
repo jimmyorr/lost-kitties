@@ -15,7 +15,7 @@ import {
 } from './constants.js';
 
 /**
- * Create an ordered 60-card Lost Kitties deck (5 suits × 12 cards).
+ * Create an ordered 60-card Sandbar deck (5 suits × 12 cards).
  */
 export function createDeck() {
   const deck = [];
@@ -81,7 +81,7 @@ export function sortHand(hand, sortBy = 'suit') {
 }
 
 /**
- * Calculate official Lost Cities score breakdown for a single expedition column.
+ * Calculate the score breakdown for a single expedition column.
  */
 export function scoreExpedition(cards) {
   if (!cards || cards.length === 0) {
@@ -142,7 +142,7 @@ export function scorePlayerExpeditions(expeditions) {
 }
 
 /**
- * Check if playing `card` onto `expeditionCards` is legal under Lost Cities ascending rules.
+ * Check if playing `card` onto `expeditionCards` is legal under the ascending rules.
  */
 export function canPlayToExpedition(card, expeditionCards) {
   if (!expeditionCards || expeditionCards.length === 0) {
@@ -658,15 +658,15 @@ export function startNextRound(state, rng = Math.random, sortBy = 'suit') {
 }
 
 /**
- * Format human-readable short card label like "Amber ×" or "Cobalt 7".
+ * Format human-readable short card label like "Lido ×" or "Orient 7".
  */
 export function formatCardLabel(card) {
   const names = {
-    orange: 'Amber',
-    void: 'Slate',
-    tuxedo: 'Crimson',
-    calico: 'Emerald',
-    ragdoll: 'Cobalt',
+    orange: 'Lido',
+    void: 'Tobay',
+    tuxedo: 'Kismet',
+    calico: 'Mastic',
+    ragdoll: 'Orient',
   };
   const suitName = names[card.suit] || card.suit;
   return card.type === 'wager' ? `${suitName} ×` : `${suitName} ${card.value}`;

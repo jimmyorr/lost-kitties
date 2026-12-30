@@ -115,7 +115,7 @@ test.describe('first visit', () => {
     test(`offers a retry when the ${name} fails`, async ({ page, server }) => {
       server.setFault((path) => (matches(path) ? 'drop' : null));
       await open(page, server);
-      await expect(page.getByText("Lost Kitties couldn't load")).toBeVisible();
+      await expect(page.getByText("Sandbar couldn't load")).toBeVisible();
       server.setFault(null);
       await page.getByRole('button', { name: 'Retry' }).click();
       await expectPlayable(page);
@@ -124,7 +124,7 @@ test.describe('first visit', () => {
     test(`shows a loading message, then a retry, when the ${name} stalls`, async ({ page, server }) => {
       server.setFault((path) => (matches(path) ? 'stall' : null));
       await open(page, server);
-      await expect(page.getByText('Loading Lost Kitties')).toBeVisible();
+      await expect(page.getByText('Loading Sandbar')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible({ timeout: 15_000 });
     });
   }
@@ -141,20 +141,6 @@ test.describe('first visit', () => {
       await expectPlayable(page);
     });
   }
-
-  test('is saved for offline play while card art stalls', async ({ page, server }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem('lost-kitties-prefs-v1', '{"cardTheme":"watercolor"}');
-    });
-    server.setFault((path) => (path.startsWith('/themes/') ? 'stall' : null));
-    await open(page, server);
-    await expect
-      .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 15_000 })
-      .toBe(true);
-    server.setFault('drop');
-    await open(page, server);
-    await expectPlayable(page);
-  });
 
   test('does not count as saved until its scripts are', async ({ page, server }) => {
     // Let the page have its files, but not the service worker's own download of them.
