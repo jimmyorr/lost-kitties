@@ -2,7 +2,7 @@
 
 A minimal two-player card game about Long Island beaches, for the web and iOS. The rules are based on Reiner Knizia's **Lost Cities**.
 
-It was called Lost Kitties before, so the repo, the saves on players' devices and the multiplayer worker still use that name.
+It was called Lost Kitties before, so the saves on players' devices and the multiplayer worker still use that name.
 
 ## Store metadata
 
