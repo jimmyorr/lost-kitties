@@ -4,6 +4,55 @@ A minimal two-player card game about Long Island beaches, for the web and iOS. T
 
 It was called Lost Kitties before, so the repo, the saves on players' devices and the multiplayer worker still use that name.
 
+## Store metadata
+
+<!-- Copy-ready text for the App Store listing. Screenshots: `npm run build && node scripts/store-screenshots.js`. -->
+
+### App title
+
+<!-- Max 30 characters -->
+
+Sandbar
+
+### Subtitle
+
+<!-- Max 30 characters -->
+
+A two-player beach card game
+
+### Promotional text
+
+<!-- Max 170 characters. Can change without a new version. -->
+
+Five Long Island beaches, sixty cards and one deck that runs out too soon. Play solo, pass and play, or online with a friend.
+
+### Description
+
+<!-- Max 4,000 characters -->
+
+Sandbar is a quick card game for two. Pick your beaches, play your cards in rising order, and make each one pay before the deck runs out.
+
+Every beach you start costs 20 points, so choose carefully. Place a bet before your first number to multiply the result, for better or worse. Discard a card you don't need, and your opponent might be waiting for it.
+
+Easy to learn, with a real decision every turn. A round takes a few minutes.
+
+- Solo: Play against the computer at three levels. It never looks at your hidden cards.
+- Pass and play: Share one iPhone or iPad with a friend.
+- Online: Send a friend a link or a four-letter code. No account needed.
+- Match length: Play a single round or best total over three.
+- Take-backs: Undo a move until you draw.
+- Clear scoring: See what every beach is worth as you play.
+- Light and dark: Follows your device, or choose one.
+- Offline: Solo and pass and play need no connection.
+
+The five beaches are Lido, Gilgo, Kismet, Mastic and Orient, from west to east along Long Island, New York.
+
+### Keywords
+
+<!-- Max 100 characters, no spaces after commas -->
+
+cards,two player,strategy,duel,solo,offline,online,friends,long island,surf,summer,tabletop,quick
+
 ## Suits
 
 Five beaches, west to east. Names and colors are in `src/game/constants.js`, symbols in `src/art/suitIcons.js`.

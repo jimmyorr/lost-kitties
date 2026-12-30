@@ -22,9 +22,9 @@ concurrency:
 
 jobs:
   simulator:
-    # Not the xcode-27 image that releases use: it often has no runner free, and
-    # GitHub cancels a job that waits 15 minutes.
-    runs-on: macos-26
+    # Not the xcode-27 image that releases use: Apple silicon runners are often all
+    # taken, and GitHub cancels a job that waits 15 minutes.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
