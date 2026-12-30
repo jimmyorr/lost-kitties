@@ -2894,9 +2894,16 @@ input:focus-visible {
   }
 }
 
+/* Leaves room for two-word names, also in wider system fonts */
 @media (max-width: 374px) {
+  .landing-fan {
+    gap: 3px;
+    padding-inline: 0;
+  }
+
   .fan-card__suit {
     font-size: 0.5rem;
+    letter-spacing: -0.03em;
   }
 }
 

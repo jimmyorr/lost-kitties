@@ -42,6 +42,8 @@ test('two-word names fit the start screen cards on a small phone', async ({ page
   await page.addInitScript(() => localStorage.setItem('lost-kitties-prefs-v1', '{"area":"north"}'));
   await page.goto('/');
   await expect(page.locator('.fan-card__suit').first()).toHaveText('Sands Point');
+  // A wide font, where the machine has it: phones and browsers use their own system font.
+  await page.addStyleTag({ content: '* { font-family: "DejaVu Sans", sans-serif !important; }' });
   const overflow = await page
     .locator('.fan-card')
     .evaluateAll((cards) => cards.filter((c) => c.scrollWidth > c.clientWidth).length);
