@@ -4,6 +4,7 @@
  */
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { Keyboard } from '@capacitor/keyboard';
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { Preferences } from '@capacitor/preferences';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -69,6 +70,55 @@ export function setNativeStatusBar(isDark) {
 export function setNativeKeepAwake(active) {
   if (!isNative) return;
   (active ? KeepAwake.keepAwake() : KeepAwake.allowSleep()).catch(() => {});
+}
+
+/** iOS adds a bar with arrows and Done above the keyboard, which only web pages have. */
+export function hideKeyboardBar() {
+  if (!isNative) return;
+  Keyboard.setAccessoryBarVisible({ isVisible: false }).catch(() => {});
+}
+
+const MOVE_ACTIONS = new Set([
+  'play-expedition',
+  'discard-selected',
+  'draw-deck',
+  'draw-discard',
+  'undo-play',
+  'start-match',
+  'mp-start',
+]);
+const CHOICE_ACTIONS = new Set([
+  'select-card',
+  'toggle-sort',
+  'set-sound',
+  'set-theme',
+  'set-card-theme',
+  'setup-mode',
+  'setup-difficulty',
+  'setup-rounds',
+  'mp-rounds',
+  'gallery-set-theme',
+  'gallery-set-suit',
+]);
+
+/** Which feedback the player's own action gets: a tap for a move, a tick for a choice. */
+export function hapticForAction(action) {
+  if (MOVE_ACTIONS.has(action)) return 'move';
+  if (CHOICE_ACTIONS.has(action)) return 'choice';
+  return null;
+}
+
+export function playActionHaptic(action) {
+  if (!isNative) return;
+  const kind = hapticForAction(action);
+  if (kind === 'move') {
+    Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+  } else if (kind === 'choice') {
+    Haptics.selectionStart()
+      .then(() => Haptics.selectionChanged())
+      .then(() => Haptics.selectionEnd())
+      .catch(() => {});
+  }
 }
 
 /** A light tap, for the long press that opens a card. */

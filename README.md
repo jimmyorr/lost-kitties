@@ -45,7 +45,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 
 ## iOS app
 
-The iOS app is the web build wrapped with [Capacitor](https://capacitorjs.com) (`ios/`, `capacitor.config.json`, bundle ID `com.cowneck.lostkitties`). `src/app/native.js` holds what it does differently from the web app: status bar, haptics, keeping the screen on, a backup of saves, and invite links that open the web app.
+The iOS app is the web build wrapped with [Capacitor](https://capacitorjs.com) (`ios/`, `capacitor.config.json`, bundle ID `com.cowneck.lostkitties`). `src/app/native.js` holds what it does differently from the web app: status bar, haptics, keeping the screen on, keyboard, a backup of saves, and invite links that open the web app. On phones, dialogs are bottom sheets that pull down to close (`src/ui/sheet.js`), and a swipe from the left edge leaves the gallery. The iPhone app is portrait only; iPad rotates.
 
 ```bash
 npm run ios   # build, sync and open Xcode (needs a Mac)

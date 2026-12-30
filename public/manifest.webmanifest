@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Lost Kitties",
   "short_name": "Lost Kitties",
-  "description": "Minimal 2-player Lost Cities card game. Play solo against AI, pass-and-play locally, or online with friends.",
+  "description": "A two-player card game with cats. Play solo against AI, pass-and-play locally, or online with friends.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

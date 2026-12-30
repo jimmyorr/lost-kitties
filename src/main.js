@@ -39,13 +39,16 @@ import {
 } from './themes/index.js';
 import { buildGalleryModel, DEFAULT_GALLERY_THEME_ID } from './gallery/data.js';
 import { morphHtml } from './ui/morph.js';
+import { animateSheetExit, attachSheetDrag, findOpenSheet } from './ui/sheet.js';
 import { createFocusKeeper, trackInputMode } from './ui/focus.js';
 import { loadPrefs, savePrefs, loadSavedState, saveState } from './app/storage.js';
 import { attachKeyboard } from './app/keyboard.js';
-import { attachGestures } from './app/gestures.js';
+import { attachEdgeBack, attachGestures } from './app/gestures.js';
 import {
   WEB_APP_URL,
+  hideKeyboardBar,
   isNative,
+  playActionHaptic,
   playTapHaptic,
   setNativeStatusBar,
   setupNativeStorage,
@@ -242,9 +245,14 @@ function syncRoomUrl(code) {
 
 const BASE_DOCUMENT_TITLE = 'Lost Kitties';
 
+// How far down the player had pulled a sheet when letting go closed it
+let sheetPullOffset = 0;
+
 function render() {
   const state = getActiveGameState();
+  const openSheet = findOpenSheet(appEl);
   keepFocus(() => morphHtml(appEl, renderApp(state, uiState)));
+  animateSheetExit(openSheet, sheetPullOffset);
   // Only persist local solo / pass-and-play matches.
   if (uiState.hasStartedGame && !uiState.online) saveState(localGameState);
   const keepAwake =
@@ -1460,6 +1468,9 @@ appEl.addEventListener('keydown', (event) => {
     lobbyRenameTimerId = null;
     commitLobbyRename();
     event.target.blur();
+  } else if (event.target.matches('.text-input')) {
+    event.preventDefault();
+    event.target.blur();
   }
 });
 
@@ -1497,6 +1508,7 @@ function handleTap(targetEl) {
     }
     return;
   }
+  playActionHaptic(actionTarget.dataset.action);
   handleAction(actionTarget.dataset.action, actionTarget.dataset);
 }
 
@@ -1543,6 +1555,20 @@ attachGestures({
   isInspecting: () => Boolean(uiState.inspectedCard),
   onSwipe: (delta) => stepGalleryLightbox(delta),
 });
+attachSheetDrag({
+  root: appEl,
+  onDismiss: (offset) => {
+    sheetPullOffset = offset;
+    closeDismissibleModal();
+    sheetPullOffset = 0;
+  },
+});
+attachEdgeBack({
+  root: appEl,
+  canGoBack: () => uiState.screen === 'gallery' && !uiState.modal && !uiState.inspectedCard,
+  onBack: () => handleAction('close-gallery'),
+});
+hideKeyboardBar();
 attachKeyboard({ getContext: getKeyboardContext, onAction: handleAction });
 
 const roomLink = parseRoomLink(

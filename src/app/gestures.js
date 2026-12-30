@@ -1,6 +1,8 @@
 const LONG_PRESS_MS = 400;
 const LONG_PRESS_MOVE_PX = 10;
 const LONG_PRESS_CLICK_SUPPRESS_MS = 400;
+const EDGE_START_PX = 24;
+const EDGE_SWIPE_PX = 60;
 
 function getTargetElement(target) {
   if (target instanceof Element) return target;
@@ -39,6 +41,39 @@ function findTouchById(touchList, id) {
 /** Cards that only open the viewer sit on screens that scroll, so they keep native scrolling and clicks. */
 function isScrollableCard(target) {
   return Boolean(getTargetElement(target)?.closest('[data-action="inspect-card"]'));
+}
+
+/**
+ * Swipe in from the left edge to go back, as in other iOS apps.
+ * `canGoBack()` says whether the current screen has somewhere to go back to.
+ */
+export function attachEdgeBack({ root, canGoBack, onBack }) {
+  let start = null;
+  root.addEventListener(
+    'touchstart',
+    (event) => {
+      const touch = event.touches[0];
+      start =
+        event.touches.length === 1 && touch.clientX <= EDGE_START_PX && canGoBack()
+          ? { x: touch.clientX, y: touch.clientY }
+          : null;
+    },
+    { passive: true }
+  );
+  root.addEventListener('touchend', (event) => {
+    if (!start) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = Math.abs(touch.clientY - start.y);
+    start = null;
+    if (dx > EDGE_SWIPE_PX && dx > dy * 1.4 && canGoBack()) {
+      if (event.cancelable) event.preventDefault();
+      onBack();
+    }
+  });
+  root.addEventListener('touchcancel', () => {
+    start = null;
+  });
 }
 
 /**

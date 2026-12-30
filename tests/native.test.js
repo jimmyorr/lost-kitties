@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WEB_APP_URL, isNative, restoreSnapshot, snapshotStorage } from '../src/app/native.js';
+import { WEB_APP_URL, hapticForAction, isNative, restoreSnapshot, snapshotStorage } from '../src/app/native.js';
 import { buildInviteUrl } from '../src/mp/url.js';
+import { shouldDismissSheet } from '../src/ui/sheet.js';
 
 function fakeStorage(entries = {}) {
   const map = new Map(Object.entries(entries));
@@ -41,4 +42,17 @@ test('invites from the app link to the web app', () => {
     buildInviteUrl('ABCD', new URL(WEB_APP_URL)),
     'https://lost.cowneck.com/?room=ABCD'
   );
+});
+
+test('moves and choices get different haptics, and other actions none', () => {
+  assert.equal(hapticForAction('play-expedition'), 'move');
+  assert.equal(hapticForAction('select-card'), 'choice');
+  assert.equal(hapticForAction('open-rules'), null);
+});
+
+test('a long pull or a quick flick closes a sheet, a short slow pull does not', () => {
+  assert.equal(shouldDismissSheet(120, 0), true);
+  assert.equal(shouldDismissSheet(50, 1), true);
+  assert.equal(shouldDismissSheet(50, 0.1), false);
+  assert.equal(shouldDismissSheet(10, 3), false);
 });
