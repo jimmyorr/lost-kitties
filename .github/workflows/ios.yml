@@ -1,7 +1,7 @@
 name: iOS build
 
 # Builds the app for the simulator (no signing) when a pull request touches the
-# packaging, opens it, and keeps screenshots, so problems show before a release.
+# packaging or when run by hand, opens it, and keeps screenshots, so problems show before a release.
 
 on:
   pull_request:
@@ -12,6 +12,7 @@ on:
       - 'package-lock.json'
       - 'src/app/native.js'
       - '.github/workflows/ios.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
