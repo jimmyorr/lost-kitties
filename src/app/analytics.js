@@ -7,7 +7,7 @@ import { GAME_MODES, PHASES } from '../game/constants.js';
 import { isNative, logNativeEvent } from './native.js';
 
 /** The website's Google Analytics ID (G-…). While it is empty, the website sends nothing. */
-export const GA_MEASUREMENT_ID = '';
+export const GA_MEASUREMENT_ID = 'G-VSN5F6HS4K';
 
 let matchStartedAt = null;
 
