@@ -110,6 +110,7 @@ function resolveActiveScreen(ui) {
 function renderDialogs(state, ui, { showPassCurtain = false, showSummary = false } = {}) {
   return `
     <div class="dialog-layer">
+      ${ui.modal === 'menu' ? renderMenuModal(state, ui) : ''}
       ${ui.modal === 'settings' ? renderSettingsModal(ui) : ''}
       ${ui.modal === 'rules' ? renderRulesModal() : ''}
       ${ui.modal === 'shortcuts' ? renderShortcutsModal() : ''}
@@ -294,15 +295,7 @@ function renderTopHud(state, ui) {
       </div>
 
       <div class="hud-actions">
-        <button class="btn btn--sm btn--ghost" id="btn-rules" data-action="open-rules" type="button">Rules</button>
-        <button class="btn btn--sm btn--ghost btn--icon" id="btn-settings" data-action="open-settings" type="button" aria-label="Settings" title="Settings">
-          ${settingsIconSvg()}
-        </button>
-        ${
-          online
-            ? `<button class="btn btn--sm" id="btn-leave-online" data-action="mp-leave-prompt" type="button">Leave</button>`
-            : `<button class="btn btn--sm" id="btn-new-game" data-action="open-landing" type="button">Menu</button>`
-        }
+        <button class="btn btn--sm" id="btn-menu" data-action="open-menu" type="button" aria-haspopup="dialog">Menu</button>
       </div>
     </header>
   `;
@@ -602,9 +595,7 @@ function renderSidePanel(player, roundTotal, isOpponent, ui, playerIdx = 0, isSp
                   ? 'Away'
                   : `${player.hand.length} cards`
             }</span>`
-          : `<button class="btn btn--sm btn--ghost" id="btn-sort-hand" data-action="toggle-sort" type="button">
-              Sort: ${ui.sortBy === 'suit' ? 'Suit' : 'Rank'} <kbd class="keycap" aria-hidden="true">S</kbd>
-            </button>`
+          : ''
       }
     </aside>
   `;
@@ -721,10 +712,6 @@ function renderTurnBar(state, selectedCard, bottomPlayer, bottomRoundTotal, isHu
           <span class="round-chip__val ${bottomRoundTotal > 0 ? 'val--pos' : bottomRoundTotal < 0 ? 'val--neg' : ''}">${formatSigned(bottomRoundTotal)}</span>
         </span>
         ${isFinished ? '' : renderDeckPile(state, canDraw)}
-        <button class="btn btn--xs sort-mobile" type="button" data-action="toggle-sort" aria-label="Sort hand by ${ui.sortBy === 'suit' ? 'rank' : 'suit'}">
-          <span class="sort-mobile__icon" aria-hidden="true">⇅</span>
-          <span class="sort-mobile__label">${ui.sortBy === 'suit' ? 'Suit' : 'Rank'}</span>
-        </button>
       </div>
     </div>
   `;
@@ -1315,6 +1302,28 @@ function renderLobbyScreen(ui) {
   `;
 }
 
+function renderMenuModal(state, ui) {
+  const online = Boolean(ui.online);
+  const canResume = !online && state.phase !== PHASES.MATCH_OVER;
+  return `
+    <div class="modal-backdrop" id="modal-menu" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="menu-title" data-backdrop-dismiss="true">
+      <div class="modal-card modal-card--menu">
+        <div class="modal-header">
+          <h2 class="modal-title" id="menu-title">Menu</h2>
+        </div>
+        <div class="menu-list">
+          <button class="menu-row" id="btn-rules" type="button" data-action="open-rules">Rules</button>
+          <button class="menu-row" id="btn-settings" type="button" data-action="open-settings">Settings</button>
+          <button class="menu-row" id="btn-leave" type="button" data-action="${online ? 'mp-leave-prompt' : 'open-landing'}">
+            ${online ? 'Leave room' : 'Leave game'}
+            ${canResume ? '<span class="menu-row__note">You can resume it later</span>' : ''}
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderConfirmLeaveModal(ui) {
   const code = ui.online?.code || '';
   return `
@@ -1709,10 +1718,6 @@ function renderShortcutsModal() {
           <div class="shortcut-group">
             <span class="setup-label">General</span>
             <dl class="shortcut-list">
-              <div class="shortcut-row">
-                <dt>Toggle hand sort</dt>
-                <dd><kbd class="kbd">S</kbd></dd>
-              </div>
               <div class="shortcut-row">
                 <dt>Keyboard shortcuts</dt>
                 <dd><kbd class="kbd">?</kbd></dd>

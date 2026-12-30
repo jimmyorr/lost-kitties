@@ -49,10 +49,6 @@ export function resolveShortcut(event, context) {
   if (!player) return null;
 
   const letter = key.toLowerCase();
-  if (letter === 's' && (phase === PHASES.PLAY || phase === PHASES.DRAW)) {
-    return { action: 'toggle-sort' };
-  }
-
   if (phase === PHASES.DRAW) {
     if ((letter === 'u' || letter === 'z') && canUndo) {
       return { action: 'undo-play' };

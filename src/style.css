@@ -1023,8 +1023,7 @@ input:focus-visible {
 }
 
 .round-chip,
-.deck-pile,
-.sort-mobile {
+.deck-pile {
   display: none;
 }
 
@@ -1800,22 +1799,6 @@ input:focus-visible {
     color: var(--deck-low-on-active);
   }
 
-  .sort-mobile {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    padding: 3px 7px;
-    font-size: 0.7rem;
-    border-color: var(--border);
-    background: var(--surface-well);
-    color: var(--ink-secondary);
-  }
-
-  .sort-mobile__icon {
-    font-size: 0.68rem;
-    opacity: 0.8;
-  }
-
   /* Play/Discard and Undo need the width that the player's name takes */
   .turn-bar:has(#btn-quick-play) .round-chip__label,
   .turn-bar:has(#btn-undo) .round-chip__label {
@@ -1884,10 +1867,6 @@ input:focus-visible {
 
 /* Narrow phones */
 @media (max-width: 374px) {
-  .sort-mobile__label {
-    display: none;
-  }
-
   .turn-bar:has(#btn-quick-play) .round-chip,
   .turn-bar:has(#btn-undo) .round-chip {
     padding: 2px 5px;
@@ -1999,6 +1978,37 @@ input:focus-visible {
 
 .modal-card--settings {
   max-width: 440px;
+}
+
+.modal-card--menu {
+  max-width: 320px;
+}
+
+.menu-list {
+  display: grid;
+  gap: 8px;
+}
+
+.menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 0.92rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.menu-row__note {
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: var(--ink-muted);
 }
 
 .area-list {

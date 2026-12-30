@@ -124,6 +124,14 @@ test.describe('online room', () => {
     await expect(page.locator('#btn-draw-deck')).toBeEnabled();
   }
 
+  test('leaving from the menu asks first, then returns home', async () => {
+    await pageA.locator('#btn-menu').click();
+    await pageA.locator('#btn-leave').click();
+    await expect(pageA.locator('#modal-confirm-leave')).toBeVisible();
+    await pageA.locator('#btn-confirm-leave').click();
+    await expect(pageA.locator('#landing-screen')).toBeVisible();
+  });
+
   test('a double click on the deck draws once without an error', async () => {
     await discard(pageA);
     await pageA.locator('#btn-draw-deck').evaluate((deck) => {

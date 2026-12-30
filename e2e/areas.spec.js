@@ -22,6 +22,7 @@ test('choosing an area changes the beaches at once, and is remembered', async ({
 test('switching area mid-game keeps the game, and each row keeps its own colors', async ({ page }) => {
   await startSolo(page);
   const before = await readSave(page);
+  await page.locator('#btn-menu').click();
   await page.locator('#btn-settings').click();
   const whale = page.locator('#opt-area-north .suit--tuxedo');
   const kismet = page.locator('#opt-area-south .suit--tuxedo');

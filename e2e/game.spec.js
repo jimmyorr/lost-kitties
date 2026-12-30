@@ -31,11 +31,13 @@ test('start screen choices are kept as soon as they are tapped', async ({ page }
 
   // With a match in progress whose own setup differs
   await page.locator('#btn-start-match').click();
-  await page.locator('#btn-new-game').click();
+  await page.locator('#btn-menu').click();
+  await page.locator('#btn-leave').click();
   await page.locator('#opt-difficulty-easy').click();
   await page.locator('#opt-mode-online').click();
   await page.reload();
-  await page.locator('#btn-new-game').click();
+  await page.locator('#btn-menu').click();
+  await page.locator('#btn-leave').click();
   await active(page.locator('#opt-mode-online'));
   await active(oneRound);
   await page.locator('#opt-mode-ai').click();
@@ -43,7 +45,8 @@ test('start screen choices are kept as soon as they are tapped', async ({ page }
 
   // Resuming and coming back doesn't reset them either
   await page.locator('#btn-resume-game').click();
-  await page.locator('#btn-new-game').click();
+  await page.locator('#btn-menu').click();
+  await page.locator('#btn-leave').click();
   await active(page.locator('#opt-difficulty-easy'));
 });
 
@@ -54,7 +57,8 @@ test('a started match survives a reload and can be resumed from the landing scre
   await expect(page.locator('#landing-screen')).toHaveCount(0);
   expect(await readSave(page)).toEqual(before);
 
-  await page.locator('#btn-new-game').click();
+  await page.locator('#btn-menu').click();
+  await page.locator('#btn-leave').click();
   await expect(page.locator('#landing-screen')).toBeVisible();
   await expect(page.locator('#btn-resume-game')).toBeVisible();
   await page.locator('#btn-resume-game').click();
@@ -262,4 +266,30 @@ test.describe('touch', () => {
     await page.keyboard.press('Tab');
     await expect(page.locator('button.hand-card').nth(1)).toHaveCSS('outline-style', 'solid');
   });
+});
+
+test('a match saved with a rank-sorted hand reopens sorted by suit', async ({ page }) => {
+  await startPassAndPlay(page);
+  const save = await readSave(page);
+  const bySuit = save.players[0].hand.map((card) => card.id);
+  save.players[0].hand.reverse();
+  await page.evaluate(() =>
+    localStorage.setItem('lost-kitties-prefs-v1', JSON.stringify({ sortBy: 'value' }))
+  );
+  await writeSave(page, save);
+
+  const shown = await page
+    .locator('button.hand-card')
+    .evaluateAll((cards) => cards.map((card) => card.dataset.cardId));
+  expect(shown).toEqual(bySuit);
+});
+
+test('the menu opens Rules, and closing Rules returns to the game', async ({ page }) => {
+  await startSolo(page);
+  await page.locator('#btn-menu').click();
+  await page.locator('#btn-rules').click();
+  await expect(page.locator('#modal-menu')).toHaveCount(0);
+  await page.locator('#modal-rules [data-action="close-modal"]').click();
+  await expect(page.locator('.dialog-layer [role="dialog"]')).toHaveCount(0);
+  await expect(page.locator('button.hand-card')).toHaveCount(8);
 });

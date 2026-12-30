@@ -4,7 +4,7 @@ import {
   PHASES,
   normalizeDifficulty,
 } from '../game/constants.js';
-import { createDeck } from '../game/engine.js';
+import { createDeck, sortHand } from '../game/engine.js';
 
 export const SAVE_KEY = 'lost-kitties-save-v2';
 export const PREFS_KEY = 'lost-kitties-prefs-v1';
@@ -116,6 +116,8 @@ export function loadSavedState() {
   return {
     ...state,
     difficulty: normalizeDifficulty(state.difficulty),
+    // Older versions could save a hand sorted by rank
+    players: state.players.map((p) => ({ ...p, hand: sortHand(p.hand) })),
     roundEvents: Array.isArray(state.roundEvents) ? state.roundEvents : [],
   };
 }

@@ -23,7 +23,7 @@ describe('Areas', () => {
     const state = createMatch({ mode: GAME_MODES.AI });
     const ragdoll = { id: 'ragdoll-7', suit: 'ragdoll', type: 'number', value: 7 };
     state.players[0].hand = [ragdoll];
-    const ui = { screen: 'game', hasStartedGame: true, sortBy: 'suit' };
+    const ui = { screen: 'game', hasStartedGame: true };
     assert.match(renderApp(state, ui), /aria-label="Orient 7"/);
     setArea('north');
     const html = renderApp(state, ui);

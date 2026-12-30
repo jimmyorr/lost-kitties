@@ -79,16 +79,17 @@ describe('Sandbar deck & initial deal', () => {
     assert.equal(legacyHard.players[1].name, 'AI (Hard)');
   });
 
-  it('respects sortBy preference on initial deal and next round', () => {
+  it('sorts hands by suit, then by value, on the first deal and the next round', () => {
     const rng = seededRng(11);
-    const match = createMatch({ mode: GAME_MODES.AI, sortBy: 'value' }, rng);
-    const values0 = match.players[0].hand.map((c) => c.value);
-    assert.deepEqual(values0, [...values0].sort((a, b) => a - b));
+    const inOrder = (hand) => {
+      const keys = hand.map((c) => SUIT_IDS.indexOf(c.suit) * 100 + c.value);
+      assert.deepEqual(keys, [...keys].sort((a, b) => a - b));
+    };
+    const match = createMatch({ mode: GAME_MODES.AI }, rng);
+    match.players.forEach((p) => inOrder(p.hand));
 
-    const ended = finalizeRound({ ...match, deck: [] });
-    const next = startNextRound(ended, rng, 'value');
-    const nextValues = next.players[0].hand.map((c) => c.value);
-    assert.deepEqual(nextValues, [...nextValues].sort((a, b) => a - b));
+    const next = startNextRound(finalizeRound({ ...match, deck: [] }), rng);
+    next.players.forEach((p) => inOrder(p.hand));
   });
 });
 

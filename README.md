@@ -90,7 +90,7 @@ North Shore:
 - Mobile-first single-screen game layout (`100dvh`, no scrolling) paired with a card-showcase landing screen and online room lobby.
 - Works offline.
 - Starts on poor connections: returning players get the saved version if the network fails or takes over 3 seconds, and a new version replaces it only once fully downloaded.
-- Keyboard shortcuts: `1–8` select card, `P` play to column, `D` discard, `U` / `Z` undo before drawing, `1–5` take discard, `6` / `Space` draw from deck, `S` sort hand, `?` shortcuts help.
+- Keyboard shortcuts: `1–8` select card, `P` play to column, `D` discard, `U` / `Z` undo before drawing, `1–5` take discard, `6` / `Space` draw from deck, `?` shortcuts help.
 
 ## Development
 

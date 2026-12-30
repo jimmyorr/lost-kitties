@@ -23,10 +23,10 @@ test('Space activates a focused button instead of drawing', async ({ page }) => 
   await startPassAndPlay(page);
   await page.keyboard.press('1');
   await page.keyboard.press('d');
-  await page.locator('#btn-settings').focus();
+  await page.locator('#btn-menu').focus();
   await page.keyboard.press('Space');
 
-  await expect(page.locator('#modal-settings')).toBeVisible();
+  await expect(page.locator('#modal-menu')).toBeVisible();
   expect(await eventTypes(page)).toEqual(['discard']);
 });
 
@@ -51,7 +51,7 @@ test('a full turn works with shortcuts alone', async ({ page }) => {
   await expect.poll(async () => (await readSave(page)).turnNumber).toBe(3);
 });
 
-test('arrows select cards, S sorts hand, and badges switch by phase', async ({ page }) => {
+test('arrows select cards and badges switch by phase', async ({ page }) => {
   await startPassAndPlay(page);
   await expect(page.locator('.hand-card__key')).toHaveCount(8);
 
@@ -62,9 +62,6 @@ test('arrows select cards, S sorts hand, and badges switch by phase', async ({ p
 
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('button.hand-card').nth(1)).toHaveAttribute('aria-pressed', 'true');
-
-  await page.keyboard.press('s');
-  await expect(page.locator('#btn-sort-hand')).toContainText('Rank');
 
   await page.keyboard.press('d');
   // Draw phase hides hand 1-8 badges and shows 6 on the deck panel
@@ -124,6 +121,9 @@ test('focus stays on a card when it is selected', async ({ page }) => {
 
 test('focus moves into a dialog, stays there, and returns on close', async ({ page }) => {
   await startPassAndPlay(page);
+  await page.locator('#btn-menu').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#modal-menu')).toBeFocused();
   await page.locator('#btn-settings').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#modal-settings')).toBeFocused();
@@ -136,7 +136,7 @@ test('focus moves into a dialog, stays there, and returns on close', async ({ pa
 
   await page.keyboard.press('Escape');
   await expect(page.locator('#modal-settings')).toHaveCount(0);
-  await expect(page.locator('#btn-settings')).toBeFocused();
+  await expect(page.locator('#btn-menu')).toBeFocused();
 });
 
 test('Shift+? opens the shortcuts dialog and ? or Escape closes it', async ({ page }) => {
