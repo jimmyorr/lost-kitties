@@ -887,7 +887,6 @@ function renderLandingScreen(state, ui) {
 
       <section class="landing-card" aria-label="Game setup">
         <div class="setup-section">
-          <span class="setup-label">Mode</span>
           <div class="segmented segmented--3" role="tablist" aria-label="Game mode">
             <button
               class="seg-btn ${draft.mode === GAME_MODES.AI ? 'seg-btn--active' : ''}"
@@ -929,8 +928,7 @@ function renderLandingScreen(state, ui) {
           draft.mode === GAME_MODES.AI
             ? `
               <div class="setup-section">
-                <span class="setup-label">Difficulty</span>
-                <div class="segmented segmented--3">
+                <div class="segmented segmented--3" role="group" aria-label="Difficulty">
                   ${AI_DIFFICULTY_ORDER.map(
                     (level) => `
                       <button
@@ -950,7 +948,6 @@ function renderLandingScreen(state, ui) {
             : draft.mode === GAME_MODES.PASS_AND_PLAY
               ? `
                 <div class="setup-section">
-                  <span class="setup-label">Players</span>
                   <div class="name-inputs">
                     <input class="text-input" id="input-p1-name" type="text" maxlength="20" value="${escapeHtml(draft.p1Name)}" placeholder="Player 1" aria-label="Player 1 name" />
                     <input class="text-input" id="input-p2-name" type="text" maxlength="20" value="${escapeHtml(draft.p2Name)}" placeholder="Player 2" aria-label="Player 2 name" />
@@ -959,14 +956,14 @@ function renderLandingScreen(state, ui) {
               `
               : `
                 <div class="setup-section">
-                  <label class="setup-label" for="input-online-name">Your name</label>
                   <input
                     class="text-input"
                     id="input-online-name"
                     type="text"
                     maxlength="20"
                     value="${escapeHtml(draft.onlineName || '')}"
-                    placeholder="Display name"
+                    placeholder="Your name"
+                    aria-label="Your name"
                     autocomplete="off"
                     autocapitalize="words"
                   />
@@ -974,103 +971,26 @@ function renderLandingScreen(state, ui) {
               `
         }
 
-        ${
-          draft.mode !== 'online'
-            ? `
-              <div class="setup-section setup-section--last">
-                <span class="setup-label">Rounds</span>
-                <div class="segmented">
-                  <button
-                    class="seg-btn ${draft.totalRounds === 3 ? 'seg-btn--active' : ''}"
-                    type="button"
-                    data-action="setup-rounds"
-                    data-value="3"
-                  >
-                    3 rounds
-                  </button>
-                  <button
-                    class="seg-btn ${draft.totalRounds === 1 ? 'seg-btn--active' : ''}"
-                    type="button"
-                    data-action="setup-rounds"
-                    data-value="1"
-                  >
-                    1 round
-                  </button>
-                </div>
-              </div>
-            `
-            : `
-              <div class="online-panel">
-                <div class="setup-section">
-                  <span class="setup-label">New room rounds</span>
-                  <div class="segmented">
-                    <button
-                      class="seg-btn ${draft.totalRounds === 3 ? 'seg-btn--active' : ''}"
-                      type="button"
-                      data-action="setup-rounds"
-                      data-value="3"
-                    >
-                      3 rounds
-                    </button>
-                    <button
-                      class="seg-btn ${draft.totalRounds === 1 ? 'seg-btn--active' : ''}"
-                      type="button"
-                      data-action="setup-rounds"
-                      data-value="1"
-                    >
-                      1 round
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  class="btn btn--primary landing-cta"
-                  id="btn-create-room"
-                  type="button"
-                  data-action="mp-create"
-                  ${busy || !onlineAvailable ? 'disabled' : ''}
-                >
-                  ${busy === 'create' ? 'Creating room…' : 'Create room'}
-                </button>
-
-                <div class="online-divider"><span>or join by code</span></div>
-
-                <div class="join-row">
-                  <input
-                    class="text-input code-input"
-                    id="input-room-code"
-                    type="text"
-                    maxlength="12"
-                    value="${escapeHtml(joinCode)}"
-                    placeholder="Room code"
-                    autocomplete="off"
-                    autocorrect="off"
-                    autocapitalize="characters"
-                    spellcheck="false"
-                    enterkeyhint="go"
-                    aria-label="Room code"
-                    ${onlineAvailable ? '' : 'disabled'}
-                  />
-                  <button
-                    class="btn"
-                    id="btn-join-room"
-                    type="button"
-                    data-action="mp-join"
-                    ${canJoin ? '' : 'disabled'}
-                  >
-                    ${busy === 'join' ? 'Joining…' : 'Join'}
-                  </button>
-                </div>
-
-                ${
-                  !onlineAvailable
-                    ? `<p class="mp-note">Offline — Solo vs. AI and Pass &amp; play still work.</p>`
-                    : ''
-                }
-                ${ui.mpError ? `<p class="mp-err" id="mp-error" role="alert">${escapeHtml(ui.mpError)}</p>` : ''}
-              </div>
-            `
-        }
+        <div class="setup-section setup-section--last">
+          <div class="segmented" role="group" aria-label="Rounds">
+            <button
+              class="seg-btn ${draft.totalRounds === 3 ? 'seg-btn--active' : ''}"
+              type="button"
+              data-action="setup-rounds"
+              data-value="3"
+            >
+              3 rounds
+            </button>
+            <button
+              class="seg-btn ${draft.totalRounds === 1 ? 'seg-btn--active' : ''}"
+              type="button"
+              data-action="setup-rounds"
+              data-value="1"
+            >
+              1 round
+            </button>
+          </div>
+        </div>
       </section>
 
       <div class="landing-foot">
@@ -1081,7 +1001,53 @@ function renderLandingScreen(state, ui) {
                 Start game
               </button>
             `
-            : ''
+            : `
+              <button
+                class="btn btn--primary landing-cta"
+                id="btn-create-room"
+                type="button"
+                data-action="mp-create"
+                ${busy || !onlineAvailable ? 'disabled' : ''}
+              >
+                ${busy === 'create' ? 'Creating room…' : 'Create room'}
+              </button>
+
+              <div class="online-divider"><span>or join by code</span></div>
+
+              <div class="join-row">
+                <input
+                  class="text-input code-input"
+                  id="input-room-code"
+                  type="text"
+                  maxlength="12"
+                  value="${escapeHtml(joinCode)}"
+                  placeholder="Room code"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  enterkeyhint="go"
+                  aria-label="Room code"
+                  ${onlineAvailable ? '' : 'disabled'}
+                />
+                <button
+                  class="btn"
+                  id="btn-join-room"
+                  type="button"
+                  data-action="mp-join"
+                  ${canJoin ? '' : 'disabled'}
+                >
+                  ${busy === 'join' ? 'Joining…' : 'Join'}
+                </button>
+              </div>
+
+              ${
+                !onlineAvailable
+                  ? `<p class="mp-note">Offline — Solo vs. AI and Pass &amp; play still work.</p>`
+                  : ''
+              }
+              ${ui.mpError ? `<p class="mp-err" id="mp-error" role="alert">${escapeHtml(ui.mpError)}</p>` : ''}
+            `
         }
         <nav class="landing-links" aria-label="More options">
           <button class="landing-link" id="btn-landing-rules" type="button" data-action="open-rules">Rules</button>
