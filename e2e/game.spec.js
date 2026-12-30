@@ -17,6 +17,36 @@ test('reloading before Start still shows the landing screen', async ({ page }) =
   await expect(page.locator('#landing-screen')).toBeVisible();
 });
 
+test('start screen choices are kept as soon as they are tapped', async ({ page }) => {
+  const active = (locator) => expect(locator).toHaveClass(/seg-btn--active/);
+  const oneRound = page.locator('[data-action="setup-rounds"][data-value="1"]');
+
+  // Without starting a match
+  await page.goto('/');
+  await page.locator('#opt-difficulty-hard').click();
+  await oneRound.click();
+  await page.reload();
+  await active(page.locator('#opt-difficulty-hard'));
+  await active(oneRound);
+
+  // With a match in progress whose own setup differs
+  await page.locator('#btn-start-match').click();
+  await page.locator('#btn-new-game').click();
+  await page.locator('#opt-difficulty-easy').click();
+  await page.locator('#opt-mode-online').click();
+  await page.reload();
+  await page.locator('#btn-new-game').click();
+  await active(page.locator('#opt-mode-online'));
+  await active(oneRound);
+  await page.locator('#opt-mode-ai').click();
+  await active(page.locator('#opt-difficulty-easy'));
+
+  // Resuming and coming back doesn't reset them either
+  await page.locator('#btn-resume-game').click();
+  await page.locator('#btn-new-game').click();
+  await active(page.locator('#opt-difficulty-easy'));
+});
+
 test('a started match survives a reload and can be resumed from the landing screen', async ({ page }) => {
   await startPassAndPlay(page);
   const before = await readSave(page);

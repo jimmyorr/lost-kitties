@@ -132,3 +132,17 @@ export function loadPrefs() {
 export function savePrefs(prefs) {
   writeJson(PREFS_KEY, prefs);
 }
+
+const SETUP_MODES = [...Object.values(GAME_MODES), 'online'];
+
+/**
+ * The start screen's choices as last tapped. Anything missing or damaged comes from the last match.
+ */
+export function restoreSetup(setup, match) {
+  const saved = isObject(setup) ? setup : {};
+  return {
+    mode: SETUP_MODES.includes(saved.mode) ? saved.mode : match.mode,
+    difficulty: normalizeDifficulty(saved.difficulty ?? match.difficulty),
+    totalRounds: [1, 3].includes(saved.totalRounds) ? saved.totalRounds : match.totalRounds,
+  };
+}

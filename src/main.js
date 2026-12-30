@@ -33,7 +33,13 @@ import {
 import { morphHtml } from './ui/morph.js';
 import { animateSheetExit, attachSheetDrag, findOpenSheet } from './ui/sheet.js';
 import { createFocusKeeper, trackInputMode } from './ui/focus.js';
-import { loadPrefs, savePrefs, loadSavedState, saveState } from './app/storage.js';
+import {
+  loadPrefs,
+  loadSavedState,
+  restoreSetup,
+  savePrefs,
+  saveState,
+} from './app/storage.js';
 import {
   initAnalytics,
   trackMatchEnd,
@@ -143,9 +149,7 @@ const uiState = {
   lobbyNameDraft: null,
   online: null,
   setupDraft: {
-    mode: localGameState.mode || GAME_MODES.AI,
-    difficulty: normalizeDifficulty(localGameState.difficulty),
-    totalRounds: localGameState.totalRounds || 3,
+    ...restoreSetup(savedPrefs.setup, localGameState),
     p1Name:
       localGameState.mode === GAME_MODES.PASS_AND_PLAY
         ? localGameState.players[0].name
@@ -180,11 +184,13 @@ function isMyOnlineTurn(state = getActiveGameState()) {
 }
 
 function persistPrefs() {
+  const { mode, difficulty, totalRounds } = uiState.setupDraft;
   savePrefs({
     theme: uiState.theme,
     sortBy: uiState.sortBy,
     soundEnabled: uiState.soundEnabled,
     area: getArea(),
+    setup: { mode, difficulty, totalRounds },
   });
 }
 
@@ -925,11 +931,6 @@ function handleAction(action, data = {}) {
       clearAITimers();
       uiState.modal = null;
       uiState.mpError = '';
-      if (uiState.setupDraft.mode !== 'online') {
-        uiState.setupDraft.mode = localGameState.mode || GAME_MODES.AI;
-      }
-      uiState.setupDraft.difficulty = normalizeDifficulty(localGameState.difficulty);
-      uiState.setupDraft.totalRounds = localGameState.totalRounds || 3;
       if (localGameState.mode === GAME_MODES.PASS_AND_PLAY) {
         uiState.setupDraft.p1Name = localGameState.players[0].name;
         uiState.setupDraft.p2Name = localGameState.players[1].name;
@@ -967,6 +968,7 @@ function handleAction(action, data = {}) {
 
     case 'setup-mode': {
       uiState.setupDraft.mode = value;
+      persistPrefs();
       uiState.mpError = '';
       render();
       break;
@@ -974,12 +976,14 @@ function handleAction(action, data = {}) {
 
     case 'setup-difficulty': {
       uiState.setupDraft.difficulty = normalizeDifficulty(value);
+      persistPrefs();
       render();
       break;
     }
 
     case 'setup-rounds': {
       uiState.setupDraft.totalRounds = Number(value);
+      persistPrefs();
       render();
       break;
     }

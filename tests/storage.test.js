@@ -9,7 +9,7 @@ import {
   finalizeRound,
   playCardToExpedition,
 } from '../src/game/engine.js';
-import { isValidSave } from '../src/app/storage.js';
+import { isValidSave, restoreSetup } from '../src/app/storage.js';
 
 const reload = (state) => JSON.parse(JSON.stringify(state));
 
@@ -59,5 +59,19 @@ describe('Saved match validation', () => {
     for (const [name, state] of Object.entries(damaged)) {
       assert.equal(isValidSave(state), false, name);
     }
+  });
+});
+
+describe('Start screen choices', () => {
+  const match = { mode: GAME_MODES.PASS_AND_PLAY, difficulty: 'hard', totalRounds: 1 };
+
+  it('restores the last choices over the last match', () => {
+    const setup = { mode: 'online', difficulty: 'easy', totalRounds: 3 };
+    assert.deepEqual(restoreSetup(setup, match), setup);
+  });
+
+  it('falls back to the last match', () => {
+    assert.deepEqual(restoreSetup(undefined, match), match);
+    assert.deepEqual(restoreSetup({ mode: 'nap', totalRounds: 7 }, match), match);
   });
 });
