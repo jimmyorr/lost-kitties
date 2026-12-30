@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
@@ -23,6 +24,11 @@ const stylesAfterLoadingMessage = {
 
 export default defineConfig({
   base: './',
+  define: {
+    __APP_VERSION__: JSON.stringify(
+      JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
+    ),
+  },
   resolve: {
     alias: {
       'firebase/analytics': fileURLToPath(new URL('./src/stubs/firebase-analytics.js', import.meta.url)),

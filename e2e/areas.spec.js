@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, readSave, startSolo } from './helpers.js';
 
 const color = (locator) => locator.evaluate((el) => getComputedStyle(el).color);
@@ -49,4 +50,11 @@ test('two-word names fit the start screen cards on a small phone', async ({ page
     .locator('.fan-card')
     .evaluateAll((cards) => cards.filter((c) => c.scrollWidth > c.clientWidth).length);
   expect(overflow).toBe(0);
+});
+
+test('Settings shows the version from package.json', async ({ page }) => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+  await page.goto('/');
+  await page.locator('#btn-settings').click();
+  await expect(page.locator('#modal-settings .app-version')).toHaveText(`Sandbar v${version}`);
 });

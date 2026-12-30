@@ -1405,6 +1405,8 @@ function renderSettingsModal(ui) {
           </div>
         </div>
 
+        <p class="app-version">Sandbar v${__APP_VERSION__}</p>
+
         <div class="modal-footer">
           <button class="btn btn--primary" type="button" data-action="close-modal">Done</button>
         </div>
