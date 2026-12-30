@@ -24,3 +24,9 @@ playwright-report
 *.njsproj
 *.sln
 *.sw?
+
+# iOS build output
+ios/App/build/
+build/
+vendor/
+.bundle/

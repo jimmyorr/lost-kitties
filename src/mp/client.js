@@ -438,7 +438,7 @@ export class RoomConnection {
         ) {
           this._warnedVersion = true;
           this.handlers.onError(
-            'This page and the game server are on different versions. Reload the page to update.'
+            'This version of Lost Kitties is out of date with the game server. Update or reload to keep playing.'
           );
         }
         if (msg.token) {

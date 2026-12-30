@@ -1,3 +1,5 @@
+import { isNative, setNativeKeepAwake } from './native.js';
+
 const START_WAIT_MS = 3000;
 const UPDATE_CHECK_MS = 60_000;
 
@@ -42,6 +44,11 @@ async function requestWakeLock() {
  * and re-acquiring automatically when returning from the background.
  */
 export function setWakeLockActive(active) {
+  if (isNative) {
+    if (wakeLockDesired !== Boolean(active)) setNativeKeepAwake(active);
+    wakeLockDesired = Boolean(active);
+    return;
+  }
   wakeLockDesired = Boolean(active);
   if (wakeLockDesired) {
     if (!wakeLockListening && typeof document !== 'undefined') {
@@ -96,7 +103,8 @@ function showUpdateToast() {
  * `getArtUrls` returns the image URLs the current theme needs.
  */
 export function setupOffline(getArtUrls) {
-  if (!import.meta.env?.PROD || !('serviceWorker' in navigator)) {
+  // The iOS app ships with every file, so it needs no service worker.
+  if (isNative || !import.meta.env?.PROD || !('serviceWorker' in navigator)) {
     return { cacheArt() {} };
   }
 

@@ -43,6 +43,13 @@ import { createFocusKeeper, trackInputMode } from './ui/focus.js';
 import { loadPrefs, savePrefs, loadSavedState, saveState } from './app/storage.js';
 import { attachKeyboard } from './app/keyboard.js';
 import { attachGestures } from './app/gestures.js';
+import {
+  WEB_APP_URL,
+  isNative,
+  playTapHaptic,
+  setNativeStatusBar,
+  setupNativeStorage,
+} from './app/native.js';
 import { setupOffline, setWakeLockActive } from './app/offline.js';
 import { normalizeRoomCode } from './mp/protocol.js';
 import { buildInviteUrl, parseDevServerOverride, parseRoomLink } from './mp/url.js';
@@ -66,6 +73,9 @@ let aiTimerIds = [];
 let copiedTimerId = null;
 let pendingOnlineUndoCardId = null;
 
+// Before anything reads the saves
+if (isNative) await setupNativeStorage();
+
 const savedPrefs = loadPrefs();
 const saved = loadSavedState();
 
@@ -88,6 +98,7 @@ function applyTheme(theme) {
   if (meta) {
     meta.setAttribute('content', isDark ? '#0e0f12' : '#f4f4f5');
   }
+  setNativeStatusBar(isDark);
 }
 
 function applyCardTheme(cardTheme) {
@@ -209,6 +220,10 @@ function sortMyOnlineHand(room) {
       players,
     },
   };
+}
+
+function inviteUrlFor(code) {
+  return isNative ? buildInviteUrl(code, new URL(WEB_APP_URL)) : buildInviteUrl(code);
 }
 
 function syncRoomUrl(code) {
@@ -661,11 +676,7 @@ function openCardLightbox(card, { themeId = null, nav = null } = {}) {
   uiState.inspectedThemeId = themeId;
   uiState.lightboxRawArt = false;
   uiState.lightboxNav = nav;
-  try {
-    navigator.vibrate?.(12);
-  } catch {
-    /* ignore vibration errors */
-  }
+  playTapHaptic();
   playSelectSound();
   render();
 }
@@ -1116,7 +1127,7 @@ function handleAction(action, data = {}) {
     case 'mp-copy': {
       const code = uiState.online?.code;
       if (!code) return;
-      const inviteUrl = buildInviteUrl(code);
+      const inviteUrl = inviteUrlFor(code);
       const copyFallback = () => {
         try {
           const ta = document.createElement('textarea');
@@ -1250,7 +1261,7 @@ function handleAction(action, data = {}) {
     case 'mp-share': {
       const code = uiState.online?.code;
       if (!code) return;
-      const inviteUrl = buildInviteUrl(code);
+      const inviteUrl = inviteUrlFor(code);
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         navigator
           .share({

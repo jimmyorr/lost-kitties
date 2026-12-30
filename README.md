@@ -43,6 +43,30 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 
 `src/main.js` holds the game state and actions. Around it, `src/game` has the rules and AI, `src/mp` holds the multiplayer protocol, authoritative room state machine, and WebSocket client, `worker/` runs the Cloudflare Durable Object server, `src/ui` renders and updates the page, and `src/app` handles saves, keyboard, gestures and offline support.
 
+## iOS app
+
+The iOS app is the web build wrapped with [Capacitor](https://capacitorjs.com) (`ios/`, `capacitor.config.json`, bundle ID `com.cowneck.lostkitties`). `src/app/native.js` holds what it does differently from the web app: status bar, haptics, keeping the screen on, a backup of saves, and invite links that open the web app.
+
+```bash
+npm run ios   # build, sync and open Xcode (needs a Mac)
+```
+
+Pull requests that touch the packaging build the app for the simulator and keep screenshots (`.github/workflows/ios.yml`). Installed apps update later than the web app, so changes to the multiplayer protocol should keep working with older versions.
+
+### Release from GitHub Actions
+
+1. In the Actions tab, run **Release** on `main` and pick the version bump and store delivery. Use **TestFlight only** until the App Store listing is filled in.
+2. The workflow (`.github/workflows/release.yml`) runs the tests, bumps the version, commits "Release x.y.z", tags `vx.y.z` and pushes to `main`, then builds, signs and uploads to TestFlight with fastlane (`fastlane/Fastfile`) and creates a GitHub Release.
+3. With **Submit for App Store review**, it also submits the build for review. The app goes live automatically once Apple approves it.
+
+Release notes come from the `## x.y.z` entry in `RELEASE_NOTES.md`. If there is none, Gemini writes one from the commits since the last release.
+
+One-time setup: register the bundle ID and create the app in App Store Connect, and set these repo secrets (the same ones Counters and Chill Flight use):
+
+- `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`: an App Store Connect API key (Admin role)
+- `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD`: the Apple Distribution certificate, exported from Keychain as a .p12
+- `GEMINI_API_KEY` (optional): a Gemini API key, for release notes
+
 ## Deployment
 
 Pull requests run the unit and browser tests (`.github/workflows/test.yml`). Pushes to `main` run the same tests, then build directly from `HEAD` via GitHub Actions (`.github/workflows/deploy.yml`) and deploy `dist/` to GitHub Pages without committing built artifacts. Changes to `worker/`, `src/mp/`, or `src/game/` deploy the Cloudflare Durable Object worker via `.github/workflows/deploy-worker.yml` when `CLOUDFLARE_API_TOKEN` is configured.

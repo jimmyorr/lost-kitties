@@ -1,0 +1,14 @@
+{
+  "appId": "com.cowneck.lostkitties",
+  "appName": "Lost Kitties",
+  "webDir": "dist",
+  "plugins": {
+    "Keyboard": {
+      "resize": "native",
+      "resizeOnFullScreen": true
+    },
+    "StatusBar": {
+      "overlaysWebView": true
+    }
+  }
+}
