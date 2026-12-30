@@ -45,7 +45,15 @@ Easy to learn, with a real decision every turn. A round takes a few minutes.
 - Light and dark: Follows your device, or choose one.
 - Offline: Solo and pass and play need no connection.
 
-The five beaches are Lido, Tobay, Kismet, Mastic and Orient, from west to east along Long Island, New York.
+Choose your side of Long Island, New York:
+
+- South Shore: Lido, Tobay, Kismet, Mastic and Orient
+- North Shore: Sands Point, Oyster Bay, Cold Spring, Caumsett and Northport
+
+### Links
+
+- Privacy policy: https://sandbar.cowneck.com/privacy.html
+- Support: https://sandbar.cowneck.com
 
 ### Keywords
 
