@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.1.7
+
+- **Online:** The keyboard no longer covers the room code box.
+
 ## 0.1.6
 
 - **Menu:** On iPad, the menu has a close button.
