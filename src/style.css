@@ -1018,6 +1018,13 @@ input:focus-visible {
   margin-left: -0.15em;
 }
 
+/* The narrowest phones only have room for "drew" */
+@media (max-width: 350px) {
+  .turn-prompt__source {
+    display: none;
+  }
+}
+
 .play-preview {
   margin-left: 0.35em;
 }

@@ -66,7 +66,8 @@ function renderCardRef(event) {
 }
 
 /**
- * Describe the last turn compactly enough for a phone, such as "AI discarded 2 ●, took 5 ▲".
+ * Describe the last turn compactly enough for a phone, such as "AI discarded 2 ●, took 5 ▲"
+ * or "AI played 7 ●, drew from deck". A deck draw never says which card it was.
  * Returns null when the last action was not a finished turn, or in saves without round events.
  */
 function renderLastTurn(state) {
@@ -76,11 +77,14 @@ function renderLastTurn(state) {
 
   const player = state.players[move.player];
   const verb = move.type === 'play' ? 'played' : 'discarded';
-  const took = draw.type === 'draw-discard' ? `<span class="turn-prompt__then">, took</span> ${renderCardRef(draw)}` : '';
+  const drew =
+    draw.type === 'draw-discard'
+      ? `<span class="turn-prompt__then">, took</span> ${renderCardRef(draw)}`
+      : '<span class="turn-prompt__then">, drew<span class="turn-prompt__source"> from deck</span></span>';
   return `
     <span class="turn-prompt turn-prompt--move" id="turn-prompt">
       <span class="turn-prompt__name">${escapeHtml(player.isAI ? 'AI' : player.name)}</span>
-      <span class="turn-prompt__move">${verb} ${renderCardRef(move)}${took}</span>
+      <span class="turn-prompt__move">${verb} ${renderCardRef(move)}${drew}</span>
     </span>
   `;
 }

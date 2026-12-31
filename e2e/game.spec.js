@@ -247,6 +247,31 @@ test.describe('touch', () => {
     expect(await prompt.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 
+  test("the AI's deck draw is noted without naming the card", async ({ page }) => {
+    await startSolo(page);
+    await page.locator('button.hand-card').first().tap();
+    await page.locator('#btn-quick-discard').tap();
+    await page.locator('#btn-quick-draw').tap();
+    await expect.poll(async () => (await readSave(page)).turnNumber).toBe(3);
+
+    const save = await readSave(page);
+    const [move, draw] = save.roundEvents.splice(-2);
+    save.roundEvents.push(
+      { ...move, type: 'discard', cardType: 'number', value: 10 },
+      { player: draw.player, type: 'draw-deck' }
+    );
+    await writeSave(page, save);
+
+    const prompt = page.locator('#turn-prompt');
+    const name = prompt.locator('.turn-prompt__name');
+    await expect(prompt).toHaveText(/^\s*AI\s+discarded\s+\w+ 10, drew from deck\s*$/);
+    for (const width of [393, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      expect(await name.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth)).toBe(true);
+      expect(await prompt.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+  });
+
   test('Play shows the column score before and after', async ({ page }) => {
     await startSolo(page);
     await page.locator('button.hand-card:not(.hand-card--wager)').first().tap();
