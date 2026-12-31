@@ -2536,6 +2536,7 @@ input:focus-visible {
 }
 
 .landing .text-input {
+  scroll-margin: 24px 0 20px;
   min-height: 44px;
   padding: 8px 12px;
   border-radius: 9px;

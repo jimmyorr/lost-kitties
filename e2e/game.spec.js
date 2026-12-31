@@ -365,3 +365,15 @@ test('the menu has a close button on the website, which the iPhone app hides', a
   await page.evaluate(() => document.documentElement.classList.add('native-app'));
   expect((await close.boundingBox()).width).toBe(1);
 });
+
+test('the keyboard leaves the room code box in view', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto('/');
+  await page.locator('#opt-mode-online').click();
+  const code = page.locator('#input-room-code');
+  await code.focus();
+  // The iOS app shortens the page by the keyboard's height.
+  await page.setViewportSize({ width: 393, height: 516 });
+  await expect(code).toBeFocused();
+  await expect(code).toBeInViewport({ ratio: 1 });
+});

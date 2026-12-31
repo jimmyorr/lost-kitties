@@ -1396,6 +1396,11 @@ attachSheetDrag({
   },
 });
 hideKeyboardBar();
+// In the iOS app the on-screen keyboard shortens the page: keep the box being typed in above it.
+window.addEventListener('resize', () => {
+  const el = document.activeElement;
+  if (el instanceof HTMLInputElement) el.scrollIntoView({ block: 'nearest' });
+});
 attachKeyboard({ getContext: getKeyboardContext, onAction: handleAction });
 
 const roomLink = parseRoomLink(
