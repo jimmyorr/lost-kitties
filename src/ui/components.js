@@ -1294,6 +1294,9 @@ function renderMenuModal(state, ui) {
       <div class="modal-card modal-card--menu">
         <div class="modal-header">
           <h2 class="modal-title" id="menu-title">Menu</h2>
+          <button class="modal-close" id="btn-close-menu" type="button" data-action="close-modal" aria-label="Close menu">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" /></svg>
+          </button>
         </div>
         <div class="menu-list">
           <div class="menu-group">

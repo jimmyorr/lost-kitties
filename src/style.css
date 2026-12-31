@@ -1205,6 +1205,35 @@ input:focus-visible {
   letter-spacing: -0.02em;
 }
 
+.modal-close {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  /* Keeps the header as tall as its title */
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-well);
+  color: var(--ink-secondary);
+}
+
+/* A finger-sized target around the smaller circle */
+.modal-close::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+@media (hover: hover) {
+  .modal-close:hover {
+    color: var(--ink);
+  }
+}
+
 .modal-subtitle {
   margin: 4px 0 0;
   font-size: 0.82rem;
@@ -3066,6 +3095,16 @@ input:focus-visible {
     margin: 0 auto 12px;
     border-radius: 3px;
     background: var(--border-strong);
+  }
+
+  /* iPhone sheets close by pulling down or tapping outside. VoiceOver still finds the button. */
+  .native-app .modal-close {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .modal-backdrop.sheet-ghost,

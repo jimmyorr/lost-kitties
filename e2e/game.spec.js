@@ -351,3 +351,17 @@ test('in pass and play, the player whose turn it is forfeits', async ({ page }) 
     'Player 2 forfeited, so Player 1 wins'
   );
 });
+
+test('the menu has a close button on the website, which the iPhone app hides', async ({ page }) => {
+  await startSolo(page);
+  await page.locator('#btn-menu').click();
+  await page.getByRole('button', { name: 'Close menu' }).click();
+  await expect(page.locator('#modal-menu')).toHaveCount(0);
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.locator('#btn-menu').click();
+  const close = page.locator('#btn-close-menu');
+  expect((await close.boundingBox()).width).toBe(32);
+  await page.evaluate(() => document.documentElement.classList.add('native-app'));
+  expect((await close.boundingBox()).width).toBe(1);
+});

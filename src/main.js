@@ -110,6 +110,7 @@ function applyTheme(theme) {
 }
 
 applyTheme(initialTheme);
+document.documentElement.classList.toggle('native-app', isNative);
 
 function applyArea(id) {
   setArea(id);
