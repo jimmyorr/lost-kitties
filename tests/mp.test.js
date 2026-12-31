@@ -8,6 +8,7 @@ import {
   applyRoomAction,
   canStartRoom,
   createRoom,
+  forfeitRoomMatch,
   joinSeat,
   leaveSeat,
   needsBotMove,
@@ -230,5 +231,29 @@ describe('Authoritative online room state machine', () => {
     quick.state = { ...quick.state, phase: PHASES.MATCH_OVER };
     assert.equal(returnRoomToLobby(quick, 0), null);
     assert.equal(quick.state, null);
+  });
+});
+
+describe('Online forfeit', () => {
+  it('lets either player end the match out of turn, and a rematch clears it', () => {
+    const room = createRoom('CATS', { totalRounds: 3 });
+    joinSeat(room, { name: 'Miso' });
+    joinSeat(room, { name: 'Nori' });
+    assert.notEqual(forfeitRoomMatch(room, 0), null);
+    startRoomGame(room, 0, seededRng(3));
+    assert.equal(room.state.activePlayer, 0);
+    assert.notEqual(forfeitRoomMatch(room, null), null);
+    assert.equal(forfeitRoomMatch(room, 1), null);
+    assert.notEqual(forfeitRoomMatch(room, 0), null);
+
+    const view = toRoomView(room, 0);
+    assert.equal(view.phase, PHASES.MATCH_OVER);
+    assert.equal(view.state.forfeitedBy, 1);
+    assert.ok(view.state.players[1].hand.every((card) => card.hidden));
+
+    voteRematch(room, 0);
+    voteRematch(room, 1);
+    assert.equal(room.state.phase, PHASES.PLAY);
+    assert.equal(room.state.forfeitedBy, undefined);
   });
 });

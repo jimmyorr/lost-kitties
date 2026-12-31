@@ -636,6 +636,34 @@ export function finalizeRound(state) {
 }
 
 /**
+ * End the match now, with `playerIdx` losing it whatever the score. A round still being played is
+ * recorded with its scores as they stand.
+ */
+export function forfeitMatch(state, playerIdx) {
+  if (state.phase === PHASES.MATCH_OVER) {
+    throw new Error('Match is already over');
+  }
+  const name = state.players[playerIdx].name;
+  return {
+    ...(state.phase === PHASES.ROUND_OVER ? state : finalizeRound(state)),
+    phase: PHASES.MATCH_OVER,
+    forfeitedBy: playerIdx,
+    justDiscardedSuit: null,
+    justDiscardedCardId: null,
+    pendingUndo: null,
+    lastAction: { type: 'forfeit', player: playerIdx, text: `${name} forfeited.` },
+  };
+}
+
+/** The index of the player who won a finished match, or null for a tie. */
+export function getMatchWinner(state) {
+  if (state.forfeitedBy === 0 || state.forfeitedBy === 1) return 1 - state.forfeitedBy;
+  const [a, b] = state.players.map((p) => p.matchScore);
+  if (a === b) return null;
+  return a > b ? 0 : 1;
+}
+
+/**
  * Advance from ROUND_OVER to the next round.
  */
 export function startNextRound(state, rng = Math.random) {

@@ -24,6 +24,7 @@ import {
   discardCard,
   drawFromDeck,
   drawFromDiscard,
+  forfeitMatch,
   playCardToExpedition,
   startNextRound,
   undoPlay,
@@ -398,6 +399,20 @@ export function voteRematch(room, seat, opts = {}, rng = Math.random) {
   room.seq += 1;
   room.updatedAt = Date.now();
   maybeAdvanceReady(room, rng);
+  return null;
+}
+
+/** End the match as a loss for `seat`, on either player's turn or between rounds. */
+export function forfeitRoomMatch(room, seat) {
+  if (seat === null || seat === undefined || room.seats[seat]?.kind !== 'human') {
+    return 'Only seated players can forfeit.';
+  }
+  if (!room.state) return 'Game has not started yet.';
+  if (room.state.phase === PHASES.MATCH_OVER) return 'Match is already over.';
+  room.state = forfeitMatch(room.state, seat);
+  room.readyVotes = [];
+  room.seq += 1;
+  room.updatedAt = Date.now();
   return null;
 }
 

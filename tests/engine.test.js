@@ -23,6 +23,8 @@ import {
   drawFromDiscard,
   startNextRound,
   finalizeRound,
+  forfeitMatch,
+  getMatchWinner,
   shuffle,
 } from '../src/game/engine.js';
 import { chooseAIPlay, chooseAIDraw, createAIObservation } from '../src/game/ai.js';
@@ -458,4 +460,26 @@ describe('Full simulated AI vs AI 3-round matches across all 3 levels', () => {
       );
     });
   }
+});
+
+describe('Forfeit', () => {
+  it('ends the match on either turn as a loss, whatever the score', () => {
+    const match = createMatch({ totalRounds: 3 }, seededRng(7));
+    match.players[0].matchScore = 90;
+    const over = forfeitMatch(match, 0);
+    assert.equal(over.phase, PHASES.MATCH_OVER);
+    assert.equal(over.roundHistory.length, 1);
+    assert.equal(over.players[0].matchScore, 90);
+    assert.equal(getMatchWinner(over), 1);
+    assert.equal(getMatchWinner(forfeitMatch(match, 1)), 0);
+    assert.throws(() => forfeitMatch(over, 0));
+  });
+
+  it('between rounds, does not score the finished round twice', () => {
+    const between = finalizeRound(createMatch({ totalRounds: 3 }, seededRng(7)));
+    assert.equal(between.phase, PHASES.ROUND_OVER);
+    const over = forfeitMatch(between, 1);
+    assert.equal(over.phase, PHASES.MATCH_OVER);
+    assert.equal(over.roundHistory.length, 1);
+  });
 });

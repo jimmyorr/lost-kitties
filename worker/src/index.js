@@ -22,6 +22,7 @@ import {
   applyRoomAction,
   cleanSpectatorName,
   createRoom,
+  forfeitRoomMatch,
   joinSeat,
   leaveSeat,
   maybeAdvanceReady,
@@ -444,6 +445,10 @@ export class LostKittiesRoom {
           ready: msg.ready !== false,
           force: Boolean(msg.force),
         });
+        break;
+
+      case 'forfeit':
+        err = forfeitRoomMatch(room, seat);
         break;
 
       case 'lobby':

@@ -10,6 +10,7 @@ import {
   canPlayToExpedition,
   canDrawFromDiscard,
   canUndoPlay,
+  getMatchWinner,
   scorePlayerExpeditions,
   previewPlayDelta,
 } from '../game/engine.js';
@@ -103,6 +104,17 @@ export function getPerspective(state, ui = null) {
   return { bottomIdx, topIdx };
 }
 
+/**
+ * The player who would lose if this device forfeited now, or null when it can't. Two people sharing
+ * a device can only forfeit on their own turn, because between rounds it's nobody's turn.
+ */
+export function getForfeitSeat(state, ui) {
+  if (state.phase === PHASES.MATCH_OVER) return null;
+  if (ui.online) return ui.online.room?.state ? ui.online.room.mySeat : null;
+  if (state.mode !== GAME_MODES.PASS_AND_PLAY) return 0;
+  return state.phase === PHASES.ROUND_OVER ? null : state.activePlayer;
+}
+
 function resolveActiveScreen(ui) {
   if (ui.screen) return ui.screen;
   if (ui.online) {
@@ -119,6 +131,7 @@ function renderDialogs(state, ui, { showPassCurtain = false, showSummary = false
       ${ui.modal === 'rules' ? renderRulesModal() : ''}
       ${ui.modal === 'shortcuts' ? renderShortcutsModal() : ''}
       ${ui.modal === 'confirm-leave' ? renderConfirmLeaveModal(ui) : ''}
+      ${ui.modal === 'confirm-forfeit' ? renderConfirmForfeitModal(state, ui) : ''}
       ${showPassCurtain ? renderPassCurtain(state) : ''}
       ${showSummary ? renderRoundSummaryModal(state, ui) : ''}
     </div>
@@ -1275,6 +1288,7 @@ function renderLobbyScreen(ui) {
 function renderMenuModal(state, ui) {
   const online = Boolean(ui.online);
   const canResume = !online && state.phase !== PHASES.MATCH_OVER;
+  const canForfeit = getForfeitSeat(state, ui) !== null;
   return `
     <div class="modal-backdrop" id="modal-menu" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="menu-title" data-backdrop-dismiss="true">
       <div class="modal-card modal-card--menu">
@@ -1291,7 +1305,39 @@ function renderMenuModal(state, ui) {
               ${online ? 'Leave room' : 'Leave game'}
               ${canResume ? '<span class="menu-row__note">You can resume it later</span>' : ''}
             </button>
+            ${
+              canForfeit
+                ? `<button class="menu-row menu-row--danger" id="btn-forfeit" type="button" data-action="forfeit-prompt">
+                     Forfeit match
+                     <span class="menu-row__note">Counts as a loss</span>
+                   </button>`
+                : ''
+            }
           </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderConfirmForfeitModal(state, ui) {
+  const seat = getForfeitSeat(state, ui);
+  if (seat === null) return '';
+  const winner = state.players[1 - seat].name;
+  const sharedDevice = !ui.online && state.mode === GAME_MODES.PASS_AND_PLAY;
+  const title = sharedDevice ? `${state.players[seat].name}, forfeit the match?` : 'Forfeit the match?';
+  return `
+    <div class="modal-backdrop" id="modal-confirm-forfeit" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="forfeit-title" data-backdrop-dismiss="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title" id="forfeit-title">${escapeHtml(title)}</h2>
+            <p class="modal-subtitle">The match ends now and ${escapeHtml(winner)} wins, whatever the score.</p>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" type="button" data-action="close-modal">Keep playing</button>
+          <button class="btn btn--danger" id="btn-confirm-forfeit" type="button" data-action="forfeit">Forfeit</button>
         </div>
       </div>
     </div>
@@ -1454,11 +1500,13 @@ function renderRoundSummaryModal(state, ui = null) {
   const verbFor = (name, secondPerson, thirdPerson) =>
     name.trim().toLowerCase() === 'you' ? secondPerson : thirdPerson;
 
+  const matchScores = `${p0.name} ${p0.matchScore} — ${p1.matchScore} ${p1.name}`;
+  const forfeiter = isMatchOver ? state.players[state.forfeitedBy] : null;
+
   let headline = '';
   if (isMatchOver) {
-    if (p0.matchScore > p1.matchScore) headline = `${p0.name} ${verbFor(p0.name, 'win', 'wins')}`;
-    else if (p1.matchScore > p0.matchScore) headline = `${p1.name} ${verbFor(p1.name, 'win', 'wins')}`;
-    else headline = 'Tie match';
+    const winner = state.players[getMatchWinner(state)];
+    headline = winner ? `${winner.name} ${verbFor(winner.name, 'win', 'wins')}` : 'Tie match';
   } else {
     if (latest.scores[0] > latest.scores[1]) headline = `${p0.name} ${verbFor(p0.name, 'lead', 'leads')} round ${latest.round}`;
     else if (latest.scores[1] > latest.scores[0]) headline = `${p1.name} ${verbFor(p1.name, 'lead', 'leads')} round ${latest.round}`;
@@ -1499,7 +1547,9 @@ function renderRoundSummaryModal(state, ui = null) {
       ${
         isMatchOver && onlineRoom.isHost
           ? `<button class="btn" id="btn-mp-lobby" type="button" data-action="mp-lobby">Lobby</button>`
-          : ''
+          : isMatchOver
+            ? `<button class="btn" id="btn-leave-online-summary" type="button" data-action="mp-leave">Leave</button>`
+            : ''
       }
       <button
         class="btn ${iAmReady ? '' : 'btn--primary'}"
@@ -1519,7 +1569,7 @@ function renderRoundSummaryModal(state, ui = null) {
         <div class="modal-header">
           <div>
             <h2 class="modal-title" id="summary-title">${isMatchOver ? 'Match over' : `Round ${latest.round}`}</h2>
-            <p class="modal-subtitle">${escapeHtml(headline)} · ${escapeHtml(p0.name)} ${p0.matchScore} — ${p1.matchScore} ${escapeHtml(p1.name)}</p>
+            <p class="modal-subtitle">${escapeHtml(forfeiter ? `${forfeiter.name} forfeited, so ${headline}` : `${headline} · ${matchScores}`)}</p>
           </div>
         </div>
 

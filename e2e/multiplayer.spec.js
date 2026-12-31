@@ -132,6 +132,22 @@ test.describe('online room', () => {
     await expect(pageA.locator('#landing-screen')).toBeVisible();
   });
 
+  test('forfeiting out of turn ends the match for both, even with a dialog open', async () => {
+    await pageA.locator('#btn-menu').click();
+    await pageA.locator('#btn-forfeit').click();
+    await pageB.locator('#btn-menu').click();
+    await pageB.locator('#btn-forfeit').click();
+    await pageB.locator('#btn-confirm-forfeit').click();
+    for (const page of [pageA, pageB]) {
+      await expect(page.locator('#modal-summary .modal-subtitle')).toHaveText(
+        'Player 2 forfeited, so Player 1 wins'
+      );
+      await expect(page.locator('#modal-confirm-forfeit')).toHaveCount(0);
+    }
+    await pageB.locator('#btn-leave-online-summary').click();
+    await expect(pageB.locator('#landing-screen')).toBeVisible();
+  });
+
   test('a double click on the deck draws once without an error', async () => {
     await discard(pageA);
     await pageA.locator('#btn-draw-deck').evaluate((deck) => {

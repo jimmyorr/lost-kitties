@@ -371,6 +371,12 @@ input:focus-visible {
   }
 }
 
+.btn--danger {
+  background: var(--negative-bg);
+  border-color: var(--negative);
+  color: var(--negative);
+}
+
 .btn--ghost {
   border-color: transparent;
   background: transparent;
@@ -2051,6 +2057,10 @@ input:focus-visible {
 .menu-row:focus-visible {
   outline-offset: -2px;
   border-radius: var(--radius-lg);
+}
+
+.menu-row--danger {
+  color: var(--negative);
 }
 
 .menu-row__note {

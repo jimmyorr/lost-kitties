@@ -4,6 +4,7 @@
  * Never send names players type or room codes: the privacy policy says we don't.
  */
 import { GAME_MODES, PHASES } from '../game/constants.js';
+import { getMatchWinner } from '../game/engine.js';
 import { isNative, logNativeEvent } from './native.js';
 
 /** The website's Google Analytics ID (G-…). While it is empty, the website sends nothing. */
@@ -69,9 +70,9 @@ export function describeMatch(state, room = null) {
 export function matchResult(state, room = null) {
   if (!room && state.mode === GAME_MODES.PASS_AND_PLAY) return null;
   const seat = room ? room.mySeat : 0;
-  const margin = state.players[seat].matchScore - state.players[1 - seat].matchScore;
-  if (margin === 0) return 'tie';
-  return margin > 0 ? 'win' : 'loss';
+  const winner = getMatchWinner(state);
+  if (winner === null) return 'tie';
+  return winner === seat ? 'win' : 'loss';
 }
 
 export function trackMatchStart(state, room = null) {

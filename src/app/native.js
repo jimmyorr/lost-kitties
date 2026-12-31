@@ -95,6 +95,7 @@ const MOVE_ACTIONS = new Set([
   'undo-play',
   'start-match',
   'mp-start',
+  'forfeit',
 ]);
 const CHOICE_ACTIONS = new Set([
   'select-card',

@@ -14,11 +14,12 @@ import {
   undoPlay,
   drawFromDeck,
   drawFromDiscard,
+  forfeitMatch,
   startNextRound,
   canPlayToExpedition,
 } from './game/engine.js';
 import { chooseAIPlay, chooseAIDraw } from './game/ai.js';
-import { renderApp } from './ui/components.js';
+import { getForfeitSeat, renderApp } from './ui/components.js';
 import {
   setSoundEnabled,
   playSelectSound,
@@ -431,7 +432,11 @@ function handleOnlineRoomUpdate(nextRoom) {
     const isFinished = isRoundFinished(nextState);
     const wasFinished = prevState ? isRoundFinished(prevState) : false;
 
-    if (isFinished && !wasFinished) {
+    // A forfeit can also end the match while a round's scores are on screen
+    const matchJustEnded =
+      nextState.phase === PHASES.MATCH_OVER && prevState?.phase !== PHASES.MATCH_OVER;
+
+    if (isFinished && (!wasFinished || matchJustEnded)) {
       uiState.peekingBoard = false;
       uiState.selectedCardId = null;
       playRoundEndSound();
@@ -462,6 +467,10 @@ function handleOnlineRoomUpdate(nextRoom) {
     } else if (nextState.lastAction?.type === 'deal' && !prevState) {
       playDrawSound();
     }
+  }
+
+  if (uiState.modal === 'confirm-forfeit' && (!nextState || nextState.phase === PHASES.MATCH_OVER)) {
+    uiState.modal = null;
   }
 
   // Clear stale card selection if it's no longer our PLAY turn or card left hand.
@@ -639,7 +648,8 @@ function closeDismissibleModal() {
     uiState.modal === 'rules' ||
     uiState.modal === 'settings' ||
     uiState.modal === 'shortcuts' ||
-    uiState.modal === 'confirm-leave'
+    uiState.modal === 'confirm-leave' ||
+    uiState.modal === 'confirm-forfeit'
   ) {
     uiState.modal = null;
     render();
@@ -904,6 +914,38 @@ function handleAction(action, data = {}) {
         uiState.setupDraft.p2Name = localGameState.players[1].name;
       }
       uiState.screen = 'landing';
+      render();
+      break;
+    }
+
+    case 'forfeit-prompt': {
+      if (getForfeitSeat(getActiveGameState(), uiState) === null) return;
+      uiState.modal = 'confirm-forfeit';
+      render();
+      break;
+    }
+
+    case 'forfeit': {
+      const seat = getForfeitSeat(getActiveGameState(), uiState);
+      uiState.modal = null;
+      if (seat === null) {
+        render();
+        return;
+      }
+      if (isOnlineActive()) {
+        if (!uiState.online.conn?.send({ type: 'forfeit' })) {
+          uiState.online.error = 'You’re not connected, so the match wasn’t forfeited.';
+        }
+        render();
+        return;
+      }
+      clearAITimers();
+      localGameState = forfeitMatch(localGameState, seat);
+      uiState.selectedCardId = null;
+      uiState.justDrawnCardId = null;
+      uiState.peekingBoard = false;
+      playRoundEndSound();
+      trackMatchEnd(localGameState);
       render();
       break;
     }

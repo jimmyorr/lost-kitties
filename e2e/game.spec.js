@@ -318,3 +318,36 @@ test('the menu opens Rules, and closing Rules returns to the game', async ({ pag
   await expect(page.locator('.dialog-layer [role="dialog"]')).toHaveCount(0);
   await expect(page.locator('button.hand-card')).toHaveCount(8);
 });
+
+test('forfeiting asks first, ends the match as a loss, and leaves nothing to resume', async ({ page }) => {
+  await startSolo(page);
+  await page.locator('#btn-menu').click();
+  await page.locator('#btn-forfeit').click();
+  await page.locator('#modal-confirm-forfeit [data-action="close-modal"]').click();
+  await expect(page.locator('#modal-summary')).toHaveCount(0);
+
+  await page.locator('#btn-menu').click();
+  await page.locator('#btn-forfeit').click();
+  await page.locator('#btn-confirm-forfeit').click();
+  const result = page.locator('#modal-summary .modal-subtitle');
+  await expect(result).toContainText(/^You forfeited, so .+ wins$/);
+  await page.reload();
+  await expect(result).toContainText('You forfeited');
+  await page.locator('#btn-summary-menu').click();
+  await expect(page.locator('#btn-resume-game')).toHaveCount(0);
+});
+
+test('in pass and play, the player whose turn it is forfeits', async ({ page }) => {
+  await startPassAndPlay(page);
+  await page.locator('button.hand-card').first().click();
+  await page.locator('#btn-quick-discard').click();
+  await page.locator('#btn-draw-deck').click();
+  await page.locator('#btn-reveal-hand').click();
+  await page.locator('#btn-menu').click();
+  await page.locator('#btn-forfeit').click();
+  await expect(page.locator('#forfeit-title')).toHaveText('Player 2, forfeit the match?');
+  await page.locator('#btn-confirm-forfeit').click();
+  await expect(page.locator('#modal-summary .modal-subtitle')).toHaveText(
+    'Player 2 forfeited, so Player 1 wins'
+  );
+});

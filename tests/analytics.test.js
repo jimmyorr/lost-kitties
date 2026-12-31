@@ -60,6 +60,7 @@ test('results are from this player\'s side, and shared-device games have none', 
   assert.equal(matchResult(finished(online, [5, 9]), { mySeat: 0 }), 'loss');
   assert.equal(matchResult(finished(online, [5, 5]), { mySeat: 0 }), 'tie');
   assert.equal(matchResult(finished(online, [5, 9])), null);
+  assert.equal(matchResult({ ...finished(online, [5, 9]), forfeitedBy: 1 }, { mySeat: 1 }), 'loss');
 });
 
 test('online matches count for players who were there, not on reconnecting or watching', () => {

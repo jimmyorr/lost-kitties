@@ -84,6 +84,7 @@ North Shore:
 ## Features
 
 - Standard 60-card deck (3 wager `×` cards + `2–10` per suit), strictly ascending expeditions, same-turn discard lock, `-20` entry cost, `×2 / ×3 / ×4` wager multipliers, and `+20` bonus for `8+` cards.
+- Forfeit: end the match as a loss from the Menu, solo, on a shared device or online. Leave game keeps it to resume later.
 - Pre-draw undo: take back a play or discard before drawing a card (button or `U` / `Z`).
 - Solo vs. AI (**Easy**, **Medium**, or **Hard** — none peek at hidden cards), local **Pass & play**, and **Online multiplayer** powered by Cloudflare Workers & SQLite Durable Objects (`worker/`).
 - 3-round matches or single-round games, with per-suit scorecards.
