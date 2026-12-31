@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.1.5
+
+* **Menu:** Forfeit match ends the match as a loss, solo, on a shared device or online.
+
 ## 0.1.4
 
 - **Menu:** Rules and Settings are grouped together, with Leave game set apart.
