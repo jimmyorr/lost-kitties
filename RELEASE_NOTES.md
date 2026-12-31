@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.1.4
+
+- **Menu:** Rules and Settings are grouped together, with Leave game set apart.
+- **Last move:** The game now says when the computer drew from the deck.
+- **Settings:** The version number is shown at the bottom.
+
 ## 0.1.3
 
 - **Start screen:** A simpler layout that remembers your choices.
