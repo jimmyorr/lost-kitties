@@ -130,7 +130,8 @@ let localGameState =
 let lobbyRenameTimerId = null;
 
 const uiState = {
-  screen: saved ? 'game' : 'landing',
+  // A finished match is done with. Only an unfinished one reopens on the board.
+  screen: saved && saved.phase !== PHASES.MATCH_OVER ? 'game' : 'landing',
   selectedCardId: null,
   justDrawnCardId: null,
   peekSuit: null,

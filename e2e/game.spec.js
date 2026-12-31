@@ -331,10 +331,30 @@ test('forfeiting asks first, ends the match as a loss, and leaves nothing to res
   await page.locator('#btn-confirm-forfeit').click();
   const result = page.locator('#modal-summary .modal-subtitle');
   await expect(result).toContainText(/^You forfeited, so .+ wins$/);
-  await page.reload();
-  await expect(result).toContainText('You forfeited');
   await page.locator('#btn-summary-menu').click();
+  await expect(page.locator('#landing-screen')).toBeVisible();
   await expect(page.locator('#btn-resume-game')).toHaveCount(0);
+});
+
+test('a finished match does not come back when the game is reopened', async ({ page }) => {
+  const expectFreshStart = async () => {
+    await page.reload();
+    await expect(page.locator('#btn-start-match')).toBeVisible();
+    await expect(page.locator('#modal-summary')).toHaveCount(0);
+    await expect(page.locator('#btn-resume-game')).toHaveCount(0);
+  };
+  await startPassAndPlay(page);
+  await writeSave(page, { ...nearRoundEnd(await readSave(page)), totalRounds: 1 });
+  await page.locator('button.hand-card').first().click();
+  await page.locator('#btn-quick-discard').click();
+  await page.locator('#btn-draw-deck').click();
+  await expect(page.locator('#summary-title')).toHaveText('Match over');
+  await expectFreshStart();
+  await expectFreshStart();
+
+  await page.locator('#btn-start-match').click();
+  await page.locator('#btn-reveal-hand').click();
+  await expect(page.locator('button.hand-card').first()).toBeVisible();
 });
 
 test('in pass and play, the player whose turn it is forfeits', async ({ page }) => {
