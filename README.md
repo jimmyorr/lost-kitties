@@ -1,6 +1,6 @@
 # Sandbar
 
-A minimal two-player card game about Long Island beaches, for the web and iOS. The rules are based on Reiner Knizia's **Lost Cities**.
+A minimal two-player card game about Long Island beaches, for the web and iOS.
 
 It was called Lost Kitties before, so the saves on players' devices and the multiplayer worker still use that name.
 
