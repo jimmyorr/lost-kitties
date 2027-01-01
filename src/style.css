@@ -3047,6 +3047,48 @@ input:focus-visible {
 }
 
 /* ==========================================================================
+   Dragging a card (see ui/cardDrag.js)
+   ========================================================================== */
+
+/* Keeps hover effects off the cards that the pointer passes over */
+.is-dragging-card,
+.is-dragging-card .app-shell {
+  cursor: grabbing;
+}
+
+.is-dragging-card .app-shell {
+  pointer-events: none;
+}
+
+/* The place that the card was lifted from */
+.hand-card.hand-card--dragged {
+  opacity: 0.22;
+  transform: none;
+  box-shadow: none;
+  transition: none;
+  animation: none;
+}
+
+.hand-card.hand-card--ghost {
+  position: fixed;
+  z-index: 45;
+  margin: 0;
+  pointer-events: none;
+  transition: none;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+  will-change: transform;
+}
+
+.drop-hover {
+  background: var(--lane-light);
+  box-shadow: 0 0 0 2px var(--lane-color);
+}
+
+.hand-card--ghost .hand-card__key {
+  display: none;
+}
+
+/* ==========================================================================
    Touch feedback
    ========================================================================== */
 

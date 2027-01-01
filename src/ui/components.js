@@ -197,6 +197,14 @@ export function renderApp(state, ui) {
       ? bottomPlayer.hand.find((c) => c.id === ui.selectedCardId) || null
       : null;
 
+  // While a card is dragged, the board shows where that card can go
+  const draggedCard =
+    isHumanTurn && state.phase === PHASES.PLAY && ui.drag?.active
+      ? bottomPlayer.hand.find((c) => c.id === ui.drag.cardId) || null
+      : null;
+  const boardCard = draggedCard || selectedCard;
+  const dropAction = draggedCard ? ui.drag.over : null;
+
   const hideHand = isOnline ? isSpectator : Boolean(state.awaitingPass || !ui.hasStartedGame);
   const missedScores = ui.online?.missedScores || null;
   const showSummary = !ui.modal && Boolean(missedScores || (isFinished && !ui.peekingBoard));
@@ -235,7 +243,8 @@ export function renderApp(state, ui) {
               suitIndex: idx + 1,
               pile: state.discards[suitId],
               state,
-              selectedCard,
+              selectedCard: boardCard,
+              isDropHover: dropAction === 'discard-selected' && boardCard.suit === suitId,
               isHumanTurn,
               peekSuit: ui.peekSuit,
               flashCardId,
@@ -251,7 +260,8 @@ export function renderApp(state, ui) {
               cards: bottomPlayer.expeditions[suitId],
               score: bottomRoundScore.bySuit[suitId],
               isOpponent: false,
-              selectedCard,
+              selectedCard: boardCard,
+              isDropHover: dropAction === 'play-expedition' && boardCard.suit === suitId,
               isPlayPhase: isHumanTurn && state.phase === PHASES.PLAY,
               lastBoardMove: state.lastBoardMove,
             })
@@ -382,6 +392,7 @@ function renderExpeditionColumn({
   isPlayPhase,
   lastBoardMove,
   flashCardId = null,
+  isDropHover = false,
 }) {
   const name = suitName(suitId);
   const isMatchingSelected = !isOpponent && isPlayPhase && selectedCard && selectedCard.suit === suitId;
@@ -406,6 +417,7 @@ function renderExpeditionColumn({
     isOpponent ? 'expedition-col--opponent' : 'expedition-col--player',
     canPlayHere ? 'expedition-col--playable' : '',
     isBlockedHere ? 'expedition-col--blocked' : '',
+    isDropHover ? 'drop-hover' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -458,7 +470,7 @@ function renderExpeditionChip(card, isRecent, isFlashing) {
   `;
 }
 
-function renderDiscardSlot({ suitId, suitIndex, pile, state, selectedCard, isHumanTurn, peekSuit, flashCardId }) {
+function renderDiscardSlot({ suitId, suitIndex, pile, state, selectedCard, isDropHover, isHumanTurn, peekSuit, flashCardId }) {
   const name = suitName(suitId);
   const topCard = pile.length > 0 ? pile[pile.length - 1] : null;
   const isDiscardTarget = isHumanTurn && state.phase === PHASES.PLAY && selectedCard && selectedCard.suit === suitId;
@@ -477,6 +489,7 @@ function renderDiscardSlot({ suitId, suitIndex, pile, state, selectedCard, isHum
     `suit--${suitId}`,
     topCard ? 'discard-slot--occupied' : '',
     isDiscardTarget ? 'discard-slot--target' : '',
+    isDropHover ? 'drop-hover' : '',
     isDrawable ? 'discard-slot--drawable' : '',
     isLocked ? 'discard-slot--locked' : '',
     canSafelyTapToPeek ? 'discard-slot--peekable' : '',
@@ -768,6 +781,7 @@ function renderPlayerHand(player, state, ui, isHumanTurn, selectedCard, hideHand
               !playableToExp && canSelect ? 'hand-card--blocked' : '',
               !canSelect ? 'hand-card--disabled' : '',
               justDrawn ? 'hand-card--just-drawn' : '',
+              ui.drag?.cardId === card.id ? 'hand-card--dragged' : '',
             ]
               .filter(Boolean)
               .join(' ');

@@ -148,6 +148,35 @@ test.describe('online room', () => {
     await expect(pageB.locator('#landing-screen')).toBeVisible();
   });
 
+  test('a dragged card waits for the server, and goes back if the turn ends mid-drag', async () => {
+    const drag = async (page, drop) => {
+      const card = page.locator('button.hand-card:not([aria-disabled])').first();
+      const suit = (await card.getAttribute('class')).match(/suit--(\w+)/)[1];
+      await card.hover();
+      await page.mouse.down();
+      const pile = await page.locator(`#discard-${suit}`).boundingBox();
+      await page.mouse.move(pile.x + pile.width / 2, pile.y + pile.height / 2, { steps: 4 });
+      await expect(page.locator(`#discard-${suit}`)).toHaveClass(/drop-hover/);
+      if (drop) await page.mouse.up();
+    };
+    const lifted = '.hand-card--ghost, .hand-card--dragged';
+
+    await drag(pageA, true);
+    await expect(pageA.locator('button.hand-card')).toHaveCount(7);
+    await expect(pageA.locator(lifted)).toHaveCount(0);
+    await pageA.locator('#btn-draw-deck').click();
+
+    await expect(pageB.locator('button.hand-card:not([aria-disabled])')).toHaveCount(8);
+    await drag(pageB, false);
+    await pageA.locator('#btn-menu').click();
+    await pageA.locator('#btn-forfeit').click();
+    await pageA.locator('#btn-confirm-forfeit').click();
+    await expect(pageB.locator('#modal-summary')).toBeVisible();
+    await expect(pageB.locator(lifted)).toHaveCount(0);
+    await pageB.mouse.up();
+    await expect(pageB.locator('#modal-summary')).toBeVisible();
+  });
+
   test('a double click on the deck draws once without an error', async () => {
     await discard(pageA);
     await pageA.locator('#btn-draw-deck').evaluate((deck) => {

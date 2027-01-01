@@ -32,6 +32,7 @@ import {
 } from './utils/sound.js';
 import { morphHtml } from './ui/morph.js';
 import { animateSheetExit, attachSheetDrag, findOpenSheet } from './ui/sheet.js';
+import { createCardDrag } from './ui/cardDrag.js';
 import { createFocusKeeper, trackInputMode } from './ui/focus.js';
 import {
   loadPrefs,
@@ -135,6 +136,7 @@ const uiState = {
   selectedCardId: null,
   justDrawnCardId: null,
   peekSuit: null,
+  drag: null,
   theme: initialTheme,
   soundEnabled: initialSoundEnabled,
   aiThinking: false,
@@ -235,6 +237,7 @@ let sheetPullOffset = 0;
 function render() {
   const state = getActiveGameState();
   const openSheet = findOpenSheet(appEl);
+  uiState.drag = cardDrag.getView();
   keepFocus(() => morphHtml(appEl, renderApp(state, uiState)));
   animateSheetExit(openSheet, sheetPullOffset);
   // Only persist local solo / pass-and-play matches.
@@ -250,6 +253,7 @@ function render() {
     uiState.screen === 'game' && isOnlineActive() && isMyOnlineTurn(state)
       ? `● Your turn — ${BASE_DOCUMENT_TITLE}`
       : BASE_DOCUMENT_TITLE;
+  cardDrag.sync();
 }
 
 function isOverlayBlockingAI() {
@@ -340,13 +344,18 @@ function maybeScheduleAITurn() {
   aiTimerIds.push(t1);
 }
 
+function isAwaitingServer() {
+  const { online } = uiState;
+  return Boolean(online?.room) && online.awaitingSeq === online.room.seq;
+}
+
 /**
  * Send a move, unless the previous one is still waiting for the server's answer.
  * A double click would otherwise send a second move that the server rejects.
  */
 function sendOnlineAction(action) {
   const { online } = uiState;
-  if (!online?.room || online.awaitingSeq === online.room.seq) return false;
+  if (!online?.room || isAwaitingServer()) return false;
   if (!online.conn?.send({ type: 'action', action })) return false;
   online.awaitingSeq = online.room.seq;
   return true;
@@ -1385,6 +1394,48 @@ function getKeyboardContext() {
     canUndo: myTurn && canUndoPlay(state),
   };
 }
+
+/** The card, when it's in the hand of the player who may play or discard it now. */
+function findPlayableCard(cardId) {
+  const { overlay, player, phase } = getKeyboardContext();
+  if (overlay || !player || phase !== PHASES.PLAY || isAwaitingServer()) return null;
+  return player.hand.find((card) => card.id === cardId) || null;
+}
+
+const cardDrag = createCardDrag({
+  root: appEl,
+  render,
+  isPending: isAwaitingServer,
+  canDrag: (cardId) => Boolean(findPlayableCard(cardId)),
+  getTargets(cardId) {
+    const card = findPlayableCard(cardId);
+    if (!card) return [];
+    const { player } = getKeyboardContext();
+    const discard = {
+      action: 'discard-selected',
+      el: document.getElementById(`discard-${card.suit}`),
+    };
+    if (!canPlayToExpedition(card, player.expeditions[card.suit])) return [discard];
+    const play = {
+      action: 'play-expedition',
+      el: document.getElementById(`player-exp-${card.suit}`),
+    };
+    return [play, discard];
+  },
+  onStart() {
+    uiState.justDrawnCardId = null;
+    uiState.peekSuit = null;
+    playActionHaptic('select-card');
+    playSelectSound();
+  },
+  onDrop(action, cardId) {
+    const card = findPlayableCard(cardId);
+    if (!card) return;
+    uiState.selectedCardId = cardId;
+    playActionHaptic(action);
+    handleAction(action, { suit: card.suit });
+  },
+});
 
 attachGestures({
   root: appEl,
