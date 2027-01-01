@@ -122,8 +122,9 @@ export function loadSavedState() {
   };
 }
 
-export function saveState(state) {
-  writeJson(SAVE_KEY, state);
+/** `left` marks a match the player left for the start screen, so it waits there to be resumed. */
+export function saveState(state, left = false) {
+  writeJson(SAVE_KEY, { ...state, left: left || undefined });
 }
 
 export function loadPrefs() {

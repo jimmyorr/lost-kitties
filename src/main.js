@@ -130,8 +130,8 @@ let localGameState =
 let lobbyRenameTimerId = null;
 
 const uiState = {
-  // A finished match is done with. Only an unfinished one reopens on the board.
-  screen: saved && saved.phase !== PHASES.MATCH_OVER ? 'game' : 'landing',
+  // A finished match is done with, and one the player left waits on the start screen.
+  screen: saved && !saved.left && saved.phase !== PHASES.MATCH_OVER ? 'game' : 'landing',
   selectedCardId: null,
   justDrawnCardId: null,
   peekSuit: null,
@@ -238,7 +238,9 @@ function render() {
   keepFocus(() => morphHtml(appEl, renderApp(state, uiState)));
   animateSheetExit(openSheet, sheetPullOffset);
   // Only persist local solo / pass-and-play matches.
-  if (uiState.hasStartedGame && !uiState.online) saveState(localGameState);
+  if (uiState.hasStartedGame && !uiState.online) {
+    saveState(localGameState, uiState.screen === 'landing');
+  }
   const keepAwake =
     uiState.screen === 'game' &&
     state.phase !== PHASES.MATCH_OVER &&

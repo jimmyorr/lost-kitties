@@ -36,8 +36,6 @@ test('start screen choices are kept as soon as they are tapped', async ({ page }
   await page.locator('#opt-difficulty-easy').click();
   await page.locator('#opt-mode-online').click();
   await page.reload();
-  await page.locator('#btn-menu').click();
-  await page.locator('#btn-leave').click();
   await active(page.locator('#opt-mode-online'));
   await active(oneRound);
   await page.locator('#opt-mode-ai').click();
@@ -61,9 +59,18 @@ test('a started match survives a reload and can be resumed from the landing scre
   await page.locator('#btn-leave').click();
   await expect(page.locator('#landing-screen')).toBeVisible();
   await expect(page.locator('#btn-resume-game')).toBeVisible();
+  // Reopening the app keeps a match you left waiting on the start screen
+  for (let i = 0; i < 2; i += 1) {
+    await page.reload();
+    await expect(page.locator('#landing-screen')).toBeVisible();
+    await expect(page.locator('#btn-resume-game')).toBeVisible();
+  }
   await page.locator('#btn-resume-game').click();
   await expect(page.locator('#landing-screen')).toHaveCount(0);
   expect(await readSave(page)).toEqual(before);
+  await page.reload();
+  await expect(page.locator('.hand-card').first()).toBeVisible();
+  await expect(page.locator('#landing-screen')).toHaveCount(0);
 });
 
 test('a damaged save falls back to the landing screen', async ({ page }) => {
