@@ -1,5 +1,10 @@
 # Release notes
 
+## 0.1.8
+
+- **Cards:** Drag a card from your hand to play or discard it. Tapping still works.
+- **Start screen:** The app opens here after a finished match, and a match you left waits with a Resume button.
+
 ## 0.1.7
 
 - **Online:** The keyboard no longer covers the room code box.
